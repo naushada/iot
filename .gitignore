@@ -80,6 +80,14 @@ modules/**/build-test/
 # Image export tarballs
 iot-cloud.tar.gz
 
+# OTA bundles pulled down for flashing — ota-<version>/ holds a ~32 MB
+# iot-bundle tarball plus its .sha256 and .manifest.json. Release output, not
+# source: the v* tag cascade publishes these. See apps/docs/tdd-ab-image-ota.md
+ota-*/
+iot-bundle-*.tar.gz
+iot-bundle-*.tar.gz.sha256
+iot-bundle-*.tar.gz.manifest.json
+
 # Real WiFi credential seed baked into the image at build time — never commit.
 # Commit wifi_credentials.lua.sample instead. See apps/docs/tdd-wifi-credentials-seed.md
 yocto/meta-iot/recipes-iot/lwm2m/files/wifi_credentials.lua
