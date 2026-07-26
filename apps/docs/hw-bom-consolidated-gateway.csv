@@ -1,0 +1,115 @@
+Ref,Qty,Sheet,Part / MPN,Value,Package,Function,Fit,Status,Notes
+J1,1,1,VIN connector,9-36 V DC in,TBD,Vehicle/DC supply input,Populate,Decided,"Designator assigned (was un-designated). Transients clamped to 32 V by U16."
+F1,1,1,Fuse,3 A slow-blow,TBD,Input overcurrent,Populate,Decided,"CALC 7.1 confirmed: 1.67 A worst case at 9 V, 1.8x margin, rides C1 inrush."
+D1,1,1,SMCJ40CA,400 W / 40 V bidir,SMC,Fast-transient TVS,Populate,Decided,"Handles ns-us pulses 3a/3b + ESD. Clamps 64.5 V - inside U16's 100 V rating, so it protects the surge stopper too."
+U16,1,1,LT4363-2,100 V surge stopper,MSOP-12,Slow-surge clamp (ISO 7637-2 pulse 5b),Populate,Decided,"NEW - Decision 1. Clamps VIN_PROT to 32 V during 40-400 ms load dump, so all 36 V downstream parts stay unchanged."
+Q2,1,1,N-FET SOA-rated,100 V,D2PAK,U16 pass element,Populate,Decided,"NEW. MUST verify 400 ms SOA at 26 V / 1.7 A (~44 W, 18 J). Read the SOA curve, not the headline rating."
+(none),4,1,R + C,timer / clamp-set network,0402,U16 programming,Populate,CALC,"LT4363 fault timer cap + clamp-voltage divider. Values from datasheet once Q2 SOA is fixed."
+Q1,1,1,CSD18540Q5B,N-FET,TBD,Reverse-polarity pass FET,Populate,Decided,Source->drain. 30 mW vs 0.7 W for a Schottky.
+U1,1,1,LM74700-Q1,-,TBD,Ideal-diode controller,Populate,Decided,Gate driver for Q1.
+C1,1,1,Electrolytic,100 uF / 63 V,TBD,VIN_PROT bulk,Populate,Decided,"MOVED downstream of U16 - only ever sees 32 V, so 63 V is a clean 2x."
+C2,1,1,Ceramic X7R,1 uF / 100 V,TBD,Input HF bypass,Populate,Decided,Stays UPSTREAM of U16 - must survive the D1 clamp level.
+U2,1,2.1,LM73605-Q1,36 V / 5 A,TBD,Main 5 V synchronous buck,Populate,Decided,"36 V part retained - U16 guarantees VIN_PROT <= 32 V. 5 A kept though load is now 1.9 A (Decision 4): margin is cheap."
+(none),1,2.1,Resistor,57.6 kR 1%,0402,U2 EN divider top,Populate,Decided,CALC 7.2 - UVLO rising 8.52 V.
+(none),1,2.1,Resistor,10 kR 1%,0402,U2 EN divider bottom,Populate,Decided,CALC 7.2.
+(none),1,2.1,Resistor,261 kR 1%,0402,U2 RT - 400 kHz,Populate,Decided,"CALC 7.3. Take exact value from the datasheet RT TABLE, not the curve-fit equation."
+(none),1,2.1,Resistor,40.2 kR 1%,0402,U2 FB divider top,Populate,Decided,CALC 7.4 - Vout 5.02 V (Vref 1.0 V).
+(none),1,2.1,Resistor,10 kR 1%,0402,U2 FB divider bottom,Populate,Decided,CALC 7.4.
+L1,1,2.1,Inductor shielded,10 uH / Isat >= 5 A,TBD,5 V buck inductor,Populate,Decided,"CHANGED from 4.7 uH - CALC 7.5. At 4.7 uH ripple was 2.29 A p-p (120% of load). Now 30%, I_peak 2.54 A. DCR <= 30 mR. SHIELDED for CISPR 25."
+(none),2,2.1,Ceramic X7R,10 uF / 50 V,TBD,U2 input bulk,Populate,Confirmed,
+(none),1,2.1,Ceramic,100 nF,0402,U2 input HF,Populate,Confirmed,
+(none),2,2.1,Ceramic,47 uF,TBD,P5V0 output bulk,Populate,Confirmed,
+(none),4,2.1,Ceramic,10 uF,TBD,P5V0 output bulk,Populate,Confirmed,
+U3,1,2.2,LMR33630,36 V / 3 A,TBD,3.8 V modem buck,Populate,Decided,"INPUT MOVED to VIN_PROT (was P5V0) - Decision 4. One conversion not two (90% vs 79%), and it takes the 2 A modem burst off the 5 V rail entirely."
+(none),1,2.2,Resistor,28.0 kR 1%,0402,U3 FB divider top,Populate,Decided,CALC 7.6 - Vout 3.80 V (Vref 1.0 V).
+(none),1,2.2,Resistor,10 kR 1%,0402,U3 FB divider bottom,Populate,Decided,CALC 7.6.
+L2,1,2.2,Inductor shielded,10 uH / Isat >= 4.5 A,TBD,3.8 V buck inductor,Populate,Decided,"CHANGED from 2.2 uH - CALC 7.7, recomputed for the VIN_PROT input. 40% ripple on the 2 A burst. Min on-time 297 ns at high line."
+C10,2,2.2,Polymer capacitor,330 uF / ESR <= 25 mR,TBD,Modem TX burst reservoir,Populate,Decided,"CHANGED from 1x 470 uF - CALC 7.8. 470 uF gave 369 mV droop vs a 300 mV budget. 2x330 uF halves ESR too -> 251 mV. CRITICAL: within 10 mm of module VBAT pins."
+C11,1,2.2,Ceramic,100 uF,TBD,Modem VBAT bulk,Populate,Confirmed,At the module VBAT pins.
+C12,1,2.2,Ceramic,10 uF,TBD,Modem VBAT decoupling,Populate,Decided,Split from the doc's single C12 designator.
+C13,1,2.2,Ceramic,100 nF,0402,Modem VBAT decoupling,Populate,Decided,Split from the doc's single C12 designator.
+C14,1,2.2,Ceramic,10 nF,0402,Modem VBAT decoupling,Populate,Decided,Split from the doc's single C12 designator.
+(none),1,2.2,Shunt resistor,0 R,TBD,VBAT current profiling TP,Populate,Confirmed,In series with the modem feed.
+U4,1,2.3,TPS62913,3 A low-noise buck,TBD,3.3 V rail,Populate,Decided,"NOW UNCONDITIONAL - Decision 4. Do NOT also link the SoM PMIC 3V3 to P3V3: two sources on one rail back-feeds the PMIC through a body diode. Low-noise part feeds WiFi + sensor AFEs."
+(none),1,2.3,Inductor shielded,per TPS62913 datasheet,TBD,U4 inductor,Populate,CALC,Value from the datasheet's 3.3 V table.
+(none),2,2.3,Resistor,1%,0402,U4 FB divider,Populate,CALC,
+X1,1,3,Verdin connector DF40C-140,140-pin,-,SoM carrier interface,Populate,Decided,"Designator assigned. EVERY GND pin must be connected. Pin numbers from the Verdin pinout only."
+(none),1,3,Toradex Verdin AM62,-,-,SoM: SoC + LPDDR4 + eMMC + PMIC,Populate,Decided,"DECIDED - Decision 0. Verdin standard = pin-compatible family (AM62 -> iMX8M Plus) on ONE carrier. Native MCAN, RGMII, USB2 OTG, SDIO. Rejected VAR-SOM-MX93 (single-vendor pinout) and SMARC 2.1 (size/cost)."
+(none),1,3,SoM 1.8 V rail tap,-,-,P1V8 source for WiFi VIO,Populate,Decided,"NEW - Decision 3. VIO draws only tens of mA; no extra regulator needed."
+(none),8,3,Resistor,0 R / strap,0603,SoC boot/config straps,Populate,Confirmed,"Physical resistor to a rail + DNP on the opposite rail. Count from the Verdin strap list."
+U5,1,4,DP83867IR,-,TBD,RGMII Gigabit Ethernet PHY,Populate,Confirmed,"Use internal delay mode via strap - RECORD WHICH. RGMII skew is the #1 Ethernet bring-up failure."
+Y1,1,4,Crystal,25 MHz / CL 12 pF / +/-50 ppm / ESR <= 50 R,TBD,PHY reference,Populate,Decided,"CALC 7.9 - CL now PINNED at 12 pF, which is what makes the drawn 18 pF load caps correct. Place hard against U5, guard-ringed."
+(none),2,4,Ceramic C0G,18 pF,0402,Y1 load caps,Populate,Decided,"CALC 7.9: C_ext = 2 x (CL - 3 pF stray). Verify negative-resistance margin + drive level at bring-up."
+R1,1,4,Resistor,11 kR 1%,0402,PHY RBIAS,Populate,Decided,"Designator assigned (doc had a net name only). EXACT - a 5% part degrades the link."
+(none),2,4,Resistor,22 R,0402,RGMII TXC/RXC series term,Populate,Confirmed,
+(none),4,4,Resistor,2.2 kR,0603,PHY strap resistors,Populate,Confirmed,"Shared with RGMII data, sampled at reset. Count TBD from PHY addr/delay/autoneg options."
+J2,1,4,MagJack,RJ45 + integrated magnetics + LEDs,TBD,Ethernet port,Populate,Confirmed,1 part instead of 3.
+(none),4,4,Resistor,75 R,0402,Bob-Smith termination,Populate,Confirmed,
+(none),1,4,Ceramic,1 nF / 2 kV,TBD,Bob-Smith to chassis,Populate,Confirmed,
+(none),1,4,Resistor,1 MR,0402,J2 shield to chassis GND,Populate,Confirmed,In parallel with 1 nF.
+(none),1,4,Ceramic,1 nF,0402,J2 shield to chassis GND,Populate,Confirmed,In parallel with 1 MR.
+M1,1,5,u-blox MAYA-W2 (NXP IW612),-,TBD,WiFi 6 + BT module,Populate,Decided,"DECIDED - Decision 3. Chosen on lifecycle (u-blox LTA + industrial temp) over AzureWave MT7921 (consumer lifecycle). SDIO routes far easier than PCIe here. Second source: Ezurio Sona IF573."
+(none),1,5,Resistor,22 R,0402,SDIO CLK series term,Populate,Confirmed,
+(none),5,5,Resistor,10 kR,0402,SDIO CMD + D0..D3 pull-ups,Populate,Decided,"PULL TO P1V8, NOT P3V3 - Decision 3. SDIO 3.0 (SDR50/SDR104) is 1.8 V signalling only; there is no 3.3 V mode."
+(none),2,5,Resistor,10 kR,0402,WL_EN / BT_EN pull-DOWNs,Populate,Decided,"Levels are VIO-referenced = 1.8 V. Must boot OFF - a radio TXing before the regulatory domain is set is a compliance problem."
+(none),3,5,Ceramic,10 uF + 100 nF + 4.7 uF,TBD,M1 VBAT/VDD decoupling,Populate,Confirmed,M1 VBAT/VDD stays at 3.3 V - only VIO moves to 1.8 V.
+(none),1,5,Oscillator,32.768 kHz,TBD,WiFi sleep clock,DNP,Decided,"DNP by default - use U13 RV-3028 CLKOUT instead (one part, two jobs). Fit only if CLKOUT drive strength / jitter fails the M1 spec at bring-up."
+J3,1,5,MHF4 connector,-,-,WiFi antenna 0 (AP),Populate,Confirmed,2x2 MIMO - both antennas stay even though the AP is provisioning-only.
+J4,1,5,MHF4 connector,-,-,WiFi antenna 1 (STA),Populate,Confirmed,STA is a primary WAN bearer; one antenna halves uplink throughput.
+M2,1,6,Quectel EG25-G,LTE Cat-4,LCC,Cellular modem,Populate,Confirmed,"Lay down the Quectel LCC COMMON footprint (EC2x/EG2x) - takes EG25-G / EC25-E / EC25-AF / EG915U with no respin. Connect EVERY VBAT pin."
+Q3,1,6,N-FET small signal,-,SOT-23,PWRKEY open-drain driver,Populate,Decided,"Designator assigned. PWRKEY is a PULSE not a level. Never push-pull, never hold low."
+(none),1,6,Resistor,10 kR,0402,PWRKEY pull-up,Populate,Confirmed,To VBAT - NOT to 3.3 V.
+(none),1,6,Resistor,10 kR,0402,CELL_STATUS pull-up,Populate,Confirmed,STATUS is open-drain.
+U6,1,6,TS3A27518E,-,TBD,2:1 SIM mux,Populate,VERIFY,"Still open: confirm Ron and bandwidth vs 5 MHz SIM clock, and 1.8 V / 3.0 V class levels. If marginal use a purpose-built dual-SIM switch."
+U17,1,6,eSIM,MFF2,MFF2,Soldered eSIM,Populate,Decided,Designator assigned.
+J8,1,6,nano-SIM socket,push-push tray,TBD,Removable SIM,Populate,Confirmed,User-touchable port.
+U7,1,6,IP4234CZ6,-,TBD,SIM ESD array,Populate,Confirmed,"MANDATORY on CLK/RST/DATA/VDD. Place AT THE CONNECTOR, not at the module."
+J5,1,6,MHF4 connector,-,-,LTE main antenna,Populate,Confirmed,
+J6,1,6,MHF4 connector,-,-,LTE Rx-diversity antenna,Populate,Confirmed,"Stays - Cat-4 decision. Worth 3-6 dB downlink, the margin an OTA needs at cell edge."
+J7,1,6,MHF4 connector,-,-,GNSS antenna,Populate,Confirmed,Check whether the module supplies antenna bias itself before adding an external feed.
+(none),1,6,Ferrite + 10 nH,-,0402,Active GNSS antenna bias,Conditional,Confirmed,Only if an active antenna is used and the module does not bias it.
+(none),2,6,Pad / strap,USB_BOOT,0603,Modem firmware recovery strap,Populate,Confirmed,Recovery path for bricked modem firmware - if the module has the pin.
+U8,1,7,TCAN1051HGV,-,TBD,CAN transceiver,Populate,Decided,"NON-ISOLATED - Decision 2. The gateway is vehicle-powered, so it shares battery negative with every CAN node; there is no second ground to isolate from. Harness IR drop is inside CAN's +/-12 V common-mode range. ISO1042 rejected: it would force a split ground plane (Sheet 11 rule 6) and break the continuous reference the RF/USB/RGMII all need."
+(none),2,7,Resistor,60 R,0402,CAN split termination,Populate,Confirmed,"Fit via 0 R jumpers so the board can sit mid-bus without double-terminating."
+(none),1,7,Ceramic,4.7 nF,0402,CAN split-term centre tap to GND,Populate,Confirmed,Kills common-mode noise; essentially free.
+(none),2,7,Resistor,0 R,0603,Termination jumpers,Populate,Confirmed,
+U9,1,7,PESD1CAN,-,TBD,CAN TVS,Populate,Confirmed,Load-dump/ESD clamp at the connector.
+L3,1,7,Common-mode choke,-,TBD,CAN EMC,Optional,Confirmed,EMC only.
+J9,1,7,OBD-II / vehicle connector,-,TBD,CAN bus port,Populate,Confirmed,
+(none),2,8,Resistor,2.2 kR,0402,I2C0 SCL/SDA pull-ups,Populate,Decided,"CHANGED from 4.7 kR - CALC 7.10. At C_bus ~100 pF, 4.7 kR gives t_r = 398 ns and VIOLATES the 300 ns Fast-mode limit. 2.2 kR -> 186 ns, sink 1.3 mA. THIS SHEET ONLY. Measure t_r on a scope at bring-up."
+U10,1,8,BME680/688,addr 0x76,TBD,Temp / pressure / humidity,Populate,Confirmed,Address confirmed from bme680.hpp:24. SDO strapped GND (0x77 if high).
+U11,1,8,BMI160/270,addr 0x68,TBD,Accel + gyro,Populate,Confirmed,Address confirmed from bmi160.hpp:20. SDO strapped GND (0x69 if high).
+U12,1,8,OPT3001,addr 0x44,TBD,Ambient light,Populate,Confirmed,Address confirmed from opt3001.hpp:19. ADDR strapped GND.
+U13,1,8,RV-3028-C7,addr 0x52,TBD,RTC,Populate,Confirmed,"Fixed address. Internal backup switchover - NO external diode. CLKOUT feeds M1's 32.768 kHz sleep clock (see Sheet 5 oscillator = DNP)."
+U14,1,8,SE050,addr 0x48,TBD,Secure element,Populate,Decided,"ADDRESS CONFIRMED 0x48 (NXP default, fixed) - Decision 5. Holds DTLS PSK / VPN key + immutable serial for iot.serial. Needs RESET and optional ENA to SoC GPIO."
+U15,1,"8, 9",LP5024,addr 0x28,TBD,24-ch constant-current LED driver,Populate,Decided,"ADDRESS CONFIRMED 0x28 with ADDR0=ADDR1=GND (range 0x28-0x2B) - Decision 5. ONE instance, appears on both sheets 8 and 9."
+(none),5,8,Resistor,0 R,0402,I2C address straps,Populate,Decided,"Decision 5: U10 SDO, U11 SDO, U12 ADDR, U15 ADDR0+ADDR1 all physically strapped to GND. Never rely on an internal pull - the address must be movable on the bench."
+C20,1,8,Supercap,0.1 F,TBD,RTC backup,Populate,Confirmed,Or a coin cell.
+(none),1,9,Ceramic,10 uF,TBD,U15 VCC bulk,Populate,Confirmed,
+(none),1,9,Ceramic,100 nF,0402,U15 VCC decoupling,Populate,Confirmed,
+(none),1,9,Resistor,10 kR,0402,LED_EN pull-down,Populate,Confirmed,
+LED1,1,9,RGB LED,common-anode,0603 side-fire,SYS status,Populate,Confirmed,"U15 OUT0/1/2. Owned by u-boot/kernel via leds-lp50xx before userspace."
+LED2,1,9,LED green,-,0603 side-fire,Ethernet,Populate,Confirmed,U15 OUT3.
+LED3,1,9,LED blue,-,0603 side-fire,WiFi,Populate,Confirmed,U15 OUT4.
+LED4,1,9,LED amber,-,0603 side-fire,Cellular,Populate,Confirmed,U15 OUT5.
+LED5,1,9,RGB LED,common-anode,0603 side-fire,Cloud status,Populate,Confirmed,U15 OUT6/7/8.
+LED6,1,9,LED white,-,0603 side-fire,AP active,Populate,Confirmed,U15 OUT9.
+LED7,1,9,LED green,-,0603,Signal bar 1,Populate,Confirmed,U15 OUT10.
+LED8,1,9,LED green,-,0603,Signal bar 2,Populate,Confirmed,U15 OUT11.
+LED9,1,9,LED green,-,0603,Signal bar 3,Populate,Confirmed,U15 OUT12.
+LED10,1,9,LED green,-,0603,Signal bar 4,Populate,Confirmed,"U15 OUT13. OUT14..23 spare (10 channels). Zero series resistors - the LP5024 sinks are constant-current."
+(none),1,9,Light-pipe array,10-position / 2.54 mm pitch,-,Front-edge LED optics,Populate,Decided,"DECIDED - Decision 6. Count corrected 11 -> 10 LEDs (14 channels is right). ONE moulded array, not 10 pipes: removes 9 BOM lines and 9 independent alignment tolerances. Order SYS-ETH-WIFI-CELL-CLOUD-AP then a gap then the 4-segment bar."
+R30,1,9,Resistor,10 kR,0402,Button pull-up,Populate,Confirmed,Idle high; button is active-low.
+C30,1,9,Ceramic,100 nF,0402,Button hardware debounce,Populate,Confirmed,RC = 1 ms with R30. DT debounce-interval = 30 handles the rest.
+D30,1,9,ESD TVS,-,TBD,Button ESD,Populate,Confirmed,Mandatory - user-pressable external surface.
+SW1,1,9,Tactile switch,momentary,TBD,Factory-reset button,Populate,Confirmed,"Recessed 1 mm. DT MUST be linux,code = BTN_0, NOT KEY_RESTART."
+J10,1,10,USB-C receptacle,-,TBD,OTG debug / recovery,Populate,Confirmed,"Device-mode only, VBUS not sourced. Gives SoC recovery + g_serial + g_ether with no extra silicon."
+D40,1,10,TPD4S014,-,TBD,USB-C VBUS + data ESD,Populate,Confirmed,
+(none),2,10,Resistor,5.1 kR,0402,CC1/CC2 Rd pull-downs,Populate,Confirmed,"Advertises sink. Both CC pins - do not fit one."
+(none),1,10,Resistor,1 MR,0402,J10 shield to chassis GND,Populate,Confirmed,In parallel with 1 nF.
+(none),1,10,Ceramic,1 nF,0402,J10 shield to chassis GND,Populate,Confirmed,In parallel with 1 MR.
+J11,1,10,JST-SH 4-pin,1.25 mm,-,UART console header,Populate,Confirmed,"Pin 1 = GND (FTDI convention). The UART works when Linux is dead - only way to see u-boot and kernel panics."
+(none),1,10,Resistor,100 R,0402,J11 pin 4 P3V3 series,Populate,Confirmed,Sense only - do NOT power the adapter from it.
+J12,1,10,Tag-Connect TC2050-IDC-NL,footprint only,-,JTAG,DNP,Confirmed,"$0 BOM, 0 mm height. Fit a 10-pin 1.27 mm Cortex Debug header on DEV boards only."
+(none),4,10,Pad / resistor,0 R,0603,BOOT_SEL[1:0] straps,Populate,Confirmed,"Fit-one-DNP-one per bit. 00 = eMMC normal, 01 = USB download recovery."
+(none),1,11,PCB,6-layer,-,Bare board,Populate,Confirmed,"L1 sig+RF / L2 GND solid / L3 sig / L4 power / L5 GND solid / L6 sig. Single solid ground - Decision 2 removes the only reason to split it."
