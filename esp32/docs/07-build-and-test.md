@@ -1,0 +1,29 @@
+# 07. Build and test
+
+## build.sh
+
+```
+esp32/build.sh linux     build, run tests, copy binaries to esp32/dist/linux/
+esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/esp32s3/
+```
+
+- Podman if present, else Docker. Nothing is compiled on the host.
+- ESP32 uses the `espressif/idf:v5.4` image, as `esp-p2p-phone` does.
+- A failing test fails the Linux build.
+- The build context is the repo root, because sources are shared with `apps/`
+  and `modules/`.
+- The UI is built in a Node 16 container.
+- Flashing stays a separate script.
+
+## Milestones and acceptance
+
+| # | Milestone | Done when |
+|---|---|---|
+| M1 | Linux core | emulated device bootstraps and registers to a test cloud over DTLS, and shows online |
+| M2 | Web UI | log in, set the BS URI and PSK, see the connection state change |
+| M2b | Cloud VPN tab | a device with VPN off receives no certificates; turning it on restores them |
+| M3 | ESP32 on Wi-Fi | M1 and M2 on a real board; free RAM recorded |
+| M4 | OTA | update succeeds; a bad image rolls back; a Pi package is refused |
+| M5 | Cellular, GPS | registers over cellular; position shows on the cloud map |
+| M6 | CAN, LwM2M Send | OBD-II changes reach the cloud map without waiting for a poll, with no device UI open |
+| later | VPN | separate spec |
