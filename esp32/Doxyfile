@@ -1,0 +1,13 @@
+# Used by scripts/lint.sh only to fail on missing or wrong comments.
+INPUT             = core hal ports
+RECURSIVE         = YES
+FILE_PATTERNS     = *.h
+GENERATE_HTML     = YES
+OUTPUT_DIRECTORY  = /tmp/doxygen
+GENERATE_LATEX    = NO
+QUIET             = YES
+EXTRACT_ALL       = NO
+WARN_IF_UNDOCUMENTED = YES
+WARN_NO_PARAMDOC  = YES
+WARN_AS_ERROR     = FAIL_ON_WARNINGS
+HAVE_DOT          = NO

@@ -27,3 +27,18 @@ esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/e
 | M5 | Cellular, GPS | registers over cellular; position shows on the cloud map |
 | M6 | CAN, LwM2M Send | OBD-II changes reach the cloud map without waiting for a poll, with no device UI open |
 | later | VPN | separate spec |
+
+## What exists today (milestone M1)
+
+| Command | What it does |
+|---|---|
+| `esp32/build.sh linux` | build, run unit tests, copy binaries to `esp32/dist/linux/` |
+| `esp32/build.sh lint` | clang-format, cpplint, clang-tidy, Doxygen |
+| `esp32/build.sh format` | apply clang-format |
+| `esp32/test/cloud/e2e.sh` | emulated device against the real cloud servers |
+
+The end-to-end test needs the cloud image, built once from the repo root:
+`podman build -f apps/cloud/Dockerfile -t localhost/iot-cloud:m1 .`
+
+It checks the `lwm2m-bs` and `lwm2m-dm` servers only. `iot-cloudd` is not run,
+so the cloud UI's Endpoints page is not covered.

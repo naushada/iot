@@ -1,0 +1,97 @@
+/// @file
+/// @brief The device side of the LwM2M session: bootstrap, register, keep the
+/// registration alive and answer the server. The protocol logic is the shared
+/// code under apps/; this class drives it over a SecureChannel.
+#ifndef ESP32_CORE_LWM2M_DEVICE_CLIENT_H_
+#define ESP32_CORE_LWM2M_DEVICE_CLIENT_H_
+
+#include <chrono>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "lwm2m_bootstrap_client.hpp"
+#include "lwm2m_dm_client.hpp"
+#include "lwm2m_object_store.hpp"
+#include "lwm2m_registration_client.hpp"
+#include "secure_channel.h"
+
+namespace iot {
+
+/// @brief What a device needs to know before it can bootstrap.
+struct DeviceConfig {
+  std::string serial;  ///< Also the LwM2M endpoint name.
+  std::string bs_uri;  ///< coaps://host:port
+  std::string bs_psk;  ///< Raw bytes.
+  /// Reported as the firmware version, /3/0/3.
+  std::string version{"0.1.0"};
+  /// Reported as the IP address, /4/0/4.
+  std::string lan_ip;
+};
+
+/// @brief Single-threaded LwM2M client state machine, advanced by Poll().
+class DeviceClient {
+ public:
+  /// Time as seen by Poll().
+  using TimePoint = std::chrono::steady_clock::time_point;
+  /// Receives the iot.conn.state tokens: bootstrapping, bootstrapped,
+  /// dm-connecting, dm-connected, registered, failed.
+  using StateSink = std::function<void(const std::string&)>;
+
+  /// @brief Builds the object store; no network traffic yet.
+  /// @param config Identity and bootstrap server.
+  /// @param channel Transport; must outlive this object.
+  /// @param sink Called on each state change; may be empty.
+  DeviceClient(DeviceConfig config, SecureChannel* channel, StateSink sink);
+
+  /// @brief One turn: handle at most one datagram, then run the timers.
+  /// @param now Current time, passed in so tests control it.
+  /// @param wait Longest time to wait for a datagram.
+  void Poll(TimePoint now, std::chrono::milliseconds wait);
+
+  /// @brief The current connection state.
+  /// @return The last token given to the sink, or "idle".
+  const std::string& state() const { return state_; }
+
+ private:
+  enum class Phase { kIdle, kBootstrap, kRegistration };
+
+  void StartBootstrap(TimePoint now);
+  void StartRegistration(TimePoint now);
+  void Fail(TimePoint now, const std::string& why);
+  void Handle(const std::string& datagram);
+  void RunTimers(TimePoint now);
+  void SendUpdate();
+  void SetState(const std::string& state);
+  std::string NextToken();
+
+  DeviceConfig config_;
+  SecureChannel* channel_;
+  StateSink sink_;
+
+  std::shared_ptr<lwm2m::ObjectStore> store_;
+  std::shared_ptr<lwm2m::DmClient> dm_;
+  std::unique_ptr<lwm2m::bootstrap::Client> bootstrap_;
+  std::unique_ptr<lwm2m::RegistrationClient> registration_;
+  CoAPAdapter coap_;
+
+  Phase phase_{Phase::kIdle};
+  std::string state_{"idle"};
+  bool bootstrapped_{false};
+  TimePoint retry_at_{};
+  TimePoint deadline_{};
+  TimePoint next_ping_{};
+  std::uint16_t message_id_{0};
+
+  // Device-management account delivered by bootstrap.
+  std::string dm_uri_;
+  std::string dm_identity_;
+  std::string dm_key_;
+  std::chrono::seconds lifetime_{90};
+  std::string binding_{"U"};
+};
+
+}  // namespace iot
+
+#endif  // ESP32_CORE_LWM2M_DEVICE_CLIENT_H_
