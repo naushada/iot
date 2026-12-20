@@ -31,7 +31,10 @@ taken from the web session. The version is the first path segment.
 | `POST /v1/watch` | body: list of keys or containers; adds them, sends their values, then changes |
 | `DELETE /v1/watch` | body: list of paths to stop; no body stops everything |
 | `POST /v1/actions/<name>` | `reboot`, `factory-reset`, `wifi-scan` |
-| `GET /v1/log` | recent log lines |
+| `GET /v1/log` | recent log lines, `{"text":..}` |
+| `GET /v1/users` | accounts without hashes |
+| `POST /v1/users` | create or update one: `{"id":..,"password":..,"access":..}`; admin only |
+| `DELETE /v1/users/<id>` | remove one; admin only |
 
 ## Status codes
 

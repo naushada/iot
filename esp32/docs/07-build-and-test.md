@@ -28,7 +28,7 @@ esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/e
 | M6 | CAN, LwM2M Send | OBD-II changes reach the cloud map without waiting for a poll, with no device UI open |
 | later | VPN | separate spec |
 
-## What exists today (milestone M1)
+## What exists today (milestones M1 and M2)
 
 | Command | What it does |
 |---|---|
@@ -37,8 +37,19 @@ esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/e
 | `esp32/build.sh format` | apply clang-format |
 | `esp32/test/cloud/e2e.sh` | emulated device against the real cloud servers |
 
-The end-to-end test needs the cloud image, built once from the repo root:
-`podman build -f apps/cloud/Dockerfile -t localhost/iot-cloud:m1 .`
+The end-to-end test needs the cloud servers, built once with
+`esp32/test/cloud/build.sh`. It commissions the device through the device UI's
+HTTP API.
+
+The emulation runs two processes: `esp32-core` starts `esp32-web` and restarts
+it if it stops. In a Linux container:
+
+```
+esp32-core --schema schema.lua --data <dir> --web ./esp32-web --www <ui build>
+```
+
+The first login is `admin` / `admin`, as on the Linux device. The web UI itself
+is not built by `build.sh` yet, and it still offers menus this device lacks.
 
 It checks the `lwm2m-bs` and `lwm2m-dm` servers only. `iot-cloudd` is not run,
 so the cloud UI's Endpoints page is not covered.

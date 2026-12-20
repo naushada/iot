@@ -22,13 +22,24 @@ set(SHARED_SOURCES
     ${APPS}/src/lwm2m_registration_client.cpp)
 
 add_library(core STATIC
+    core/app/device_runner.cc
+    core/config/config_service.cc
+    core/config/lua_file.cc
+    core/config/users.cc
+    core/protocol/line.cc
+    core/protocol/server.cc
+    core/store/data_store.cc
+    core/store/log.cc
+    web/api.cc
+    web/core_link.cc
     core/compat/coap_adapter.cc
     core/lwm2m/device_client.cc
     core/lwm2m/identity.cc
     core/net/mbedtls_channel.cc
     ${SHARED_SOURCES})
 target_include_directories(core PUBLIC
-    core/compat core/lwm2m core/net hal
+    core/app core/compat core/config core/lwm2m core/net core/protocol
+    core/store hal web
     ${APPS}/inc ${APPS}/3rdparty/json/single_include)
 target_compile_options(core PUBLIC
     -Wall -Wextra -include ${CMAKE_CURRENT_SOURCE_DIR}/core/compat/compat.h)
@@ -37,16 +48,29 @@ find_library(MBEDX509 mbedx509 REQUIRED)
 find_library(MBEDCRYPTO mbedcrypto REQUIRED)
 target_link_libraries(core PUBLIC ${MBEDTLS} ${MBEDX509} ${MBEDCRYPTO})
 
-add_executable(esp32-node ports/linux/main.cc ports/linux/udp_socket.cc)
-target_include_directories(esp32-node PRIVATE ports/linux)
-target_link_libraries(esp32-node PRIVATE core)
+find_package(Lua 5.4 REQUIRED)
+find_package(Threads REQUIRED)
+target_include_directories(core PUBLIC ${LUA_INCLUDE_DIR})
+target_link_libraries(core PUBLIC ${LUA_LIBRARIES} Threads::Threads)
+
+add_executable(esp32-core
+    ports/linux/core_main.cc ports/linux/line_pipe.cc ports/linux/udp_socket.cc)
+add_executable(esp32-web
+    ports/linux/web_main.cc ports/linux/line_pipe.cc ports/linux/http_server.cc)
+foreach(program esp32-core esp32-web)
+  target_include_directories(${program} PRIVATE ports/linux)
+  target_link_libraries(${program} PRIVATE core)
+endforeach()
 
 enable_testing()
 find_package(GTest REQUIRED)
 # The server halves are test doubles for the cloud.
 add_executable(core_test
     test/core_test.cc
+    test/web_test.cc
     ${APPS}/src/lwm2m_bootstrap_server.cpp
     ${APPS}/src/lwm2m_registration_server.cpp)
 target_link_libraries(core_test PRIVATE core GTest::gtest_main)
+target_compile_definitions(core_test PRIVATE
+    SCHEMA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/config/schema.lua")
 add_test(NAME core_test COMMAND core_test)

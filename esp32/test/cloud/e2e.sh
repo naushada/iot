@@ -1,11 +1,12 @@
 #!/bin/sh
 # M1 end to end: the emulated device against the real cloud servers (tinydtls).
 #
-#   podman build -f apps/cloud/Dockerfile -t localhost/iot-cloud:m1 .   # once, from the repo root
+#   esp32/test/cloud/build.sh    # once; builds the cloud servers
 #   esp32/build.sh linux
 #   esp32/test/cloud/e2e.sh
 #
-# Passes when the device reaches "registered", the DM server lists it in
+# Passes when a login to the device UI's API can commission the device, the UI
+# then reports "registered", the DM server lists it in
 # cloud.lwm2m.registrations with the version it read from /3/0/3, and a
 # registration Update is accepted. All containers are removed afterwards.
 set -eu
@@ -66,18 +67,28 @@ for tier in bs:5684 dm:5683; do
 done
 sleep 2
 
-"$CE" run -d --name "$RUN-node" --network "container:$RUN-ds" -e IOT_BS_PSK=$BS_PSK "$NODE" \
-    /build/esp32-node --serial $SERIAL --bs coaps://127.0.0.1:5684 >/dev/null
+"$CE" run -d --name "$RUN-node" --network "container:$RUN-ds" "$NODE" \
+    /build/esp32-core --schema /src/esp32/config/schema.lua --data /tmp \
+    --web /build/esp32-web --port 8088 >/dev/null
 
-node_says() { "$CE" logs "$RUN-node" 2>&1 | grep -q "$1"; }
-listed()    { ds get cloud.lwm2m.registrations | grep -q "$1"; }
+# Everything below goes through the device UI's HTTP API, as a browser would.
+api() { "$CE" exec "$RUN-node" curl -sf -b /tmp/cookies -c /tmp/cookies "$@"; }
+post() { api -H 'Content-Type: application/json' -d "$2" "http://127.0.0.1:8088$1"; }
+state_is() { api http://127.0.0.1:8088/api/v1/status | grep -q "\"conn_state\":\"$1\""; }
+listed() { ds get cloud.lwm2m.registrations | grep -q "$1"; }
 
-wait_for 30 "device registered over DTLS" node_says "conn.state registered"
+wait_for 20 "log in to the device" post /api/v1/auth/login '{"id":"admin","password":"admin"}'
+wait_for 5 "device is idle before commissioning" state_is idle
+post /api/v1/db/set "{\"pairs\":[{\"key\":\"iot.serial\",\"value\":\"$SERIAL\"},{\"key\":\"iot.bs.uri\",\"value\":\"coaps://127.0.0.1:5684\"},{\"key\":\"iot.bs.psk.key\",\"value\":\"$BS_PSK\"}]}" >/dev/null ||
+    fail "the settings were refused"
+echo "ok: serial, bootstrap URI and PSK set"
+
+wait_for 30 "UI shows registered" state_is registered
 wait_for 20 "DM server lists the device" listed "$SERIAL"
-wait_for 60 "DM server read the firmware version" listed '0\.1\.0'
+wait_for 60 "DM server read the firmware version" listed '0\.2\.0'
 # Past the lifetime, the device is only still listed if its Updates got through.
 sleep $((LIFETIME + 5))
 wait_for 1 "still listed after one lifetime" listed "$SERIAL"
-if node_says "conn.state failed"; then fail "the session dropped"; fi
+if "$CE" logs "$RUN-node" 2>&1 | grep -q "conn.state failed"; then fail "the session dropped"; fi
 ds get cloud.lwm2m.registrations
 echo PASS

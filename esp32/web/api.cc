@@ -1,0 +1,286 @@
+#include "api.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace iot::web {
+namespace {
+
+constexpr char kCookie[] = "iot-session=";
+constexpr std::size_t kMaxSessions = 8;
+constexpr std::chrono::minutes kSessionIdle{30};
+constexpr std::chrono::seconds kWatchIdle{60};
+constexpr int kMaxPollSeconds = 60;
+
+Response Json(const nlohmann::json& body, int status = 200) {
+  Response response;
+  response.status = status;
+  response.body =
+      body.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+  return response;
+}
+
+Response Error(int status, const std::string& text) {
+  return Json({{"ok", false}, {"err", text}}, status);
+}
+
+// Turns a protocol reply into the UI's {"ok":..} form.
+Response Plain(const Reply& reply) {
+  if (reply.status < 300) return Json({{"ok", true}});
+  std::string text = "request failed";
+  if (reply.body.is_object() && reply.body.contains("error")) {
+    text = reply.body["error"].get<std::string>();
+  }
+  return Error(reply.status, text);
+}
+
+std::string Token(const std::string& cookie) {
+  auto start = cookie.find(kCookie);
+  if (start == std::string::npos) return {};
+  start += sizeof kCookie - 1;
+  return cookie.substr(start, cookie.find(';', start) - start);
+}
+
+std::string Access(const std::string& role) {
+  if (role == "admin") return "Admin";
+  return role == "engineer" ? "Engineer" : "Viewer";
+}
+
+nlohmann::json ValueOf(const std::map<std::string, nlohmann::json>& events,
+                       const std::string& path) {
+  const auto found = events.find(path);
+  if (found == events.end() || !found->second.is_object() ||
+      !found->second.contains("value")) {
+    return nullptr;
+  }
+  return found->second["value"];
+}
+
+int PollSeconds(const Request& request) {
+  const auto found = request.query.find("timeout");
+  if (found == request.query.end()) return 0;
+  return std::clamp(std::atoi(found->second.c_str()), 0, kMaxPollSeconds);
+}
+
+}  // namespace
+
+Api::Api(CoreLink* link, TokenSource tokens)
+    : link_(link), tokens_(std::move(tokens)) {}
+
+Api::Session* Api::Find(const Request& request, TimePoint now) {
+  const auto found = sessions_.find(Token(request.cookie));
+  if (found == sessions_.end()) return nullptr;
+  if (now - found->second.last_used > kSessionIdle) {
+    sessions_.erase(found);
+    return nullptr;
+  }
+  found->second.last_used = now;
+  return &found->second;
+}
+
+Response Api::Login(const Request& request, TimePoint now) {
+  const auto body = nlohmann::json::parse(request.body, nullptr, false);
+  if (!body.is_object() || !body.contains("id") || !body.contains("password")) {
+    return Error(400, "id and password required");
+  }
+  const Reply reply =
+      link_->Call("POST", "/v1/session", "-",
+                  {{"user", body["id"]}, {"password", body["password"]}});
+  if (reply.status != 200) return Error(401, "invalid credentials");
+
+  if (sessions_.size() >= kMaxSessions) {
+    const auto oldest = std::min_element(
+        sessions_.begin(), sessions_.end(), [](const auto& a, const auto& b) {
+          return a.second.last_used < b.second.last_used;
+        });
+    sessions_.erase(oldest);
+  }
+  const std::string role = reply.body["role"].get<std::string>();
+  const std::string token = tokens_();
+  sessions_[token] = {role, now};
+  Response response = Json({{"ok", true},
+                            {"role", body["id"] == "admin" ? "admin" : "user"},
+                            {"access", Access(role)}});
+  response.set_cookie = kCookie + token + "; Path=/; HttpOnly; SameSite=Strict";
+  return response;
+}
+
+Response Api::DbGet(const Request& request, const std::string& role) {
+  const auto body = nlohmann::json::parse(request.body, nullptr, false);
+  if (!body.is_object() || !body.contains("keys") || !body["keys"].is_array()) {
+    return Error(400, "missing 'keys' array");
+  }
+  const Reply config = link_->Call("GET", "/v1/config", role);
+  const Reply state = link_->Call("GET", "/v1/state", role);
+  if (config.status != 200 || state.status != 200) return Plain(state);
+  auto data = nlohmann::json::object();
+  for (const auto& item : body["keys"]) {
+    if (!item.is_string()) continue;
+    const std::string key = item.get<std::string>();
+    auto value = ValueOf(config.events, "/v1/config/" + key);
+    if (value.is_null()) value = ValueOf(state.events, "/v1/state/" + key);
+    data[key] = value;
+  }
+  return Json({{"ok", true}, {"data", data}});
+}
+
+Response Api::DbSet(const Request& request, const std::string& role) {
+  const auto body = nlohmann::json::parse(request.body, nullptr, false);
+  if (!body.is_object() || !body.contains("pairs") ||
+      !body["pairs"].is_array()) {
+    return Error(400, "missing 'pairs' array");
+  }
+  auto values = nlohmann::json::object();
+  for (const auto& pair : body["pairs"]) {
+    if (!pair.is_object() || !pair.contains("key") || !pair.contains("value") ||
+        !pair["key"].is_string()) {
+      return Error(400, "bad pair");
+    }
+    values[pair["key"].get<std::string>()] = pair["value"];
+  }
+  const Reply reply = link_->Call("PATCH", "/v1/config", role, values);
+  if (reply.status >= 300) return Plain(reply);
+  return Json({{"ok", true}, {"changed", values.size()}});
+}
+
+Response Api::Users(const Request& request, const std::string& role) {
+  if (request.method == "GET") {
+    const Reply reply = link_->Call("GET", "/v1/users", role);
+    if (reply.status != 200) return Plain(reply);
+    return Json({{"ok", true}, {"users", reply.body["users"]}});
+  }
+  if (request.method == "POST") {
+    const auto body = nlohmann::json::parse(request.body, nullptr, false);
+    if (!body.is_object()) return Error(400, "expected object");
+    return Plain(link_->Call("POST", "/v1/users", role, body));
+  }
+  const auto id = request.query.find("id");
+  // The id becomes a path segment of one protocol line.
+  if (request.method != "DELETE" || id == request.query.end() ||
+      id->second.empty() ||
+      id->second.find_first_of(" \r\n/") != std::string::npos) {
+    return Error(400, "missing or bad 'id'");
+  }
+  return Plain(link_->Call("DELETE", "/v1/users/" + id->second, role));
+}
+
+Response Api::Status(const std::string& role) {
+  const Reply state = link_->Call("GET", "/v1/state", role);
+  if (state.status != 200) return Plain(state);
+  auto lwm2m = nlohmann::json::object();
+  const std::pair<const char*, const char*> fields[] = {
+      {"conn_state", "iot.conn.state"},
+      {"dm_uri", "iot.dm.uri"},
+      {"endpoint", "iot.serial"}};
+  for (const auto& [name, key] : fields) {
+    const auto value = ValueOf(state.events, std::string("/v1/state/") + key);
+    if (!value.is_null()) lwm2m[name] = value;
+  }
+  const auto uptime = std::chrono::duration_cast<std::chrono::seconds>(
+      std::chrono::steady_clock::now() - started_);
+  nlohmann::json body = {{"ok", true}, {"lwm2m", lwm2m}};
+  for (const char* section :
+       {"vpn", "wifi", "wan", "routing", "services", "cloud", "update"}) {
+    body[section] = nlohmann::json::object();
+  }
+  body["device"] = {{"uptime_sec", uptime.count()}};
+  return Json(body);
+}
+
+Response Api::Key(const std::string& key, const std::string& role,
+                  bool changed) {
+  const Reply reply = link_->Call("GET", "/v1/state/" + key, role);
+  nlohmann::json value;
+  if (reply.status == 200 && reply.body.contains("value")) {
+    value = reply.body["value"];
+  }
+  return Json({{"changed", changed}, {"key", key}, {"value", value}});
+}
+
+void Api::StartWatch(const std::string& role) {
+  if (watching_) return;
+  watching_ = link_
+                  ->Call("POST", "/v1/watch", role,
+                         nlohmann::json::array({"/v1/state"}))
+                  .status == 200;
+}
+
+Outcome Api::Handle(const Request& request, TimePoint now) {
+  const std::string& path = request.path;
+  const std::string& method = request.method;
+  if (path == "/api/v1/auth/login" && method == "POST") {
+    return {Login(request, now), {}};
+  }
+  if (path == "/api/v1/auth/logout" && method == "POST") {
+    sessions_.erase(Token(request.cookie));
+    return {Json({{"ok", true}}), {}};
+  }
+  const Session* session = Find(request, now);
+  if (session == nullptr) return {Error(401, "unauthorized"), {}};
+  const std::string role = session->role;
+
+  const bool status = path == "/api/v1/status" && method == "GET";
+  const bool key_poll = path == "/api/v1/db/get" && method == "GET";
+  if (status || key_poll) {
+    std::string key;
+    if (key_poll) {
+      const auto found = request.query.find("key");
+      if (found == request.query.end() ||
+          found->second.find_first_of(" \r\n/") != std::string::npos) {
+        return {Error(400, "missing or bad 'key'"), {}};
+      }
+      key = found->second;
+    }
+    const int seconds = PollSeconds(request);
+    if (seconds == 0) {
+      return {status ? Status(role) : Key(key, role, false), {}};
+    }
+    StartWatch(role);
+    last_poll_ = now;
+    return {std::nullopt,
+            {key, now + std::chrono::seconds(seconds), link_->state_events()}};
+  }
+
+  if (path == "/api/v1/db/get" && method == "POST") {
+    return {DbGet(request, role), {}};
+  }
+  if (path == "/api/v1/db/set" && method == "POST") {
+    return {DbSet(request, role), {}};
+  }
+  if (path == "/api/v1/users") return {Users(request, role), {}};
+  if (path == "/api/v1/log" && method == "GET") {
+    const Reply reply = link_->Call("GET", "/v1/log", role);
+    if (reply.status != 200) return {Plain(reply), {}};
+    Response response;
+    response.type = "text/plain";
+    response.body = reply.body["text"].get<std::string>();
+    return {response, {}};
+  }
+  if (method == "POST" && (path == "/api/v1/system/reboot" ||
+                           path == "/api/v1/system/factory-reset")) {
+    const std::string action = path.substr(path.rfind('/') + 1);
+    return {Plain(link_->Call("POST", "/v1/actions/" + action, role)), {}};
+  }
+  return {Error(404, "not available on this device"), {}};
+}
+
+std::optional<Response> Api::Resume(const Held& held, TimePoint now) {
+  last_poll_ = now;
+  const bool changed = link_->state_events() != held.seen;
+  if (!changed && now < held.deadline) return std::nullopt;
+  // The role only gates reading, which every role may do.
+  return held.key.empty() ? Status("viewer") : Key(held.key, "viewer", changed);
+}
+
+void Api::Tick(TimePoint now) {
+  if (watching_ && now - last_poll_ > kWatchIdle) {
+    link_->Call("DELETE", "/v1/watch", "viewer");
+    watching_ = false;
+  }
+}
+
+}  // namespace iot::web

@@ -18,7 +18,7 @@ else echo "need podman or docker" >&2; exit 1; fi
 if [ "$1" = format ]; then
     "$CE" build -f esp32/Dockerfile.linux --target tools -t localhost/iot-esp32-tools:dev .
     "$CE" run --rm -v "$PWD/esp32:/w" -w /w localhost/iot-esp32-tools:dev \
-        sh -c 'clang-format -i $(find core hal ports test -name "*.h" -o -name "*.cc")'
+        sh -c 'clang-format -i $(find core hal ports web test -name "*.h" -o -name "*.cc")'
     exit
 fi
 
@@ -32,6 +32,9 @@ IMAGE=localhost/iot-esp32-linux:dev
 mkdir -p esp32/dist/linux
 CID=$("$CE" create "$IMAGE")
 trap '"$CE" rm -f "$CID" >/dev/null' EXIT
-"$CE" cp "$CID:/build/esp32-node" esp32/dist/linux/esp32-node
+for program in esp32-core esp32-web; do
+    "$CE" cp "$CID:/build/$program" "esp32/dist/linux/$program"
+done
+cp esp32/config/schema.lua esp32/dist/linux/schema.lua
 "$CE" cp "$CID:/build/core_test" esp32/dist/linux/core_test
 echo "Linux binaries (run them in a Linux container) are in esp32/dist/linux/"

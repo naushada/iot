@@ -1,5 +1,5 @@
 # Used by scripts/lint.sh only to fail on missing or wrong comments.
-INPUT             = core hal ports
+INPUT             = core hal ports web
 RECURSIVE         = YES
 FILE_PATTERNS     = *.h
 GENERATE_HTML     = YES

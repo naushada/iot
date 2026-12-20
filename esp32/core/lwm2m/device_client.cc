@@ -1,7 +1,6 @@
 #include "device_client.h"
 
 #include <cstdint>
-#include <cstdio>
 #include <functional>
 #include <memory>
 #include <random>
@@ -10,6 +9,7 @@
 #include <utility>
 
 #include "identity.h"
+#include "log.h"
 #include "lwm2m_coap_builder.hpp"
 
 namespace iot {
@@ -70,7 +70,7 @@ std::string DeviceClient::NextToken() {
 }
 
 void DeviceClient::Fail(TimePoint now, const std::string& why) {
-  static_cast<void>(std::fprintf(stderr, "lwm2m: %s; retrying\n", why.c_str()));
+  Log("lwm2m: " + why + "; retrying");
   channel_->Close();
   registration_.reset();
   bootstrap_.reset();
@@ -83,8 +83,10 @@ void DeviceClient::StartBootstrap(TimePoint now) {
   SetState("bootstrapping");
   const auto uri = ParseCoapsUri(config_.bs_uri);
   if (!uri) return Fail(now, "bootstrap URI must be coaps://host:port");
-  if (!channel_->Connect(uri->host, uri->port, BsIdentity(config_.serial),
-                         config_.bs_psk)) {
+  const std::string identity = config_.bs_identity.empty()
+                                   ? BsIdentity(config_.serial)
+                                   : config_.bs_identity;
+  if (!channel_->Connect(uri->host, uri->port, identity, config_.bs_psk)) {
     return Fail(now, "no DTLS session with the bootstrap server");
   }
 

@@ -24,6 +24,8 @@ struct DeviceConfig {
   std::string serial;  ///< Also the LwM2M endpoint name.
   std::string bs_uri;  ///< coaps://host:port
   std::string bs_psk;  ///< Raw bytes.
+  /// Bootstrap PSK identity; empty derives it from the serial.
+  std::string bs_identity;
   /// Reported as the firmware version, /3/0/3.
   std::string version{"0.1.0"};
   /// Reported as the IP address, /4/0/4.
@@ -53,6 +55,10 @@ class DeviceClient {
   /// @brief The current connection state.
   /// @return The last token given to the sink, or "idle".
   const std::string& state() const { return state_; }
+
+  /// @brief The device-management server delivered by bootstrap.
+  /// @return Its URI, or empty before bootstrap.
+  const std::string& dm_uri() const { return dm_uri_; }
 
  private:
   enum class Phase { kIdle, kBootstrap, kRegistration };

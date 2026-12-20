@@ -2,13 +2,16 @@
 # Debian trixie ships mbedTLS 3.6, the same major line as ESP-IDF 5.4.
 FROM docker.io/library/debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    g++ cmake make libmbedtls-dev libgtest-dev ca-certificates
+    g++ cmake make libmbedtls-dev liblua5.4-dev libgtest-dev ca-certificates \
+    curl
 WORKDIR /src
 COPY apps/inc apps/inc
 COPY apps/src apps/src
 COPY apps/3rdparty/json/single_include apps/3rdparty/json/single_include
 COPY esp32/CMakeLists.txt esp32/CMakeLists.txt
 COPY esp32/core esp32/core
+COPY esp32/config esp32/config
+COPY esp32/web esp32/web
 COPY esp32/hal esp32/hal
 COPY esp32/ports/linux esp32/ports/linux
 COPY esp32/test esp32/test

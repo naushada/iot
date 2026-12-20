@@ -143,7 +143,7 @@ TEST(DeviceClient, BootstrapsRegistersAndAnswersARead) {
   cloud.bootstrap.add_account(Account(kSerial));
   std::vector<std::string> states;
   iot::DeviceClient client(
-      {kSerial, "coaps://bs:5684", "k", "9.9.9", "10.0.0.2"}, &cloud,
+      {kSerial, "coaps://bs:5684", "k", "", "9.9.9", "10.0.0.2"}, &cloud,
       [&states](const std::string& state) { states.push_back(state); });
 
   const auto now = std::chrono::steady_clock::now();
@@ -178,7 +178,7 @@ TEST(DeviceClient, BootstrapsRegistersAndAnswersARead) {
 
 TEST(DeviceClient, RetriesWhenTheEndpointIsNotProvisioned) {
   FakeCloud cloud;
-  iot::DeviceClient client({"unknown", "coaps://bs:5684", "k", "1.0.0", ""},
+  iot::DeviceClient client({"unknown", "coaps://bs:5684", "k", "", "1.0.0", ""},
                            &cloud, {});
   const auto now = std::chrono::steady_clock::now();
   client.Poll(now, kNoWait);
