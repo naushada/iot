@@ -34,7 +34,8 @@ esp32/
                   configuration, into dist/<target>/www
   hal/            interfaces, plus hal/fakes for tests
   cal/            Cellular Abstraction Layer and modem profiles
-  ports/linux/    emulation
+  ports/linux/    emulation (processes and pipes)
+  ports/posix/    sockets and the HTTP server, shared by Linux and ESP32 (lwIP)
   ports/esp32/    ESP-IDF project, drivers, partition table
   config/         Lua schema and defaults
   test/           GoogleTest

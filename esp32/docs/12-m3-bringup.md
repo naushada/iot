@@ -1,6 +1,6 @@
 # 12. M3 bring-up on ESP32 boards
 
-Status: **draft**. Written when the ESP32-S3 board was ordered and the ESP32
+Status: **draft**; M3a is done (see Results). Written when the ESP32-S3 board was ordered and the ESP32
 DevKit V1 (WROOM-32) from `esp-p2p-phone` was the only board at hand.
 
 ## Boards
@@ -55,4 +55,37 @@ the results are written here.
 
 ## Results
 
-_(none yet)_
+### M3a: builds for both chips (2026-12-21)
+
+`esp32/build.sh esp32 esp32` and `esp32/build.sh esp32 esp32s3` compile and link
+in `espressif/idf:v5.4`; the same sources, no chip `#ifdef`s. Every source file
+of the core, the web side and the shared LwM2M code compiled for Xtensa; the only
+code change needed was `umask`, which does not exist there.
+
+| | ESP32 (DevKit) | ESP32-S3 |
+|---|---|---|
+| firmware image | 1,410,878 bytes | 1,401,458 bytes |
+| in the 1.5 MB `factory` partition | 90 % full | 89 % full |
+| static DRAM (`.data` + `.bss`) | 42 KB of 176 KB | (DIRAM 108 KB of 334 KB, incl. code) |
+| `www` image | 698,710 bytes of 1,048,576 (31 files) | same |
+
+Things this shows:
+
+- **The firmware is large for a 1.5 MB slot.** About 160 KB is left on the DevKit.
+  Wi-Fi, lwIP and mbedTLS are most of it. The 16 MB S3 has room; on a 4 MB board
+  the `factory` slot would have to grow by shrinking `www` or `config`.
+- **Not measured:** free heap at run time, and whether the DTLS handshake and the
+  HTTP server fit in it together. That needs a board (M3b, M3c).
+- Wi-Fi comes from `IOT_WIFI_SSID` and `IOT_WIFI_PASSWORD` when building (written
+  into the image, so keep it private); with neither, the device starts an access
+  point named `iot-<mac>` whose password is made on first boot and printed on the
+  serial console.
+- The schema is shipped in the `www` partition as `/www/schema.lua`.
+- The Linux emulation and the firmware share `ports/posix/` (HTTP server and UDP
+  socket on BSD sockets, which lwIP provides). The server now streams files in
+  2 KB pieces and serves `name.gz` with `Content-Encoding: gzip`, so the 424 KB
+  script never has to fit in RAM.
+
+### M3b to M3d
+
+_(not run: no board yet)_

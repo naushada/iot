@@ -4,7 +4,8 @@
 
 ```
 esp32/build.sh linux     build, run tests, copy binaries to esp32/dist/linux/
-esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/esp32s3/
+esp32/build.sh esp32 [chip]  build firmware for esp32 (DevKit, default) or esp32s3,
+                         copy the images to esp32/dist/<chip>/ (see 12)
 ```
 
 - Podman if present, else Docker. Nothing is compiled on the host.
@@ -34,6 +35,7 @@ esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/e
 | Command | What it does |
 |---|---|
 | `esp32/build.sh linux` | build, run unit tests, build the UI, copy binaries and `www/` to `esp32/dist/linux/` |
+| `esp32/build.sh esp32 [esp32\|esp32s3]` | M3a: build the firmware in the ESP-IDF container, copy the images to `esp32/dist/<chip>/` |
 | `esp32/build.sh lint` | clang-format, cpplint, clang-tidy, Doxygen |
 | `esp32/build.sh format` | apply clang-format |
 | `esp32/test/cloud/e2e.sh` | emulated device against the real cloud servers |

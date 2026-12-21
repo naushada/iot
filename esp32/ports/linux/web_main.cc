@@ -52,11 +52,16 @@ int main(int argc, char** argv) {
         return reader.Next(timeout);
       });
   iot::web::Api api(&link, RandomToken);
-  iot::linux_port::HttpServer server(&api, www);
+  iot::posix_port::HttpServer server(&api, www);
   if (!server.Listen(static_cast<std::uint16_t>(port))) {
     static_cast<void>(std::fprintf(stderr, "web: cannot listen on %d\n", port));
     return 1;
   }
-  server.Run(STDIN_FILENO, &reader, &link);
+  server.Run(STDIN_FILENO, [&reader, &link] {
+    while (const auto text = reader.Next(std::chrono::milliseconds(0))) {
+      link.Receive(*text);
+    }
+    return !reader.closed();
+  });
   return 0;
 }

@@ -1,0 +1,56 @@
+# One component holds the firmware: the portable core and web code, the shared
+# LwM2M sources from apps/, the POSIX socket and HTTP code, and the ESP32 glue.
+set(ESP32_DIR ${CMAKE_CURRENT_LIST_DIR}/../../..)
+set(APPS_DIR ${ESP32_DIR}/../apps)
+
+set(SHARED_SOURCES
+    ${APPS_DIR}/src/lwm2m_bootstrap_client.cpp
+    ${APPS_DIR}/src/lwm2m_codec_linkformat.cpp
+    ${APPS_DIR}/src/lwm2m_codec_plaintext.cpp
+    ${APPS_DIR}/src/lwm2m_codec_registry.cpp
+    ${APPS_DIR}/src/lwm2m_codec_senml.cpp
+    ${APPS_DIR}/src/lwm2m_codec_tlv.cpp
+    ${APPS_DIR}/src/lwm2m_dm_client.cpp
+    ${APPS_DIR}/src/lwm2m_object_store.cpp
+    ${APPS_DIR}/src/lwm2m_observe.cpp
+    ${APPS_DIR}/src/lwm2m_registration.cpp
+    ${APPS_DIR}/src/lwm2m_registration_client.cpp)
+
+idf_component_register(
+    SRCS
+        main.cc line_queue.cc wifi.cc
+        ${ESP32_DIR}/core/app/device_runner.cc
+        ${ESP32_DIR}/core/app/runner_config.cc
+        ${ESP32_DIR}/core/config/config_service.cc
+        ${ESP32_DIR}/core/config/lua_file.cc
+        ${ESP32_DIR}/core/config/users.cc
+        ${ESP32_DIR}/core/protocol/line.cc
+        ${ESP32_DIR}/core/protocol/server.cc
+        ${ESP32_DIR}/core/store/data_store.cc
+        ${ESP32_DIR}/core/store/log.cc
+        ${ESP32_DIR}/core/compat/coap_adapter.cc
+        ${ESP32_DIR}/core/lwm2m/device_client.cc
+        ${ESP32_DIR}/core/lwm2m/identity.cc
+        ${ESP32_DIR}/core/net/firewall.cc
+        ${ESP32_DIR}/core/net/firewall_service.cc
+        ${ESP32_DIR}/core/net/mbedtls_channel.cc
+        ${ESP32_DIR}/web/api.cc
+        ${ESP32_DIR}/web/core_link.cc
+        ${ESP32_DIR}/ports/posix/http_server.cc
+        ${ESP32_DIR}/ports/posix/udp_socket.cc
+        ${SHARED_SOURCES}
+    INCLUDE_DIRS
+        .
+        ${ESP32_DIR}/core/app ${ESP32_DIR}/core/compat ${ESP32_DIR}/core/config
+        ${ESP32_DIR}/core/lwm2m ${ESP32_DIR}/core/net ${ESP32_DIR}/core/protocol
+        ${ESP32_DIR}/core/store ${ESP32_DIR}/hal ${ESP32_DIR}/web
+        ${ESP32_DIR}/ports/posix
+        ${APPS_DIR}/inc ${APPS_DIR}/3rdparty/json/single_include
+    REQUIRES
+        lua mbedtls esp_wifi esp_netif esp_event nvs_flash spiffs lwip
+        esp_system esp_app_format pthread heap)
+
+# The shared LwM2M sources include "coap_adapter.hpp" and "dtls_adapter.hpp";
+# compat.h stands in for both (core/compat/compat.h).
+target_compile_options(${COMPONENT_LIB} PRIVATE
+    -include ${ESP32_DIR}/core/compat/compat.h)

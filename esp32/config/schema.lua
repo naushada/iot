@@ -31,6 +31,8 @@ return {
     ["iot.conn.state"]      = { type = "string" },
     ["iot.dm.uri"]          = { type = "string" },
     ["net.iface.active.ip"] = { type = "string" },
+    ["iot.heap.free"]       = { type = "integer", volatile = true },
+    ["iot.heap.min"]        = { type = "integer", volatile = true },
     ["net.state"]                  = { type = "string" },
     ["net.rules.applied.count"]    = { type = "integer" },
     ["net.last.apply.unix"]        = { type = "integer" },

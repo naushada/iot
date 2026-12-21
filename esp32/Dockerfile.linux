@@ -24,6 +24,7 @@ COPY esp32/config esp32/config
 COPY esp32/web esp32/web
 COPY esp32/hal esp32/hal
 COPY esp32/ports/linux esp32/ports/linux
+COPY esp32/ports/posix esp32/ports/posix
 COPY esp32/test esp32/test
 RUN cmake -S esp32 -B /build && cmake --build /build -j"$(nproc)" \
  && ctest --test-dir /build --output-on-failure

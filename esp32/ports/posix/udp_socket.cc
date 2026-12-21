@@ -2,7 +2,7 @@
 
 #include <arpa/inet.h>
 #include <netdb.h>
-#include <poll.h>
+#include <sys/poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <string>
 
-namespace iot::linux_port {
+namespace iot::posix_port {
 
 bool UdpSocket::Open(const std::string& host, std::uint16_t port) {
   Reset();
@@ -66,4 +66,4 @@ std::string UdpSocket::LocalAddressTowards(const std::string& host,
   return text;
 }
 
-}  // namespace iot::linux_port
+}  // namespace iot::posix_port

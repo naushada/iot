@@ -1,0 +1,18 @@
+menu "IoT device"
+
+config IOT_WIFI_SSID
+    string "Wi-Fi network to join (bring-up only)"
+    default ""
+    help
+        Empty: the device starts its own access point instead. The value is
+        stored in the firmware image, so keep such images private.
+
+config IOT_WIFI_PASSWORD
+    string "Wi-Fi password (bring-up only)"
+    default ""
+
+config IOT_HTTP_PORT
+    int "Device UI port"
+    default 80
+
+endmenu

@@ -90,9 +90,14 @@ bool WriteTable(const std::string& path, const nlohmann::json& table) {
   text += "}\n";
 
   const std::string temporary = path + ".tmp";
-  const auto old_mask = umask(077);
+#ifdef ESP_PLATFORM
+  // The flash file system has no permissions and no umask.
+  std::FILE* file = std::fopen(temporary.c_str(), "w");
+#else
+  const auto old_mask = umask(077);  // Config holds secrets: owner only.
   std::FILE* file = std::fopen(temporary.c_str(), "w");
   umask(old_mask);
+#endif
   if (file == nullptr) return false;
   const bool written = std::fputs(text.c_str(), file) >= 0;
   const bool closed = std::fclose(file) == 0;

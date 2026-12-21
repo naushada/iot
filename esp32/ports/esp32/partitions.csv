@@ -1,0 +1,9 @@
+# Name,   Type, SubType, Offset,  Size,    Flags
+# 4 MB layout of the ESP32 DevKit (docs/12-m3-bringup.md). The ESP32-S3 uses it
+# too until OTA (M4) brings its own 16 MB table.
+nvs,      data, nvs,     0x9000,  0x6000,
+phy_init, data, phy,     0xf000,  0x1000,
+factory,  app,  factory, 0x10000, 0x180000,
+# "www" is the read-only image: the gzip UI plus schema.lua.
+www,      data, spiffs,  ,        0x100000,
+config,   data, spiffs,  ,        0x20000,
