@@ -194,7 +194,7 @@ Response Api::Status(const std::string& role) {
     const char* section;
     const char* name;
   };
-  const Field kFields[] = {
+  const Field status_fields[] = {
       {"wifi.assoc.state", "wifi", "state"},
       {"wifi.assoc.ssid", "wifi", "ssid"},
       {"wifi.signal.rssi", "wifi", "rssi"},
@@ -224,7 +224,7 @@ Response Api::Status(const std::string& role) {
     std::replace(name.begin(), name.end(), '.', '_');
     body["services"][name] = {{"state", value["value"]}};
   }
-  for (const auto& field : kFields) {
+  for (const auto& field : status_fields) {
     const auto value =
         ValueOf(state.events, std::string("/v1/state/") + field.key);
     if (!value.is_null()) body[field.section][field.name] = value;
