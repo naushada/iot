@@ -34,6 +34,8 @@ add_library(core STATIC
     web/core_link.cc
     core/compat/coap_adapter.cc
     core/lwm2m/device_client.cc
+    core/net/firewall.cc
+    core/net/firewall_service.cc
     core/lwm2m/identity.cc
     core/net/mbedtls_channel.cc
     ${SHARED_SOURCES})
@@ -67,6 +69,7 @@ find_package(GTest REQUIRED)
 # The server halves are test doubles for the cloud.
 add_executable(core_test
     test/core_test.cc
+    test/firewall_test.cc
     test/web_test.cc
     ${APPS}/src/lwm2m_bootstrap_server.cpp
     ${APPS}/src/lwm2m_registration_server.cpp)

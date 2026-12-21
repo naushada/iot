@@ -46,6 +46,10 @@ std::string RoleName(Role role) {
 ConfigService::ConfigService(DataStore* store, std::string saved_path)
     : store_(store), saved_path_(std::move(saved_path)) {}
 
+void ConfigService::SetValidator(const std::string& key, Validator validator) {
+  validators_[key] = std::move(validator);
+}
+
 bool ConfigService::Load(const std::string& schema_path) {
   auto schema = lua_file::Read(schema_path);
   if (!schema || !schema->contains("config") || !schema->contains("state")) {
@@ -88,6 +92,11 @@ Result ConfigService::Check(const std::string& key, const nlohmann::json& value,
   }
   if (!TypeMatches(entry->value("type", std::string("string")), value)) {
     return {400, "wrong type for " + key};
+  }
+  const auto validator = validators_.find(key);
+  if (validator != validators_.end()) {
+    const std::string error = validator->second(value);
+    if (!error.empty()) return {400, error};
   }
   return {202, ""};
 }
