@@ -124,6 +124,36 @@ Lesson: a crash far from the cause usually meant the stack, and the line
 `stack overflow in task <name> has been detected` in the console gave it away.
 Not yet measured: `core` stack during a DTLS handshake (M3c).
 
-### M3c, M3d
+### M3c: DTLS bootstrap and registration on the DevKit (2026-12-21)
+
+Cloud: the production server binaries in podman on the dev Mac
+(`esp32/test/cloud/board.sh start <mac-lan-ip>`), UDP 5684 (bootstrap) and 5683
+(DM) published to the LAN. The board was given its serial, the bootstrap
+address and the bootstrap key through its own UI API.
+
+| check | result |
+|---|---|
+| bootstrap over DTLS-PSK (`TLS_PSK_WITH_AES_128_CCM_8`, mbedTLS) | yes |
+| DM account pushed, second DTLS session, registration | yes: `registered`, version `0.2.0` read from `/3/0/3` |
+| registration kept past 3 lifetimes (lifetime 300 s, Updates) | yes, `last_seen` advances |
+| free heap, idle, no cloud session | about 152 KB |
+| free heap with a DM session up | about 118 to 125 KB (lowest 106 KB) |
+| cost of one DTLS session | about 30 KB of heap |
+| `core` task stack, never used | 12.4 KB of 16 KB, handshake included |
+
+So the DevKit's roughly 300 KB heap is enough for the UI server, the data
+store and a DTLS session with about 100 KB to spare. Note it is one session at a
+time: the bootstrap session closes before the DM session opens.
+
+Verification evidence: `test/cloud/evidence/m3c/` has the tcpdump of both
+handshakes, the two test keys and a `decode.sh` that decrypts it (the exchange
+is readable end to end), the device's Logs page and both servers' logs. The
+device log now records each step (bootstrap target, the DM account pushed,
+DTLS up, registered) with the free heap at every state change.
+
+Open: the first bootstrap attempt after each boot fails and the retry works
+(see the evidence README). Objects `/3/0/0`, `/6` and `/33000` answer 4.04.
+
+### M3d
 
 _(not run)_

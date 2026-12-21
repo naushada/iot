@@ -86,9 +86,12 @@ void DeviceClient::StartBootstrap(TimePoint now) {
   const std::string identity = config_.bs_identity.empty()
                                    ? BsIdentity(config_.serial)
                                    : config_.bs_identity;
+  Log("lwm2m: bootstrap to " + uri->host + ":" + std::to_string(uri->port) +
+      ", PSK identity " + identity);
   if (!channel_->Connect(uri->host, uri->port, identity, config_.bs_psk)) {
     return Fail(now, "no DTLS session with the bootstrap server");
   }
+  Log("dtls: bootstrap session up");
 
   bootstrap_ = std::make_unique<lwm2m::bootstrap::Client>(
       config_.serial, store_, std::make_shared<DTLSAdapter>());
@@ -106,6 +109,9 @@ void DeviceClient::StartBootstrap(TimePoint now) {
       lifetime_ = std::chrono::seconds(server.lifetime);
       binding_ = server.binding;
     }
+    Log("lwm2m: bootstrap pushed DM " + dm_uri_ + ", PSK identity " +
+        dm_identity_ + ", lifetime " + std::to_string(lifetime_.count()) +
+        " s, binding " + binding_);
     bootstrapped_ = true;
   });
   bootstrapped_ = false;
@@ -124,9 +130,12 @@ void DeviceClient::StartRegistration(TimePoint now) {
   }
 
   SetState("dm-connecting");
+  Log("lwm2m: DM connect to " + uri->host + ":" + std::to_string(uri->port) +
+      ", PSK identity " + dm_identity_);
   if (!channel_->Connect(uri->host, uri->port, dm_identity_, dm_key_)) {
     return Fail(now, "no DTLS session with the device-management server");
   }
+  Log("dtls: DM session up");
   SetState("dm-connected");
 
   lwm2m::ClientConfig client;
@@ -141,6 +150,7 @@ void DeviceClient::StartRegistration(TimePoint now) {
 }
 
 void DeviceClient::SendUpdate() {
+  Log("lwm2m: registration update sent");
   const std::string token = NextToken();
   channel_->Send(
       registration_->build_update_request(message_id_, token, false));
@@ -188,6 +198,10 @@ void DeviceClient::RunTimers(TimePoint now) {
     return Fail(now, "server refused the registration");
   }
   if (registration_->state() == lwm2m::RegistrationState::Registered) {
+    if (state_ != "registered") {
+      Log("lwm2m: registered as " + config_.serial + ", lifetime " +
+          std::to_string(lifetime_.count()) + " s");
+    }
     SetState("registered");
   }
 

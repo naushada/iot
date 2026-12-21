@@ -1,0 +1,28 @@
+2026-12-21 07:11:47.356358 lwm2m:thread:1 LM_DEBUG /src/apps/src/main.cpp:2214 arg ds-socket=/var/run/iot/data_store.sock
+2026-12-21 07:11:47.356466 lwm2m:thread:1 LM_DEBUG /src/apps/src/main.cpp:2214 arg lwm2m-instance=dm
+2026-12-21 07:11:47.356471 lwm2m:thread:1 LM_DEBUG /src/apps/src/main.cpp:2214 arg local=coaps://0.0.0.0:5683
+2026-12-21 07:11:47.356473 lwm2m:thread:1 LM_DEBUG /src/apps/src/main.cpp:2214 arg role=server
+2026-12-21 07:11:47.356480 lwm2m:thread:1 LM_INFO /src/apps/src/main.cpp:2249 scheme=1 host=0.0.0.0 port=5683
+2026-12-21 07:11:47.356798 lwm2m:thread:1 LM_INFO /src/apps/src/ds_config.cpp:102 data-store ready at /var/run/iot/data_store.sock
+2026-12-21 07:11:47.359416 lwm2m:thread:1 LM_INFO /src/apps/src/main.cpp:2634 cloud lwm2m-dm self-reported running
+2026-12-21 07:11:47.360157 lwm2m:thread:1 LM_INFO /src/apps/src/main.cpp:2909 stdin is not a TTY; running in non-interactive mode (reactor only)
+Dec 21 07:12:20 WARN unsupported tls extension: 13
+Dec 21 07:12:20 INFO skipped encrypt-then-mac extension
+Dec 21 07:12:20 WARN unsupported tls extension: 23
+Dec 21 07:12:20 WARN unsupported tls extension: 35
+Dec 21 07:12:20 INFO Peer is connected
+Dec 21 07:36:06 WARN unsupported tls extension: 13
+Dec 21 07:36:06 INFO skipped encrypt-then-mac extension
+Dec 21 07:36:06 WARN unsupported tls extension: 23
+Dec 21 07:36:06 WARN unsupported tls extension: 35
+Dec 21 07:36:06 INFO Peer is connected
+Dec 21 07:42:40 WARN unsupported tls extension: 13
+Dec 21 07:42:40 INFO skipped encrypt-then-mac extension
+Dec 21 07:42:40 WARN unsupported tls extension: 23
+Dec 21 07:42:40 WARN unsupported tls extension: 35
+Dec 21 07:42:40 INFO Peer is connected
+Dec 21 07:43:19 WARN unsupported tls extension: 13
+Dec 21 07:43:19 INFO skipped encrypt-then-mac extension
+Dec 21 07:43:19 WARN unsupported tls extension: 23
+Dec 21 07:43:19 WARN unsupported tls extension: 35
+Dec 21 07:43:19 INFO Peer is connected

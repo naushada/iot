@@ -42,6 +42,12 @@ input:disabled, select:disabled, textarea:disabled {
   @media (max-width: 1200px) { grid-template-columns: repeat(3, 1fr); }
   @media (max-width: 900px)  { grid-template-columns: repeat(2, 1fr); }
   @media (max-width: 600px)  { grid-template-columns: 1fr; }
+
+  // Clarity gives an input a fixed width, which clips a long value such as a
+  // server URI. Let it fill its cell instead.
+  .clr-control-container,
+  .clr-input-wrapper { width: 100%; }
+  input.clr-input { width: 100%; max-width: none; }
 }
 
 // ── Global button styles ────────────────────────────────────────────
