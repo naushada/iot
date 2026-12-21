@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -13,6 +14,7 @@
 #include "config_service.h"
 #include "data_store.h"
 #include "device_runner.h"
+#include "firewall_service.h"
 #include "identity.h"
 #include "line_pipe.h"
 #include "log.h"
@@ -104,6 +106,12 @@ int main(int argc, char** argv) {
   const std::string version = "0.2.0";
   iot::DataStore store;
   iot::ConfigService config(&store, options.data + "/config.lua");
+  // The web port and the LwM2M ports can never be cut by a rule (docs/11).
+  iot::FirewallService firewall(
+      &config, &store,
+      {{iot::Proto::kTcp, static_cast<std::uint16_t>(std::stoi(options.port))},
+       {iot::Proto::kUdp, 5683},
+       {iot::Proto::kUdp, 5684}});
   if (!config.Load(options.schema)) {
     iot::Log("core: cannot read schema " + options.schema);
     return 1;
@@ -132,6 +140,7 @@ int main(int argc, char** argv) {
     while (g_stop == 0 && !reader.closed()) {
       const auto wanted = FromConfig(config, version);
       runner.Configure(wanted);
+      firewall.Refresh(std::chrono::system_clock::now());
       store.Set("net.iface.active.ip", wanted.device.lan_ip);
       if (const auto text = reader.Next(std::chrono::milliseconds(100))) {
         server.Handle(*text);

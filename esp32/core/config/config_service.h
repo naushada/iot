@@ -3,6 +3,8 @@
 #ifndef ESP32_CORE_CONFIG_CONFIG_SERVICE_H_
 #define ESP32_CORE_CONFIG_CONFIG_SERVICE_H_
 
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -41,6 +43,15 @@ class ConfigService {
   /// @param store Receives state; must outlive this object.
   /// @param saved_path Lua file for changed values.
   ConfigService(DataStore* store, std::string saved_path);
+
+  /// Returns an error text for a value the key must not take, else empty.
+  using Validator = std::function<std::string(const nlohmann::json&)>;
+
+  /// @brief Adds a check run after the type check, when a key is set and when
+  /// saved values are loaded. Register before Load().
+  /// @param key Config key.
+  /// @param validator The check.
+  void SetValidator(const std::string& key, Validator validator);
 
   /// @brief Loads the schema and saved values and publishes every mirror.
   /// @param schema_path The schema Lua file.
@@ -92,6 +103,7 @@ class ConfigService {
   std::string saved_path_;
   nlohmann::json schema_;
   nlohmann::json saved_ = nlohmann::json::object();
+  std::map<std::string, Validator> validators_;
 };
 
 }  // namespace iot

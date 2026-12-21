@@ -29,7 +29,7 @@ esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/e
 | M6 | CAN, LwM2M Send | OBD-II changes reach the cloud map without waiting for a poll, with no device UI open |
 | later | VPN | separate spec |
 
-## What exists today (milestones M1 and M2)
+## What exists today (milestones M1, M2 and M2c)
 
 | Command | What it does |
 |---|---|
@@ -51,6 +51,14 @@ esp32-core --schema schema.lua --data <dir> --web ./esp32-web --www <ui build>
 ```
 
 The first login is `admin` / `admin`, as on the Linux device.
+
+M2c: `core/net/firewall.*` parses and matches the rule list, and
+`FirewallService` applies `net.custom.rules` and publishes `net.state`,
+`net.rules.applied.count` and `net.last.apply.unix`. A bad list is refused when
+saved (400 with the reason). The emulation has no packets to filter, so the
+matcher is covered by host unit tests; the lwIP hook that calls
+`FirewallService::Filter` comes with M3. The e2e test saves rules through the
+API, reads them back, and checks that a rule cutting the web port is refused.
 
 ## The device UI
 

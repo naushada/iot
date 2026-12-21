@@ -90,6 +90,19 @@ post /api/v1/db/set "{\"pairs\":[{\"key\":\"iot.serial\",\"value\":\"$SERIAL\"},
     fail "the settings were refused"
 echo "ok: serial, bootstrap URI and PSK set"
 
+# The Firewall Rules tab: save, read back, and refuse a rule that would cut the
+# web port (8088 here) or the cloud link.
+RULES='[{"action":"drop","proto":"tcp","dport":23}]'
+BAD='[{"action":"drop","proto":"tcp","dport":8088}]'
+set_rules() { post /api/v1/db/set "{\"pairs\":[{\"key\":\"net.custom.rules\",\"value\":$(printf '%s' "$1" | sed 's/"/\\"/g; s/^/"/; s/$/"/')}]}"; }
+rules_are() { post /api/v1/db/get '{"keys":["net.custom.rules","net.state"]}' | grep -q "$1"; }
+set_rules "$RULES" >/dev/null || fail "the firewall rules were refused"
+wait_for 10 "firewall rules read back and applied" rules_are '"net.state":"ready"'
+rules_are 'dport\\":23' || fail "the saved rules did not read back"
+if set_rules "$BAD" >/dev/null 2>&1; then fail "a rule cutting the web port was accepted"; fi
+echo "ok: a rule cutting the web port is refused"
+rules_are 'dport\\":23' || fail "a refused list replaced the saved one"
+
 wait_for 30 "UI shows registered" state_is registered
 wait_for 20 "DM server lists the device" listed "$SERIAL"
 wait_for 60 "DM server read the firmware version" listed '0\.2\.0'

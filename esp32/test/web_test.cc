@@ -10,6 +10,7 @@
 #include "api.h"
 #include "config_service.h"
 #include "data_store.h"
+#include "firewall_service.h"
 #include "line.h"
 #include "server.h"
 
@@ -22,6 +23,7 @@ class WebTest : public testing::Test {
   WebTest()
       : saved_(testing::TempDir() + "web_test_config.lua"),
         config_(&store_, saved_),
+        firewall_(&config_, &store_, {{iot::Proto::kTcp, 8080}}),
         server_(
             &config_, &store_,
             [this](const std::string& line) {
@@ -75,6 +77,7 @@ class WebTest : public testing::Test {
   std::string saved_;
   iot::DataStore store_;
   iot::ConfigService config_;
+  iot::FirewallService firewall_;
   std::deque<std::string> lines_;
   std::string action_;
   iot::ProtocolServer server_;
@@ -82,6 +85,8 @@ class WebTest : public testing::Test {
   int tokens_{0};
   iot::web::Api api_;
   std::chrono::steady_clock::time_point now_ = std::chrono::steady_clock::now();
+  std::chrono::system_clock::time_point now_wall_ =
+      std::chrono::system_clock::now();
 };
 
 TEST_F(WebTest, EveryConfigKeyHasAStateMirror) {
@@ -114,6 +119,27 @@ TEST_F(WebTest, SettingsAreStoredAndSecretsAreNeverReturned) {
   iot::ConfigService reloaded(&store_, saved_);
   ASSERT_TRUE(reloaded.Load(SCHEMA_PATH));
   EXPECT_EQ(reloaded.Value("iot.bs.psk.key"), "00112233");
+}
+
+TEST_F(WebTest, FirewallRulesSaveReadBackAndBadListsAreRefused) {
+  const auto cookie = Login("admin", "admin");
+  const std::string rules = R"([{"action":"drop","proto":"tcp","dport":23}])";
+  Call("POST", "/api/v1/db/set", Pairs("net.custom.rules", rules), cookie);
+  firewall_.Refresh(now_wall_);
+  const auto got = Call("POST", "/api/v1/db/get",
+                        R"({"keys":["net.custom.rules","net.state"]})", cookie);
+  EXPECT_EQ(got["data"]["net.custom.rules"], rules);
+  EXPECT_EQ(got["data"]["net.state"], "ready");
+
+  const auto refused =
+      Call("POST", "/api/v1/db/set",
+           Pairs("net.custom.rules",
+                 R"([{"action":"drop","proto":"tcp","dport":8080}])"),
+           cookie, 400);
+  EXPECT_FALSE(refused["err"].is_null());
+  const auto kept = Call("POST", "/api/v1/db/get",
+                         R"({"keys":["net.custom.rules"]})", cookie);
+  EXPECT_EQ(kept["data"]["net.custom.rules"], rules);
 }
 
 TEST_F(WebTest, RolesLimitWhatAUserCanDo) {
