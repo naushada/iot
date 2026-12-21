@@ -53,9 +53,9 @@ result can be checked without repeating it.
 
 | Milestone | Where | Contents |
 |---|---|---|
-| M3c: DTLS bootstrap and registration | [`esp32/test/cloud/evidence/m3c/`](../test/cloud/evidence/m3c/) | tcpdump of both handshakes, the two test keys, `decode.sh`, decoded transcripts, device log, server logs |
+| M3c: DTLS bootstrap and registration | [`esp32/docs/verification/m3c/`](verification/m3c/) | tcpdump of both handshakes, the two test keys, `decode.sh`, decoded transcripts, device log, server logs |
 
-To read the M3c capture: `esp32/test/cloud/evidence/m3c/decode.sh` (needs
+To read the M3c capture: `esp32/docs/verification/m3c/decode.sh` (needs
 `tshark`), or open the pcap in Wireshark with the keys in that folder's
 README. The keys are fixed test values, never used on a real device.
 

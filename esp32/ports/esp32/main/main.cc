@@ -33,6 +33,7 @@
 #include "router.h"
 #include "runner_config.h"
 #include "server.h"
+#include "stats.h"
 #include "udp_socket.h"
 #include "wifi.h"
 
@@ -76,6 +77,30 @@ std::string RandomToken() {
   return text;
 }
 
+// The cause of the last reset, in words.
+const char* ResetReasonText() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:
+      return "power on";
+    case ESP_RST_SW:
+      return "software restart";
+    case ESP_RST_PANIC:
+      return "panic (crash)";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:
+      return "watchdog";
+    case ESP_RST_BROWNOUT:
+      return "brownout (power dip)";
+    case ESP_RST_DEEPSLEEP:
+      return "deep sleep wake";
+    case ESP_RST_EXT:
+      return "reset pin";
+    default:
+      return "unknown";
+  }
+}
+
 // Logs the least stack the calling task has had free, at most once a minute,
 // so the stack sizes below can be set from measurements.
 void LogStackMargin(const char* name) {
@@ -83,8 +108,11 @@ void LogStackMargin(const char* name) {
   const auto now = std::chrono::steady_clock::now();
   if (now - last < std::chrono::minutes(1)) return;
   last = now;
+  const auto unused = uxTaskGetStackHighWaterMark(nullptr);
+  iot::StatSet(std::string("stack.") + name + ".unused",
+               static_cast<std::int64_t>(unused));
   ESP_LOGI(kTag, "%s stack: %u bytes never used", name,
-           static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+           static_cast<unsigned>(unused));
 }
 
 // Runs a function on its own task with a stack the DTLS handshake fits in.
@@ -122,6 +150,7 @@ void PublishWifi(Device* device) {
 }
 
 void RunCore(Device* device) {
+  const auto boot_at = std::chrono::steady_clock::now();
   iot::DeviceRunner runner(&device->store, [] {
     return std::make_unique<iot::MbedtlsChannel>(
         std::make_unique<iot::posix_port::UdpSocket>());
@@ -186,11 +215,20 @@ void RunCore(Device* device) {
         device->config.Value("services.net.router.enable") == true,
         access_point, device->firewall.Forwards());
     PublishWifi(device);
-    // The flow list is built once a second, and only while the router runs.
+    // The flow list and the counters are built once a second.
     static auto flows_at = std::chrono::steady_clock::time_point{};
     const auto now = std::chrono::steady_clock::now();
     if (now - flows_at >= std::chrono::seconds(1)) {
       flows_at = now;
+      iot::StatSet(
+          "uptime.sec",
+          std::chrono::duration_cast<std::chrono::seconds>(now - boot_at)
+              .count());
+      iot::StatSet("heap.free",
+                   static_cast<std::int64_t>(esp_get_free_heap_size()));
+      iot::StatSet("heap.min",
+                   static_cast<std::int64_t>(esp_get_minimum_free_heap_size()));
+      device->store.Set("iot.stats", iot::StatsJson());
       device->store.Set("net.nat.flows",
                         iot::esp32_port::RouterRunning()
                             ? iot::esp32_port::ClientFlowsJson()
@@ -245,6 +283,11 @@ extern "C" void app_main() {
   }
   ESP_LOGI(kTag, "free heap at start: %u bytes",
            static_cast<unsigned>(esp_get_free_heap_size()));
+
+  // Why the device started: the first thing to know about a crash or a
+  // brownout. Kept as a note for the Diagnostics page and logged once.
+  iot::Log(std::string("boot: reset reason ") + ResetReasonText());
+  iot::StatNote("boot.reset_reason", ResetReasonText());
 
   static Device device;
   if (!device.config.Load("/www/schema.lua")) {

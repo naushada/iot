@@ -11,6 +11,7 @@
 #include "identity.h"
 #include "log.h"
 #include "lwm2m_coap_builder.hpp"
+#include "stats.h"
 
 namespace iot {
 namespace {
@@ -71,6 +72,8 @@ std::string DeviceClient::NextToken() {
 
 void DeviceClient::Fail(TimePoint now, const std::string& why) {
   Log("lwm2m: " + why + "; retrying");
+  StatAdd("lwm2m.failures");
+  StatNote("lwm2m.last_failure", why);
   channel_->Close();
   registration_.reset();
   bootstrap_.reset();
@@ -151,6 +154,7 @@ void DeviceClient::StartRegistration(TimePoint now) {
 
 void DeviceClient::SendUpdate() {
   Log("lwm2m: registration update sent");
+  StatAdd("lwm2m.updates");
   const std::string token = NextToken();
   channel_->Send(
       registration_->build_update_request(message_id_, token, false));
@@ -199,6 +203,7 @@ void DeviceClient::RunTimers(TimePoint now) {
   }
   if (registration_->state() == lwm2m::RegistrationState::Registered) {
     if (state_ != "registered") {
+      StatAdd("lwm2m.registrations");
       Log("lwm2m: registered as " + config_.serial + ", lifetime " +
           std::to_string(lifetime_.count()) + " s");
     }

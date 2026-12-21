@@ -31,6 +31,7 @@ add_library(core STATIC
     core/protocol/server.cc
     core/store/data_store.cc
     core/store/log.cc
+    core/store/stats.cc
     web/api.cc
     web/core_link.cc
     core/compat/coap_adapter.cc
@@ -71,6 +72,7 @@ find_package(GTest REQUIRED)
 add_executable(core_test
     test/core_test.cc
     test/firewall_test.cc
+    test/stats_test.cc
     test/web_test.cc
     ${APPS}/src/lwm2m_bootstrap_server.cpp
     ${APPS}/src/lwm2m_registration_server.cpp)

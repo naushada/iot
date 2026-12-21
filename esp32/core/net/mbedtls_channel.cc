@@ -1,19 +1,28 @@
 #include "mbedtls_channel.h"
 
+#include <mbedtls/build_info.h>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
+#ifdef MBEDTLS_DEBUG_C
+#include <mbedtls/debug.h>
+#endif
 #include <mbedtls/error.h>
 #include <mbedtls/ssl.h>
 #include <mbedtls/ssl_ciphersuites.h>
 #include <psa/crypto.h>
 
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+
+#include "log.h"
+#include "stats.h"
 
 namespace iot {
 namespace {
@@ -47,11 +56,17 @@ int TimerGet(void* context) {
   return elapsed >= timer->intermediate ? 1 : 0;
 }
 
+// Production keeps the reason: the Logs page gets the mbedTLS text and code,
+// and the counters get the count and the last reason.
 void Report(const char* what, int result) {
   char text[128];
   mbedtls_strerror(result, text, sizeof text);
-  static_cast<void>(std::fprintf(stderr, "dtls: %s failed: %s (-0x%04x)\n",
-                                 what, text, static_cast<unsigned>(-result)));
+  char line[192];
+  std::snprintf(line, sizeof line, "dtls: %s failed: %s (-0x%04x)", what, text,
+                static_cast<unsigned>(-result));
+  Log(line);
+  StatAdd(std::string("dtls.") + what + ".fail");
+  StatNote("dtls.last_error", line + 6);
 }
 
 const unsigned char* Bytes(const std::string& text) {
@@ -73,7 +88,14 @@ struct MbedtlsChannel::Impl {
   static int BioSend(void* context, const unsigned char* buffer,
                      std::size_t length) {
     const int sent = static_cast<Impl*>(context)->socket->Send(buffer, length);
-    return sent < 0 ? MBEDTLS_ERR_SSL_INTERNAL_ERROR : sent;
+    if (sent < 0) {
+      // The reason a datagram did not leave: "internal error" alone says
+      // nothing.
+      StatAdd("udp.send.fail");
+      StatNote("udp.send.last_error", std::strerror(errno));
+      return MBEDTLS_ERR_SSL_INTERNAL_ERROR;
+    }
+    return sent;
   }
 
   static int BioReceive(void* context, unsigned char* buffer,
@@ -81,7 +103,12 @@ struct MbedtlsChannel::Impl {
     const int got = static_cast<Impl*>(context)->socket->Receive(
         buffer, length, std::chrono::milliseconds(timeout_ms));
     if (got == 0) return MBEDTLS_ERR_SSL_TIMEOUT;
-    return got < 0 ? MBEDTLS_ERR_SSL_INTERNAL_ERROR : got;
+    if (got < 0) {
+      StatAdd("udp.receive.fail");
+      StatNote("udp.receive.last_error", std::strerror(errno));
+      return MBEDTLS_ERR_SSL_INTERNAL_ERROR;
+    }
+    return got;
   }
 
   void Reset() {
@@ -161,6 +188,7 @@ bool MbedtlsChannel::Connect(const std::string& host, std::uint16_t port,
     return false;
   }
   impl.open = true;
+  StatAdd("dtls.handshake.ok");
   return true;
 }
 

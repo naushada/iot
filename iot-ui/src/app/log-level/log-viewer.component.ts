@@ -15,9 +15,9 @@ import { environment } from '../../environments/environment';
 
       <!-- Per-service log level (mirrors cloud-ui). "lwm2m" is implicit —
            client on the device. -->
-      <h4>Log Level</h4>
-      <div class="form-grid">
-        <clr-select-container>
+      <h4 *ngIf="!esp32">Log Level</h4>
+      <div class="form-grid" *ngIf="!esp32">
+        <clr-select-container *ngIf="!esp32">
           <label>All Daemons</label>
           <select clrSelect [disabled]="!isAdmin"
                   [ngModel]="logLevel" (ngModelChange)="setLevel('log.level', $event)">
@@ -26,7 +26,7 @@ import { environment } from '../../environments/environment';
           <clr-control-helper>Global default — used when per-daemon is unset</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="log.level"></app-ds-hint></clr-control-helper>
         </clr-select-container>
-        <clr-select-container>
+        <clr-select-container *ngIf="!esp32">
           <label>httpd</label>
           <select clrSelect [disabled]="!isAdmin"
                   [ngModel]="logLevelHttpd" (ngModelChange)="setLevel('log.level.httpd', $event)">
@@ -34,7 +34,7 @@ import { environment } from '../../environments/environment';
           </select>
           <clr-control-helper *dsDebug><app-ds-hint key="log.level.httpd"></app-ds-hint></clr-control-helper>
         </clr-select-container>
-        <clr-select-container>
+        <clr-select-container *ngIf="!esp32">
           <label>lwm2m</label>
           <select clrSelect [disabled]="!isAdmin"
                   [ngModel]="logLevelLwm2m" (ngModelChange)="setLevel('log.level.lwm2m', $event)">
@@ -42,7 +42,7 @@ import { environment } from '../../environments/environment';
           </select>
           <clr-control-helper *dsDebug><app-ds-hint key="log.level.lwm2m"></app-ds-hint></clr-control-helper>
         </clr-select-container>
-        <clr-select-container>
+        <clr-select-container *ngIf="!esp32">
           <label>vpn</label>
           <select clrSelect [disabled]="!isAdmin"
                   [ngModel]="logLevelVpn" (ngModelChange)="setLevel('log.level.vpn', $event)">
@@ -59,6 +59,21 @@ import { environment } from '../../environments/environment';
           <clr-control-helper *dsDebug><app-ds-hint key="log.level.dtls"></app-ds-hint></clr-control-helper>
         </clr-select-container>
       </div>
+
+      <!-- Counters: why it failed and how often, for diagnosing without a log. -->
+      <ng-container *ngIf="esp32">
+        <h4 style="margin-top:8px;">Diagnostics <app-ds-hint *dsDebug key="iot.stats"></app-ds-hint></h4>
+        <clr-datagrid class="diag">
+          <clr-dg-column>Counter</clr-dg-column>
+          <clr-dg-column>Value</clr-dg-column>
+          <clr-dg-placeholder>No counters yet.</clr-dg-placeholder>
+          <clr-dg-row *clrDgItems="let c of counters">
+            <clr-dg-cell>{{ c.name }}</clr-dg-cell>
+            <clr-dg-cell>{{ c.value }}</clr-dg-cell>
+          </clr-dg-row>
+          <clr-dg-footer>{{ counters.length }} entries</clr-dg-footer>
+        </clr-datagrid>
+      </ng-container>
 
       <!-- Log output -->
       <h4 style="margin-top:28px;">Output</h4>
@@ -90,6 +105,7 @@ import { environment } from '../../environments/environment';
       font-size: 12px; line-height: 1.5; resize: none; overflow-y: scroll;
       white-space: pre; tab-size: 2; min-height: 240px;
     }
+    .diag { margin-bottom: 20px; max-height: 320px; }
     .log-textarea:focus { outline: none; border-color: #2e7d32; }
   `]
 })
@@ -110,6 +126,10 @@ export class LogViewerComponent implements OnInit, OnDestroy {
   private sub = new Subscription();
   private api = environment.apiUrl;
 
+  /// ESP32 build: no per-daemon levels; counters instead.
+  readonly esp32 = environment.device === 'esp32';
+  counters: { name: string; value: string | number }[] = [];
+
   get isAdmin(): boolean { return this.session.canEdit; }
 
   constructor(private http: HttpClient, private httpSvc: HttpsvcService,
@@ -121,6 +141,14 @@ export class LogViewerComponent implements OnInit, OnDestroy {
   /// per-page long-poll (worker starvation fix).
   ngOnInit(): void {
     this.applyLevels(this.ds.snapshot());
+    if (this.esp32) {
+      this.sub.add(this.ds.observeStatus().subscribe((s) => {
+        try {
+          const o = JSON.parse(s.diag?.stats || '{}');
+          this.counters = Object.keys(o).sort().map(k => ({ name: k, value: o[k] }));
+        } catch { this.counters = []; }
+      }));
+    }
     this.refresh();
     this.sub.add(this.ds.observe('log.version').subscribe(() => {
       if (this.autoRefresh) this.fetchAndShow();
