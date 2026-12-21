@@ -28,7 +28,9 @@
 #include "http_server.h"
 #include "line_queue.h"
 #include "log.h"
+#include "lwip_hook.h"
 #include "mbedtls_channel.h"
+#include "router.h"
 #include "runner_config.h"
 #include "server.h"
 #include "udp_socket.h"
@@ -112,7 +114,8 @@ void PublishWifi(Device* device) {
   // The tasks that exist are the services; the Services page lists them.
   store.Set("services.ds.state", "running");
   store.Set("services.httpd.state", "running");
-  store.Set("services.net.router.state", "running");
+  store.Set("services.net.router.state",
+            iot::esp32_port::RouterRunning() ? "running" : "stopped");
   store.Set("services.lwm2m.client.state", "running");
   store.Set("services.wifi.client.state",
             info.connected ? "running" : "stopped");
@@ -154,7 +157,45 @@ void RunCore(Device* device) {
     if (!iot::esp32_port::ReadWifi().connected) wanted.device.bs_uri.clear();
     runner.Configure(wanted);
     device->firewall.Refresh(std::chrono::system_clock::now());
+    static std::string saved_text;
+    const auto networks_text = device->config.Value("wifi.networks");
+    if (networks_text.is_string() &&
+        networks_text.get<std::string>() != saved_text) {
+      saved_text = networks_text.get<std::string>();
+      std::vector<iot::esp32_port::StationNetwork> networks;
+      const auto parsed = nlohmann::json::parse(saved_text, nullptr, false);
+      if (parsed.is_array()) {
+        for (const auto& item : parsed) {
+          if (!item.is_object()) continue;
+          networks.push_back({item.value("ssid", std::string()),
+                              item.value("psk", std::string()),
+                              item.value("priority", 0)});
+        }
+      }
+      iot::esp32_port::SetStationNetworks(networks);
+    }
+    iot::esp32_port::AccessPointConfig access_point;
+    const auto text = [&](const char* key) {
+      const auto value = device->config.Value(key);
+      return value.is_string() ? value.get<std::string>() : std::string();
+    };
+    if (const auto ip = text("wifi.ap.ip"); !ip.empty()) access_point.ip = ip;
+    access_point.ssid = text("wifi.ap.ssid");
+    access_point.psk = text("wifi.ap.psk");
+    iot::esp32_port::ApplyRouter(
+        device->config.Value("services.net.router.enable") == true,
+        access_point, device->firewall.Forwards());
     PublishWifi(device);
+    // The flow list is built once a second, and only while the router runs.
+    static auto flows_at = std::chrono::steady_clock::time_point{};
+    const auto now = std::chrono::steady_clock::now();
+    if (now - flows_at >= std::chrono::seconds(1)) {
+      flows_at = now;
+      device->store.Set("net.nat.flows",
+                        iot::esp32_port::RouterRunning()
+                            ? iot::esp32_port::ClientFlowsJson()
+                            : std::string("[]"));
+    }
     device->store.Set("iot.heap.free",
                       static_cast<int>(esp_get_free_heap_size()));
     device->store.Set("iot.heap.min",
@@ -212,6 +253,7 @@ extern "C" void app_main() {
   device.store.Set("iot.version", kVersion);
   iot::esp32_port::StartWifi(CONFIG_IOT_WIFI_SSID, CONFIG_IOT_WIFI_PASSWORD);
 
+  iot::esp32_port::InstallFirewallHook(&device.firewall);
   auto core = Spawn("core", 16384, [] { RunCore(&device); });
   auto web = Spawn("web", 16384, [] { RunWeb(&device); });
   core.detach();

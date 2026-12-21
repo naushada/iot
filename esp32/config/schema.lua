@@ -11,6 +11,13 @@ return {
     ["iot.bs.psk.override"] = { access = "engineer", type = "boolean", default = false },
     ["iot.bs.psk.identity"] = { access = "engineer", type = "string", default = "" },
     ["net.custom.rules"] = { access = "engineer", type = "string", default = "[]" },
+    ["services.net.router.enable"] = { access = "admin", type = "boolean", default = false },
+    -- the router's own access point; empty name/key = "iot-<mac>" and the key made on first boot
+    -- the uplinks to join: JSON [{"ssid","psk","priority","key_mgmt"}], highest priority first
+    ["wifi.networks"] = { access = "admin", type = "string", default = "[]" },
+    ["wifi.ap.ip"] = { access = "admin", type = "string", default = "10.20.0.1" },
+    ["wifi.ap.ssid"] = { access = "admin", type = "string", default = "" },
+    ["wifi.ap.psk"] = { access = "admin", type = "opaque", default = "", secret = true },
     ["auth.users.admin.password.hash"] = { access = "admin", type = "string", default = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918", secret = true },
     ["auth.users.accounts"] = { access = "admin", type = "string", default = "[]", secret = true },
   },
@@ -26,6 +33,11 @@ return {
     ["auth.users.admin.password.hash"] = { type = "string", secret = true },
     ["auth.users.accounts"] = { type = "string", secret = true },
     ["net.custom.rules"] = { type = "string" },
+    ["services.net.router.enable"] = { type = "boolean" },
+    ["wifi.networks"] = { type = "string" },
+    ["wifi.ap.ip"] = { type = "string" },
+    ["wifi.ap.ssid"] = { type = "string" },
+    ["wifi.ap.psk"] = { type = "opaque", secret = true },
     -- readings only
     ["iot.version"]         = { type = "string" },
     ["iot.conn.state"]      = { type = "string" },
@@ -34,6 +46,7 @@ return {
     ["iot.heap.free"]       = { type = "integer", volatile = true },
     ["iot.heap.min"]        = { type = "integer", volatile = true },
     ["wifi.scan.results"]   = { type = "string", volatile = true },
+    ["net.nat.flows"]       = { type = "string", volatile = true },
     ["net.iface.active"]    = { type = "string" },
     ["services.ds.state"]             = { type = "string" },
     ["services.httpd.state"]          = { type = "string" },

@@ -7,10 +7,13 @@
 #include <esp_netif_sntp.h>
 #include <esp_random.h>
 #include <esp_wifi.h>
+#include <lwip/ip4_addr.h>
 #include <nvs.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
@@ -19,14 +22,47 @@ namespace iot::esp32_port {
 namespace {
 
 constexpr const char* kTag = "wifi";
+// DHCP server option "offer a name server" (ESP-IDF softap_sta example).
+constexpr std::uint8_t kOfferDns = 0x02;
+
+// The uplinks and where the rotation stands. Touched by the Wi-Fi event task
+// and by the core task, so under a mutex.
+std::mutex g_mutex;
+std::vector<StationNetwork>
+    g_networks;                       // Saved ones by priority, built-in last.
+StationNetwork g_builtin;             // What the image was built with.
+std::vector<StationNetwork> g_saved;  // The list last given.
+std::size_t g_index = 0;
+int g_failures = 0;
+constexpr int kAttemptsPerNetwork = 3;
+
+void UseNetwork(const StationNetwork& network) {
+  wifi_config_t config = {};
+  std::strncpy(reinterpret_cast<char*>(config.sta.ssid), network.ssid.c_str(),
+               sizeof config.sta.ssid - 1);
+  std::strncpy(reinterpret_cast<char*>(config.sta.password),
+               network.psk.c_str(), sizeof config.sta.password - 1);
+  esp_wifi_set_config(WIFI_IF_STA, &config);
+}
 
 void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* /*data*/) {
   if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
     esp_wifi_connect();
   } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+    {
+      const std::lock_guard<std::mutex> lock(g_mutex);
+      if (g_networks.size() > 1 && ++g_failures >= kAttemptsPerNetwork) {
+        g_failures = 0;
+        g_index = (g_index + 1) % g_networks.size();
+        UseNetwork(g_networks[g_index]);
+        ESP_LOGW(kTag, "trying \"%s\"", g_networks[g_index].ssid.c_str());
+      }
+    }
     ESP_LOGW(kTag, "disconnected; retrying");
     esp_wifi_connect();
   } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    g_failures = 0;
     ESP_LOGI(kTag, "got an address");
   }
 }
@@ -89,6 +125,8 @@ void StartWifi(const std::string& ssid, const std::string& password) {
 
   wifi_config_t config = {};
   if (station) {
+    g_builtin = {ssid, password, 0};
+    g_networks = {g_builtin};
     CopyText(ssid, config.sta.ssid, sizeof config.sta.ssid);
     CopyText(password, config.sta.password, sizeof config.sta.password);
     esp_wifi_set_mode(WIFI_MODE_STA);
@@ -128,6 +166,47 @@ std::string Dotted(const esp_ip4_addr_t& address) {
 
 }  // namespace
 
+void SetStationNetworks(const std::vector<StationNetwork>& networks) {
+  const std::lock_guard<std::mutex> lock(g_mutex);
+  if (networks == g_saved && !g_networks.empty()) return;
+  g_saved = networks;
+  std::vector<StationNetwork> list;
+  for (const auto& network : networks) {
+    if (!network.ssid.empty()) list.push_back(network);
+  }
+  std::stable_sort(list.begin(), list.end(),
+                   [](const StationNetwork& a, const StationNetwork& b) {
+                     return a.priority > b.priority;
+                   });
+  const bool known = std::any_of(
+      list.begin(), list.end(),
+      [](const StationNetwork& n) { return n.ssid == g_builtin.ssid; });
+  if (!g_builtin.ssid.empty() && !known) list.push_back(g_builtin);
+  if (list.empty()) return;
+  g_networks = list;
+  g_index = 0;
+  g_failures = 0;
+  // Staying put while connected to a network that is still listed.
+  wifi_ap_record_t ap = {};
+  if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+    const std::string joined = reinterpret_cast<const char*>(ap.ssid);
+    for (std::size_t i = 0; i < g_networks.size(); ++i) {
+      if (g_networks[i].ssid == joined) {
+        g_index = i;
+        UseNetwork(g_networks[i]);  // A changed passphrase counts at next join.
+        ESP_LOGI(kTag, "%u saved networks; staying on \"%s\"",
+                 static_cast<unsigned>(g_networks.size()), joined.c_str());
+        return;
+      }
+    }
+  }
+  UseNetwork(g_networks[0]);
+  ESP_LOGI(kTag, "%u saved networks; joining \"%s\"",
+           static_cast<unsigned>(g_networks.size()),
+           g_networks[0].ssid.c_str());
+  esp_wifi_disconnect();  // The disconnect event connects to the new one.
+}
+
 WifiInfo ReadWifi() {
   WifiInfo info;
   wifi_ap_record_t ap = {};
@@ -148,6 +227,62 @@ WifiInfo ReadWifi() {
     info.dns = Dotted(dns.ip.u_addr.ip4);
   }
   return info;
+}
+
+void SetAccessPoint(bool on, const AccessPointConfig& setup) {
+  if (!on) {
+    esp_wifi_set_mode(WIFI_MODE_STA);
+    return;
+  }
+  std::uint8_t mac[6] = {};
+  esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
+  char made[24];
+  std::snprintf(made, sizeof made, "iot-%02x%02x%02x", mac[3], mac[4], mac[5]);
+  const std::string name =
+      setup.ssid.empty() || setup.ssid.size() > 32 ? made : setup.ssid;
+  const bool own_key = setup.psk.size() >= 8 && setup.psk.size() <= 63;
+  const std::string key = own_key ? setup.psk : AccessPointPassword();
+  wifi_config_t config = {};
+  CopyText(name, config.ap.ssid, sizeof config.ap.ssid);
+  config.ap.ssid_len = static_cast<std::uint8_t>(name.size());
+  CopyText(key, config.ap.password, sizeof config.ap.password);
+  config.ap.max_connection = 4;
+  config.ap.authmode = WIFI_AUTH_WPA2_PSK;
+  // Station mode creates only the station's network interface. Without the
+  // access point's, the radio beacons but nobody gets an address and NAPT has
+  // nothing to attach to.
+  if (esp_netif_get_handle_from_ifkey("WIFI_AP_DEF") == nullptr) {
+    esp_netif_create_default_wifi_ap();
+  }
+  // The access point's own /24; the DHCP pool starts after the device.
+  if (esp_netif_t* ap_netif = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF")) {
+    esp_netif_ip_info_t address = {};
+    ip4_addr_t wanted = {};
+    ip4addr_aton(setup.ip.c_str(), &wanted);
+    address.ip.addr = wanted.addr;
+    address.gw.addr = wanted.addr;
+    esp_netif_set_ip4_addr(&address.netmask, 255, 255, 255, 0);
+    esp_netif_dhcps_stop(ap_netif);
+    esp_netif_set_ip_info(ap_netif, &address);
+  }
+  esp_wifi_set_mode(WIFI_MODE_APSTA);
+  esp_wifi_set_config(WIFI_IF_AP, &config);
+
+  // Clients get the station's name server, or they could not resolve names.
+  esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  esp_netif_t* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+  esp_netif_dns_info_t dns = {};
+  if (ap != nullptr && sta != nullptr &&
+      esp_netif_get_dns_info(sta, ESP_NETIF_DNS_MAIN, &dns) == ESP_OK) {
+    std::uint8_t offer = kOfferDns;
+    esp_netif_dhcps_stop(ap);
+    esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER,
+                           &offer, sizeof offer);
+    esp_netif_set_dns_info(ap, ESP_NETIF_DNS_MAIN, &dns);
+    esp_netif_dhcps_start(ap);
+  }
+  ESP_LOGW(kTag, "access point \"%s\", password \"%s\" (router on)",
+           name.c_str(), key.c_str());
 }
 
 std::string ScanWifi(int max_results) {

@@ -205,6 +205,7 @@ Response Api::Status(const std::string& role) {
       {"wifi.dhcp.dns", "wifi", "dhcp_dns"},
       {"net.iface.active", "wan", "active_iface"},
       {"net.state", "routing", "state"},
+      {"net.nat.flows", "routing", "nat_flows"},
       {"net.rules.applied.count", "routing", "rules_applied"},
       {"net.last.apply.unix", "routing", "last_apply_unix"}};
   // services.<a>.<b>.state becomes services["a_b"].state, as on Linux.

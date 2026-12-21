@@ -28,6 +28,7 @@ export class DataStoreService {
     // WiFi config
     'wifi.iface', 'wifi.wpa.path', 'wifi.ctrl.dir',
     'wifi.scan.interval.sec', 'wifi.scan.max.results',
+    'wifi.ap.ip', 'wifi.ap.ssid',
     'wifi.dhcp.client', 'wifi.networks',
     // Net / routing
     'net.lwm2m.target.ip', 'net.lwm2m.target.port', 'net.forward.ports',

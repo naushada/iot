@@ -58,6 +58,82 @@ it without changes.
 - **Table size:** NAPT entries and port maps use RAM. The limit is a config
   value; the M3 measurement decides the default.
 
+## NAT in detail (lwIP NAPT)
+
+**Which NAT.** The device does router-style NAT: NAPT, also called PAT. Many
+clients share the device's one uplink address and are told apart by a rewritten
+source port. It is the same kind of NAT a home router does. It is not CGNAT
+(carrier-grade NAT), which an operator runs for thousands of subscribers behind
+one shared address. There is no conntrack and no netfilter: lwIP's own module,
+`ip4_napt.c`, keeps a small translation table.
+
+**Topology.**
+
+```
+ phone / laptop  ---(Wi-Fi AP "iot-<mac>")---  ESP32  ---(Wi-Fi STA, wlan0)---  home router --- internet
+   10.20.0.2..                                 10.20.0.1    192.168.1.11          NAT again
+```
+
+The station joins the home network and is the uplink. The device's own access
+point is the client side, with its own network and a DHCP server (the clients
+are handed the uplink's name server). Packets from an AP client to the outside
+leave through the station with their source rewritten to the station's address;
+replies are translated back. With the home router's NAT behind it this is
+**double NAT**: fine for browsing and DNS, unreliable for anything that needs an
+inbound connection or NAT traversal.
+
+**Switch and defaults.** `services.net.router.enable` (the key the Linux
+router uses; default **off** on the ESP32). On: the Wi-Fi goes from station to
+station plus access point, the access point's network interface is created if it
+does not exist yet, and NAPT is enabled on it. Off: NAPT is disabled, the port
+maps are removed and the access point goes away. The access point is
+`iot-<last three bytes of the AP MAC>`; its password is made on first boot,
+kept in NVS and printed on the serial console, never in the UI or the log. The
+access point's network is `10.20.0.0/24`, the device at `10.20.0.1`
+(clear of the VPN's `10.9.0.x` and the usual home ranges). The name, key and
+address are config keys with their defaults in `schema.lua`, editable on the
+WAN, WiFi Config page (Access Point section): `wifi.ap.ssid` (empty: `iot-<mac>`),
+`wifi.ap.psk` (write-only; empty or under 8 characters: the key made on first
+boot) and `wifi.ap.ip` (default `10.20.0.1`; the network is its /24 and the DHCP
+pool follows the device). A change applies at once; clients rejoin. An address
+that is not private (10/8, 172.16/12, 192.168/16), is a network or broadcast
+address, or overlaps the uplink's /24 is refused: the access point stays down and
+the reason is logged.
+
+**Seeing the connections.** lwIP keeps its NAT table in a `static` array with no
+accessor, so the firmware keeps its own table of client flows in the IPv4 input
+hook (64 entries; protocol, client, destination, packets, bytes, last packet).
+It lists what the clients sent, not lwIP's translated ports. Routing, NAT tab
+shows it, fed by the volatile key `net.nat.flows` through `/status`
+(`routing.nat_flows`). TCP flows stay 30 minutes without traffic, others 30
+seconds, as an approximation of lwIP's own timeouts.
+
+**Limits** (lwIP defaults in ESP-IDF 5.4, from `lwip_napt.h`):
+
+| Item | Value | Consequence |
+|---|---|---|
+| Translation table | 512 entries, shared by all clients | `IP_NAPT_MAX`; a client opening many connections can fill it |
+| Port maps | 32 | `IP_PORTMAP_MAX`; one per forward rule |
+| TCP established | 30 minutes idle | `IP_NAPT_TIMEOUT_MS_TCP` |
+| TCP closing | one maximum segment lifetime | `IP_NAPT_TIMEOUT_MS_TCP_DISCON` |
+| UDP | **2 seconds** idle | `IP_NAPT_TIMEOUT_MS_UDP`: fine for DNS, short for protocols that send sparse keep-alives |
+| ICMP | 2 seconds idle | `IP_NAPT_TIMEOUT_MS_ICMP` |
+
+Also: no application-level helpers (no FTP or SIP rewriting), no hairpinning,
+no UPnP or NAT-PMP, IPv4 only, and NAPT works on one interface at a time (the
+access point). Inbound traffic from outside is dropped unless a port map exists.
+
+**Port maps.** Each `forward` rule in `net.custom.rules` becomes
+`ip_portmap_add(proto, station address, dport, target address, to_port)`, and is
+re-made when the station's address changes. It is the same as a home router's
+port forward.
+
+**Cost.** About 25 KB of heap with the access point, DHCP server and NAPT
+running (free heap 118 KB without, 95 KB with; lowest seen 83 KB) on the DevKit.
+
+**Firewall order.** The drop hook runs on lwIP's IPv4 input, before NAPT
+translates anything, so a drop rule sees packets as the sender wrote them.
+
 ## Firewall (version 1)
 
 lwIP has no packet filter and nftables does not exist here, so the device runs a
@@ -79,8 +155,9 @@ a JSON array that the Firewall Rules tab already edits.
 
 **How it works**
 
-- A hook on lwIP's IPv4 input (`LWIP_HOOK_IP4_INPUT`, a custom-hook choice in
-  ESP-IDF's lwIP options; to be checked on 5.4) sees every received packet. It
+- A hook on lwIP's IPv4 input (`LWIP_HOOK_IP4_INPUT`) sees every received packet.
+  ESP-IDF 5.4 has no Kconfig choice for it; it is added with
+  `ESP_IDF_LWIP_HOOK_FILENAME` (`ports/esp32/main/lwip_hooks.h`). It
   returns "consumed" for a drop and "continue" otherwise. It runs in the lwIP
   thread, so it never blocks and never allocates.
 - Rules are checked in list order; the first match wins; no match means accept.

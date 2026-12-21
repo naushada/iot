@@ -5,6 +5,7 @@
 #define ESP32_PORTS_ESP32_MAIN_WIFI_H_
 
 #include <string>
+#include <vector>
 
 namespace iot::esp32_port {
 
@@ -29,6 +30,43 @@ struct WifiInfo {
 /// @brief Reads the station state from the Wi-Fi stack.
 /// @return The current state.
 WifiInfo ReadWifi();
+
+/// One uplink the station may join.
+struct StationNetwork {
+  std::string ssid;  ///< Network name.
+  std::string psk;   ///< Passphrase; empty for an open network.
+  int priority{0};   ///< Higher is tried first.
+
+  bool operator==(const StationNetwork& other) const {
+    return ssid == other.ssid && psk == other.psk && priority == other.priority;
+  }
+};
+
+/// @brief Sets the uplinks to join. The station tries them by priority, three
+/// attempts each, then the next, and starts over after the last. The network
+/// the image was built with stays last as a way back, so a wrong saved
+/// passphrase cannot leave the device unreachable. Nothing is dropped while the
+/// station is connected to a network that is still in the list.
+/// @param networks The saved networks; empty to use only the built-in one.
+void SetStationNetworks(const std::vector<StationNetwork>& networks);
+
+/// The device's own access point.
+struct AccessPointConfig {
+  std::string ip{"10.20.0.1"};  ///< Device address; the network is its /24.
+  std::string ssid;             ///< Empty: "iot-<last 3 MAC bytes>".
+  std::string psk;  ///< Empty or under 8 characters: the device key.
+
+  bool operator==(const AccessPointConfig& other) const {
+    return ip == other.ip && ssid == other.ssid && psk == other.psk;
+  }
+};
+
+/// @brief Adds or removes the device's own access point next to the station,
+/// for sharing the uplink. The access point is "iot-<mac>" with a password made
+/// on first boot, kept in NVS and printed on the console (never in the UI log).
+/// @param on True for station plus access point, false for the station alone.
+/// @param config Name, key and address of the access point; used when on.
+void SetAccessPoint(bool on, const AccessPointConfig& config);
 
 /// @brief Scans for networks; blocks for about two seconds.
 /// @param max_results Most networks to report, strongest first.

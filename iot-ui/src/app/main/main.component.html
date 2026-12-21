@@ -126,6 +126,7 @@
         <div class="content-area">
           <app-route-table *ngIf="!selectedSubNav || selectedSubNav==='routes'"></app-route-table>
           <app-port-forward [view]="selectedSubNav==='dnat' ? 'dnat' : 'ports'" *ngIf="selectedSubNav==='ports' || selectedSubNav==='dnat'"></app-port-forward>
+          <app-nat-table *ngIf="selectedSubNav==='nat'"></app-nat-table>
           <app-custom-rules *ngIf="selectedSubNav==='rules'"></app-custom-rules>
         </div>
       </ng-container>

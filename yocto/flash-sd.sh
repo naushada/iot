@@ -47,7 +47,7 @@
 # ship the "changeme" placeholder. Drop the AP creds onto the boot partition and
 # first-boot iot-ds-seed sets wifi.networks + restarts the client:
 #
-#   ./flash-sd.sh --wifi-ssid cordoba_2G --wifi-psk 'Pin@232326'
+#   ./flash-sd.sh --wifi-ssid cordoba_2G --wifi-psk '<passphrase>'
 #
 #   Composes with --personalize. The PSK is plaintext on the FAT boot partition
 #   (same posture as the build-time WiFi seed).
