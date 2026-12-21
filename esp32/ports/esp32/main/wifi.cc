@@ -118,6 +118,38 @@ void StartWifi(const std::string& ssid, const std::string& password) {
   esp_wifi_start();
 }
 
+namespace {
+
+std::string Dotted(const esp_ip4_addr_t& address) {
+  char text[16];
+  std::snprintf(text, sizeof text, IPSTR, IP2STR(&address));
+  return text;
+}
+
+}  // namespace
+
+WifiInfo ReadWifi() {
+  WifiInfo info;
+  wifi_ap_record_t ap = {};
+  esp_netif_t* netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+  esp_netif_ip_info_t ip = {};
+  if (netif == nullptr || esp_wifi_sta_get_ap_info(&ap) != ESP_OK ||
+      esp_netif_get_ip_info(netif, &ip) != ESP_OK || ip.ip.addr == 0) {
+    return info;
+  }
+  info.connected = true;
+  info.ssid = reinterpret_cast<const char*>(ap.ssid);
+  info.rssi = ap.rssi;
+  info.ip = Dotted(ip.ip);
+  info.mask = Dotted(ip.netmask);
+  info.gateway = Dotted(ip.gw);
+  esp_netif_dns_info_t dns = {};
+  if (esp_netif_get_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns) == ESP_OK) {
+    info.dns = Dotted(dns.ip.u_addr.ip4);
+  }
+  return info;
+}
+
 std::string ScanWifi(int max_results) {
   wifi_scan_config_t config = {};
   config.show_hidden = true;

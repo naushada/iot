@@ -95,6 +95,29 @@ std::thread Spawn(const char* name, std::size_t stack, Fn fn) {
   return std::thread(std::move(fn));
 }
 
+// Puts the Wi-Fi station state where the UI reads it (same keys as Linux).
+void PublishWifi(Device* device) {
+  const auto info = iot::esp32_port::ReadWifi();
+  auto& store = device->store;
+  store.Set("net.iface.active", info.connected ? "wlan0" : "");
+  store.Set("net.iface.active.ip", info.ip);
+  store.Set("wifi.assoc.state", info.connected ? "connected" : "disconnected");
+  store.Set("wifi.assoc.ssid", info.ssid);
+  store.Set("wifi.signal.rssi", info.rssi);
+  store.Set("wifi.dhcp.state", info.connected ? "bound" : "none");
+  store.Set("wifi.dhcp.ip", info.ip);
+  store.Set("wifi.dhcp.mask", info.mask);
+  store.Set("wifi.dhcp.gateway", info.gateway);
+  store.Set("wifi.dhcp.dns", info.dns);
+  // The tasks that exist are the services; the Services page lists them.
+  store.Set("services.ds.state", "running");
+  store.Set("services.httpd.state", "running");
+  store.Set("services.net.router.state", "running");
+  store.Set("services.lwm2m.client.state", "running");
+  store.Set("services.wifi.client.state",
+            info.connected ? "running" : "stopped");
+}
+
 void RunCore(Device* device) {
   iot::DeviceRunner runner(&device->store, [] {
     return std::make_unique<iot::MbedtlsChannel>(
@@ -124,7 +147,7 @@ void RunCore(Device* device) {
                               iot::posix_port::UdpSocket::LocalAddressTowards);
     runner.Configure(wanted);
     device->firewall.Refresh(std::chrono::system_clock::now());
-    device->store.Set("net.iface.active.ip", wanted.device.lan_ip);
+    PublishWifi(device);
     device->store.Set("iot.heap.free",
                       static_cast<int>(esp_get_free_heap_size()));
     device->store.Set("iot.heap.min",

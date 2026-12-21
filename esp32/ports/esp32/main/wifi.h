@@ -15,6 +15,21 @@ namespace iot::esp32_port {
 /// @param password Network password.
 void StartWifi(const std::string& ssid, const std::string& password);
 
+/// What the station interface has now; empty strings when not connected.
+struct WifiInfo {
+  bool connected{false};  ///< Associated and holding an address.
+  std::string ssid;       ///< Network joined.
+  int rssi{0};            ///< Signal in dBm.
+  std::string ip;         ///< Address of the interface.
+  std::string mask;       ///< Netmask.
+  std::string gateway;    ///< Default gateway.
+  std::string dns;        ///< Main name server.
+};
+
+/// @brief Reads the station state from the Wi-Fi stack.
+/// @return The current state.
+WifiInfo ReadWifi();
+
 /// @brief Scans for networks; blocks for about two seconds.
 /// @param max_results Most networks to report, strongest first.
 /// @return A JSON array of {"ssid","bssid","signal","flags"}, or "[]" when the

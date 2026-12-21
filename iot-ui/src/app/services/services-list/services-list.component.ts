@@ -210,7 +210,10 @@ export class ServicesListComponent implements OnInit, OnDestroy {
   }
 
   private enableKey(k: string): string {
-    return ServicesListComponent.GATED[k] || environment.gatedServices[k] || '';
+    // The ESP32 build lists only the gates it has built; the daemon list above
+    // is the Linux device's.
+    const linux = environment.device === 'linux' ? ServicesListComponent.GATED[k] : '';
+    return linux || environment.gatedServices[k] || '';
   }
 
   ngOnDestroy(): void { this.sub.unsubscribe(); }
