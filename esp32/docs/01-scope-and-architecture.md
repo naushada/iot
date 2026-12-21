@@ -6,7 +6,8 @@ In: Wi-Fi, cellular data, GPS, CAN/OBD-II telemetry, LwM2M bootstrap and
 registration over DTLS-PSK, device web UI, OTA.
 
 In (from lwIP and FreeRTOS, see 11): Routing (routes, interface priority, NAT, port
-forwards) and Services (task status and enable switches).
+forwards), a stateless packet filter, and Services (task status and enable
+switches).
 
 Out: VPN (placeholder only), so "Launch UI" from the cloud does not work. Also
 out: sensors, SMS control, containers, MQTT, DDNS and remote shell (version 2,

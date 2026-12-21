@@ -21,8 +21,9 @@ esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/e
 |---|---|---|
 | M1 | Linux core | emulated device bootstraps and registers to a test cloud over DTLS, and shows online |
 | M2 | Web UI | log in, set the BS URI and PSK, see the connection state change |
+| M2c | Firewall engine | rule list parsed and matched by host unit tests; the Firewall Rules tab saves and reads back in emulation; bad lists are refused |
 | M2b | Cloud VPN tab | a device with VPN off receives no certificates; turning it on restores them |
-| M3 | ESP32 on Wi-Fi | M1 and M2 on a real board; free RAM recorded |
+| M3 | ESP32 on Wi-Fi | M1 and M2 on a real board; free RAM recorded; NAT and a port forward work; a drop rule stops traffic on the board |
 | M4 | OTA | update succeeds; a bad image rolls back; a Pi package is refused |
 | M5 | Cellular, GPS | registers over cellular; position shows on the cloud map |
 | M6 | CAN, LwM2M Send | OBD-II changes reach the cloud map without waiting for a poll, with no device UI open |
@@ -58,8 +59,7 @@ by `build.sh`). That configuration swaps in `environment.esp32.ts`, which:
 
 - hides the menus this device lacks: VPN, HTTP, MQTT, DDNS, Containers, Terminal;
   Routing and Services stay (11);
-- hides the Sensors tab (GPS stays), the Advanced > Transfer tab and the Routing >
-  Firewall Rules tab;
+- hides the Sensors tab (GPS stays) and the Advanced > Transfer tab;
 - offers the enable switch on every service but `httpd`;
 - offers the Engineer role on the Users page, and lets an Engineer change
   settings (`SessionService.canEdit`). Users and Containers stay Admin-only.
