@@ -101,7 +101,7 @@ Flashed with `esptool` from the Mac (`bootloader` 0x1000, `partition-table`
 | free heap, idle, UI served | about 155 KB (lowest seen 144 KB) |
 | free heap at the start of `app_main` | 247 KB |
 
-Three faults found on the board, all fixed:
+Four faults found on the board, all fixed:
 
 1. **Busy wait in the HTTP loop.** The web side passed `-1` as the wake-up
    descriptor. lwIP's `poll()` reports an invalid descriptor at once instead of
@@ -112,6 +112,13 @@ Three faults found on the board, all fixed:
    web task now has 16 KB and uses about 8.6 KB; `core` has 16 KB and uses about
    3 KB while idle. Both log their unused stack once a minute (`iot: web stack:`).
 3. The `umask` link error above.
+
+4. **Settings could be saved only once.** The flash file system cannot rename
+   onto an existing file, so every save after the first failed with
+   `cannot store config`, and factory reset did nothing. Found by the Reboot and
+   Factory Reset pages. The old file is now removed before the rename, and a
+   finished `.tmp` copy is read back if power was lost in between. Checked on the
+   board: three saves in a row survive a reboot, and factory reset clears them.
 
 Lesson: a crash far from the cause usually meant the stack, and the line
 `stack overflow in task <name> has been detected` in the console gave it away.
