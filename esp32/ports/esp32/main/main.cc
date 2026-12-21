@@ -4,6 +4,7 @@
 #include <esp_event.h>
 #include <esp_log.h>
 #include <esp_netif.h>
+#include <esp_netif_ip_addr.h>
 #include <esp_pthread.h>
 #include <esp_random.h>
 #include <esp_spiffs.h>
@@ -14,6 +15,7 @@
 #include <sdkconfig.h>
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -125,6 +127,81 @@ std::thread Spawn(const char* name, std::size_t stack, Fn fn) {
   return std::thread(std::move(fn));
 }
 
+// One interface's address, as the Routes page lists it.
+struct IfaceView {
+  bool up{false};
+  std::string ip;       // "192.168.1.11/24"
+  std::string network;  // "192.168.1.0/24"
+  std::string address;  // "192.168.1.11"
+  std::string mac;
+};
+
+std::string Dotted(std::uint32_t lwip_address) {
+  esp_ip4_addr_t value;
+  value.addr = lwip_address;
+  char text[16];
+  std::snprintf(text, sizeof text, IPSTR, IP2STR(&value));
+  return text;
+}
+
+IfaceView ReadIface(const char* key) {
+  IfaceView view;
+  esp_netif_t* netif = esp_netif_get_handle_from_ifkey(key);
+  esp_netif_ip_info_t info = {};
+  if (netif == nullptr || esp_netif_get_ip_info(netif, &info) != ESP_OK ||
+      info.ip.addr == 0) {
+    return view;
+  }
+  view.up = true;
+  const auto prefix = std::to_string(__builtin_popcount(info.netmask.addr));
+  view.address = Dotted(info.ip.addr);
+  view.ip = view.address + "/" + prefix;
+  view.network = Dotted(info.ip.addr & info.netmask.addr) + "/" + prefix;
+  std::uint8_t mac[6] = {};
+  if (esp_netif_get_mac(netif, mac) == ESP_OK) {
+    char text[18];
+    std::snprintf(text, sizeof text, "%02x:%02x:%02x:%02x:%02x:%02x", mac[0],
+                  mac[1], mac[2], mac[3], mac[4], mac[5]);
+    view.mac = text;
+  }
+  return view;
+}
+
+// The Routes page: interfaces, routes and resolvers, the way net-router
+// publishes them on Linux (net.ifaces, net.routes, net.dns).
+void PublishRouting(Device* device, const iot::esp32_port::WifiInfo& info) {
+  const IfaceView sta = ReadIface("WIFI_STA_DEF");
+  const bool router = iot::esp32_port::RouterRunning();
+  const IfaceView ap = router ? ReadIface("WIFI_AP_DEF") : IfaceView{};
+  auto iface = [](const char* name, const IfaceView& v) {
+    return std::string("{\"name\":\"") + name + "\",\"state\":\"" +
+           (v.up ? "UP" : "DOWN") + "\",\"ip\":\"" + v.ip + "\",\"mac\":\"" +
+           v.mac + "\"}";
+  };
+  std::string ifaces = "[" + iface("wlan0", sta);
+  if (router) ifaces += "," + iface("ap0", ap);
+  ifaces += "]";
+  std::string routes = "[";
+  if (sta.up) {
+    routes += "{\"dst\":\"default\",\"gateway\":\"" + info.gateway +
+              "\",\"dev\":\"wlan0\",\"proto\":\"dhcp\"},";
+    routes += "{\"dst\":\"" + sta.network +
+              "\",\"dev\":\"wlan0\",\"proto\":\"kernel\","
+              "\"scope\":\"link\",\"prefsrc\":\"" +
+              sta.address + "\"}";
+  }
+  if (ap.up) {
+    routes += std::string(sta.up ? "," : "") + "{\"dst\":\"" + ap.network +
+              "\",\"dev\":\"ap0\",\"proto\":\"kernel\","
+              "\"scope\":\"link\",\"prefsrc\":\"" +
+              ap.address + "\"}";
+  }
+  routes += "]";
+  device->store.Set("net.ifaces", ifaces);
+  device->store.Set("net.routes", routes);
+  device->store.Set("net.dns", info.dns);
+}
+
 // Puts the Wi-Fi station state where the UI reads it (same keys as Linux).
 void PublishWifi(Device* device) {
   const auto info = iot::esp32_port::ReadWifi();
@@ -139,6 +216,7 @@ void PublishWifi(Device* device) {
   store.Set("wifi.dhcp.mask", info.mask);
   store.Set("wifi.dhcp.gateway", info.gateway);
   store.Set("wifi.dhcp.dns", info.dns);
+  PublishRouting(device, info);
   // The tasks that exist are the services; the Services page lists them.
   store.Set("services.ds.state", "running");
   store.Set("services.httpd.state", "running");

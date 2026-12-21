@@ -88,7 +88,7 @@ station plus access point, the access point's network interface is created if it
 does not exist yet, and NAPT is enabled on it. Off: NAPT is disabled, the port
 maps are removed and the access point goes away. The access point is
 `iot-<last three bytes of the AP MAC>`; its password is made on first boot,
-kept in NVS and printed on the serial console, never in the UI or the log. The
+kept in NVS, never in the UI or the log. Set your own with the Access Point section's password field. Only a board with no Wi-Fi configured at all prints it, once, on the serial console, so a first setup can join. The
 access point's network is `10.20.0.0/24`, the device at `10.20.0.1`
 (clear of the VPN's `10.9.0.x` and the usual home ranges). The name, key and
 address are config keys with their defaults in `schema.lua`, editable on the

@@ -315,8 +315,7 @@ void SetAccessPoint(bool on, const AccessPointConfig& setup) {
     esp_netif_set_dns_info(ap, ESP_NETIF_DNS_MAIN, &dns);
     esp_netif_dhcps_start(ap);
   }
-  ESP_LOGW(kTag, "access point \"%s\", password \"%s\" (router on)",
-           name.c_str(), key.c_str());
+  ESP_LOGW(kTag, "access point \"%s\" (router on)", name.c_str());
 }
 
 std::string ScanWifi(int max_results) {

@@ -101,8 +101,8 @@ export interface RoutingStatus {
   rules_applied?: number;
   last_apply_unix?: number;
   // Live routing snapshot (net-router → net.routes / net.ifaces / net.dns)
-  routes?: RouteEntry[];
-  ifaces?: IfaceEntry[];
+  routes?: RouteEntry[] | string;   // ESP32 sends the array as JSON text
+  ifaces?: IfaceEntry[] | string;
   dns?: string;          // comma-joined resolvers from /etc/resolv.conf
   nat_flows?: string;    // ESP32: JSON array of NatFlow (net.nat.flows)
 }
