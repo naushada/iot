@@ -1,8 +1,8 @@
 /// @file
 /// @brief POSIX implementation of the DatagramSocket abstraction, for the
 /// Linux emulation.
-#ifndef ESP32_PORTS_LINUX_UDP_SOCKET_H_
-#define ESP32_PORTS_LINUX_UDP_SOCKET_H_
+#ifndef ESP32_PORTS_POSIX_UDP_SOCKET_H_
+#define ESP32_PORTS_POSIX_UDP_SOCKET_H_
 
 #include <chrono>
 #include <cstddef>
@@ -11,7 +11,7 @@
 
 #include "datagram_socket.h"
 
-namespace iot::linux_port {
+namespace iot::posix_port {
 
 /// @brief A connected IPv4 UDP socket.
 class UdpSocket final : public hal::DatagramSocket {
@@ -40,6 +40,6 @@ class UdpSocket final : public hal::DatagramSocket {
   int fd_{-1};
 };
 
-}  // namespace iot::linux_port
+}  // namespace iot::posix_port
 
-#endif  // ESP32_PORTS_LINUX_UDP_SOCKET_H_
+#endif  // ESP32_PORTS_POSIX_UDP_SOCKET_H_

@@ -1,7 +1,7 @@
 #include "http_server.h"
 
 #include <netinet/in.h>
-#include <poll.h>
+#include <sys/poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -9,13 +9,17 @@
 #include <cstddef>
 #include <cstdlib>
 #include <fstream>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
-namespace iot::linux_port {
+// lwIP has no SIGPIPE to suppress.
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
+
+namespace iot::posix_port {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -88,6 +92,17 @@ std::string ContentType(const std::string& path) {
   return "application/octet-stream";
 }
 
+// Writes all of the data; false if the peer went away.
+bool SendAll(int fd, const char* data, std::size_t size) {
+  std::size_t done = 0;
+  while (done < size) {
+    const auto sent = ::send(fd, data + done, size - done, MSG_NOSIGNAL);
+    if (sent <= 0) return false;
+    done += static_cast<std::size_t>(sent);
+  }
+  return true;
+}
+
 web::Response Plain(int status, const std::string& text) {
   web::Response response;
   response.status = status;
@@ -132,39 +147,61 @@ void HttpServer::Accept() {
 }
 
 void HttpServer::Send(int fd, const web::Response& response) {
-  std::string out =
-      "HTTP/1.1 " + std::to_string(response.status) +
-      " -\r\nContent-Type: " + response.type +
-      "\r\nContent-Length: " + std::to_string(response.body.size()) +
-      "\r\nConnection: close\r\n"
-      "X-Content-Type-Options: nosniff\r\n"
-      "X-Frame-Options: SAMEORIGIN\r\n";
+  std::ifstream file;
+  std::size_t length = response.body.size();
+  if (!response.file.empty()) {
+    file.open(response.file, std::ios::binary | std::ios::ate);
+    if (!file.good()) {
+      Send(fd, Plain(404, "not found"));
+      return;
+    }
+    length = static_cast<std::size_t>(file.tellg());
+    file.seekg(0);
+  }
+  std::string out = "HTTP/1.1 " + std::to_string(response.status) +
+                    " -\r\nContent-Type: " + response.type +
+                    "\r\nContent-Length: " + std::to_string(length) +
+                    "\r\nConnection: close\r\n"
+                    "X-Content-Type-Options: nosniff\r\n"
+                    "X-Frame-Options: SAMEORIGIN\r\n";
   if (!response.set_cookie.empty()) {
     out += "Set-Cookie: " + response.set_cookie + "\r\n";
   }
-  out += "\r\n" + response.body;
-  std::size_t done = 0;
-  while (done < out.size()) {
-    const auto sent =
-        ::send(fd, out.data() + done, out.size() - done, MSG_NOSIGNAL);
-    if (sent <= 0) return;
-    done += static_cast<std::size_t>(sent);
+  if (!response.encoding.empty()) {
+    out += "Content-Encoding: " + response.encoding + "\r\n";
+  }
+  out += "\r\n";
+  if (response.file.empty()) out += response.body;
+  if (!SendAll(fd, out.data(), out.size()) || response.file.empty()) return;
+  char chunk[2048];  // Small, so a large file never needs much RAM.
+  while (file.read(chunk, sizeof chunk) || file.gcount() > 0) {
+    if (!SendAll(fd, chunk, static_cast<std::size_t>(file.gcount()))) return;
   }
 }
 
 web::Response HttpServer::File(const std::string& path) const {
   if (path.find("..") != std::string::npos) return Plain(404, "not found");
-  std::ifstream file(www_root_ + path, std::ios::binary);
-  std::string name = path;
-  if (path == "/" || !file.good()) {  // The SPA routes its own paths.
-    name = "/index.html";
-    file = std::ifstream(www_root_ + name, std::ios::binary);
-  }
-  if (!file.good()) return Plain(404, "no UI installed");
+  // A file is sent as it is, or from a gzip copy next to it (the ESP32 flash
+  // holds only the compressed UI).
+  const auto find = [this](const std::string& name, web::Response* out) {
+    if (std::ifstream(www_root_ + name, std::ios::binary).good()) {
+      out->file = www_root_ + name;
+      return true;
+    }
+    if (std::ifstream(www_root_ + name + ".gz", std::ios::binary).good()) {
+      out->file = www_root_ + name + ".gz";
+      out->encoding = "gzip";
+      return true;
+    }
+    return false;
+  };
   web::Response response;
+  std::string name = path;
+  if (path == "/" || !find(name, &response)) {  // The SPA routes its own paths.
+    name = "/index.html";
+    if (!find(name, &response)) return Plain(404, "no UI installed");
+  }
   response.type = ContentType(name);
-  response.body.assign(std::istreambuf_iterator<char>(file),
-                       std::istreambuf_iterator<char>());
   return response;
 }
 
@@ -217,22 +254,22 @@ bool HttpServer::Serve(int fd, Connection* connection) {
   return true;
 }
 
-void HttpServer::Run(int core_fd, LineReader* reader, web::CoreLink* link) {
-  while (!reader->closed()) {
-    std::vector<pollfd> waiters = {{listener_, POLLIN, 0},
-                                   {core_fd, POLLIN, 0}};
+void HttpServer::Run(int wake_fd, const std::function<bool()>& pump) {
+  while (pump()) {
+    // A negative descriptor must stay out of the set: lwIP's poll() reports it
+    // as invalid and returns at once, which turns the loop into a busy wait.
+    std::vector<pollfd> waiters = {{listener_, POLLIN, 0}};
+    if (wake_fd >= 0) waiters.push_back({wake_fd, POLLIN, 0});
+    const std::size_t first_connection = waiters.size();
     for (const auto& [fd, connection] : connections_) {
       waiters.push_back({fd, POLLIN, 0});
     }
     ::poll(waiters.data(), waiters.size(), 200);
-    while (const auto text = reader->Next(std::chrono::milliseconds(0))) {
-      link->Receive(*text);
-    }
     if ((waiters[0].revents & POLLIN) != 0) Accept();
 
     std::vector<int> finished;
     const auto now = Clock::now();
-    for (std::size_t i = 2; i < waiters.size(); ++i) {
+    for (std::size_t i = first_connection; i < waiters.size(); ++i) {
       Connection& connection = connections_[waiters[i].fd];
       if (waiters[i].revents != 0 && !Serve(waiters[i].fd, &connection)) {
         finished.push_back(waiters[i].fd);
@@ -257,4 +294,4 @@ void HttpServer::Run(int core_fd, LineReader* reader, web::CoreLink* link) {
   }
 }
 
-}  // namespace iot::linux_port
+}  // namespace iot::posix_port

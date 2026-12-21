@@ -1,0 +1,212 @@
+// Device firmware entry point: starts Wi-Fi, mounts the storage, then runs the
+// core (config, firewall, LwM2M client, line protocol) and the web side (device
+// UI) as two tasks joined by line queues (docs/01, docs/12).
+#include <esp_event.h>
+#include <esp_log.h>
+#include <esp_netif.h>
+#include <esp_pthread.h>
+#include <esp_random.h>
+#include <esp_spiffs.h>
+#include <esp_system.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#include <nvs_flash.h>
+#include <sdkconfig.h>
+
+#include <chrono>
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <thread>
+
+#include "api.h"
+#include "config_service.h"
+#include "core_link.h"
+#include "data_store.h"
+#include "device_runner.h"
+#include "firewall_service.h"
+#include "http_server.h"
+#include "line_queue.h"
+#include "log.h"
+#include "mbedtls_channel.h"
+#include "runner_config.h"
+#include "server.h"
+#include "udp_socket.h"
+#include "wifi.h"
+
+namespace {
+
+constexpr const char* kTag = "iot";
+// Networks listed by one scan; each takes about 100 bytes of the reply.
+constexpr int kMaxScanResults = 20;
+constexpr const char* kVersion = "0.2.0";
+
+// Everything the two tasks share. Lives for the life of the firmware.
+struct Device {
+  iot::esp32_port::LineQueue to_core;
+  iot::esp32_port::LineQueue to_web;
+  iot::DataStore store;
+  iot::ConfigService config{&store, "/data/config.lua"};
+  iot::FirewallService firewall{
+      &config,
+      &store,
+      {{iot::Proto::kTcp, static_cast<std::uint16_t>(CONFIG_IOT_HTTP_PORT)},
+       {iot::Proto::kUdp, 5683},
+       {iot::Proto::kUdp, 5684}}};
+};
+
+bool Mount(const char* label, const char* path) {
+  esp_vfs_spiffs_conf_t conf = {};
+  conf.base_path = path;
+  conf.partition_label = label;
+  conf.max_files = 8;
+  conf.format_if_mount_failed = true;
+  return esp_vfs_spiffs_register(&conf) == ESP_OK;
+}
+
+std::string RandomToken() {
+  std::uint8_t bytes[16];
+  esp_fill_random(bytes, sizeof bytes);
+  char text[33];
+  for (std::size_t i = 0; i < sizeof bytes; ++i) {
+    std::snprintf(text + 2 * i, 3, "%02x", bytes[i]);
+  }
+  return text;
+}
+
+// Logs the least stack the calling task has had free, at most once a minute,
+// so the stack sizes below can be set from measurements.
+void LogStackMargin(const char* name) {
+  static thread_local auto last = std::chrono::steady_clock::now();
+  const auto now = std::chrono::steady_clock::now();
+  if (now - last < std::chrono::minutes(1)) return;
+  last = now;
+  ESP_LOGI(kTag, "%s stack: %u bytes never used", name,
+           static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+}
+
+// Runs a function on its own task with a stack the DTLS handshake fits in.
+template <typename Fn>
+std::thread Spawn(const char* name, std::size_t stack, Fn fn) {
+  esp_pthread_cfg_t cfg = esp_pthread_get_default_config();
+  cfg.thread_name = name;
+  cfg.stack_size = stack;
+  esp_pthread_set_cfg(&cfg);
+  return std::thread(std::move(fn));
+}
+
+// Puts the Wi-Fi station state where the UI reads it (same keys as Linux).
+void PublishWifi(Device* device) {
+  const auto info = iot::esp32_port::ReadWifi();
+  auto& store = device->store;
+  store.Set("net.iface.active", info.connected ? "wlan0" : "");
+  store.Set("net.iface.active.ip", info.ip);
+  store.Set("wifi.assoc.state", info.connected ? "connected" : "disconnected");
+  store.Set("wifi.assoc.ssid", info.ssid);
+  store.Set("wifi.signal.rssi", info.rssi);
+  store.Set("wifi.dhcp.state", info.connected ? "bound" : "none");
+  store.Set("wifi.dhcp.ip", info.ip);
+  store.Set("wifi.dhcp.mask", info.mask);
+  store.Set("wifi.dhcp.gateway", info.gateway);
+  store.Set("wifi.dhcp.dns", info.dns);
+  // The tasks that exist are the services; the Services page lists them.
+  store.Set("services.ds.state", "running");
+  store.Set("services.httpd.state", "running");
+  store.Set("services.net.router.state", "running");
+  store.Set("services.lwm2m.client.state", "running");
+  store.Set("services.wifi.client.state",
+            info.connected ? "running" : "stopped");
+}
+
+void RunCore(Device* device) {
+  iot::DeviceRunner runner(&device->store, [] {
+    return std::make_unique<iot::MbedtlsChannel>(
+        std::make_unique<iot::posix_port::UdpSocket>());
+  });
+  iot::ProtocolServer server(
+      &device->config, &device->store,
+      [device](const std::string& line) { device->to_web.Push(line); },
+      [device, &runner](const std::string& action) {
+        if (action == "wifi-scan") {
+          const std::string found = iot::esp32_port::ScanWifi(kMaxScanResults);
+          ESP_LOGI(kTag, "wifi scan: %u bytes",
+                   static_cast<unsigned>(found.size()));
+          device->store.Set("wifi.scan.results", found);
+          return;
+        }
+        if (action == "factory-reset") device->config.FactoryReset();
+        if (action == "reboot" || action == "factory-reset") {
+          std::this_thread::sleep_for(std::chrono::milliseconds(500));
+          esp_restart();
+        }
+        runner.Restart();
+      });
+  while (true) {
+    const auto wanted =
+        iot::RunnerConfigFrom(device->config, kVersion,
+                              iot::posix_port::UdpSocket::LocalAddressTowards);
+    runner.Configure(wanted);
+    device->firewall.Refresh(std::chrono::system_clock::now());
+    PublishWifi(device);
+    device->store.Set("iot.heap.free",
+                      static_cast<int>(esp_get_free_heap_size()));
+    device->store.Set("iot.heap.min",
+                      static_cast<int>(esp_get_minimum_free_heap_size()));
+    if (const auto line = device->to_core.Pop(std::chrono::milliseconds(100))) {
+      server.Handle(*line);
+    }
+    server.Flush();
+    LogStackMargin("core");
+  }
+}
+
+void RunWeb(Device* device) {
+  iot::web::CoreLink link(
+      [device](const std::string& line) { device->to_core.Push(line); },
+      [device](std::chrono::milliseconds timeout) {
+        return device->to_web.Pop(timeout);
+      });
+  iot::web::Api api(&link, RandomToken);
+  iot::posix_port::HttpServer server(&api, "/www");
+  if (!server.Listen(static_cast<std::uint16_t>(CONFIG_IOT_HTTP_PORT))) {
+    ESP_LOGE(kTag, "cannot listen on port %d", CONFIG_IOT_HTTP_PORT);
+    return;
+  }
+  server.Run(-1, [device, &link] {
+    while (const auto line = device->to_web.Pop(std::chrono::milliseconds(0))) {
+      link.Receive(*line);
+    }
+    LogStackMargin("web");
+    return true;
+  });
+}
+
+}  // namespace
+
+extern "C" void app_main() {
+  esp_err_t err = nvs_flash_init();
+  if (err == ESP_ERR_NVS_NO_FREE_PAGES ||
+      err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+    nvs_flash_erase();
+    nvs_flash_init();
+  }
+  esp_netif_init();
+  esp_event_loop_create_default();
+  if (!Mount("config", "/data") || !Mount("www", "/www")) {
+    ESP_LOGE(kTag, "cannot mount flash storage");
+  }
+  ESP_LOGI(kTag, "free heap at start: %u bytes",
+           static_cast<unsigned>(esp_get_free_heap_size()));
+
+  static Device device;
+  if (!device.config.Load("/www/schema.lua")) {
+    ESP_LOGE(kTag, "cannot read the schema");
+  }
+  device.store.Set("iot.version", kVersion);
+  iot::esp32_port::StartWifi(CONFIG_IOT_WIFI_SSID, CONFIG_IOT_WIFI_PASSWORD);
+
+  auto core = Spawn("core", 16384, [] { RunCore(&device); });
+  auto web = Spawn("web", 16384, [] { RunWeb(&device); });
+  core.detach();
+  web.detach();
+}

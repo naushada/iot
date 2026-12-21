@@ -1,0 +1,49 @@
+# Firmware build for an ESP32 chip (docs/12-m3-bringup.md). Context is the repo
+# root: sources are shared with apps/. Built by esp32/build.sh esp32 <chip>.
+# Node 16: the Angular 14 build hangs on newer Node releases.
+FROM docker.io/library/node:16-slim AS ui
+WORKDIR /ui
+COPY iot-ui/package.json iot-ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY iot-ui/angular.json iot-ui/tsconfig.json iot-ui/tsconfig.app.json ./
+COPY iot-ui/src src
+RUN npx ng build --configuration esp32
+
+FROM docker.io/espressif/idf:v5.4 AS firmware
+ARG CHIP=esp32
+ARG IOT_BUILD_ID=0.2.0
+# Bring-up Wi-Fi, written into the image. Empty: the device starts an access point.
+ARG IOT_WIFI_SSID=
+ARG IOT_WIFI_PASSWORD=
+ENV IOT_BUILD_ID=$IOT_BUILD_ID
+WORKDIR /src
+COPY apps/inc apps/inc
+COPY apps/src apps/src
+COPY apps/3rdparty/json/single_include apps/3rdparty/json/single_include
+COPY esp32/core esp32/core
+COPY esp32/web esp32/web
+COPY esp32/hal esp32/hal
+COPY esp32/config esp32/config
+COPY esp32/ports/posix esp32/ports/posix
+COPY esp32/ports/esp32 esp32/ports/esp32
+# Lua is not part of ESP-IDF: fetch the upstream sources into the lua component.
+# 32-bit integers and floats: luaconf.h hard-codes the switch, and config values
+# fit.
+RUN curl -fsSL https://www.lua.org/ftp/lua-5.4.7.tar.gz -o /tmp/lua.tgz \
+ && mkdir -p esp32/ports/esp32/components/lua/src \
+ && tar -xzf /tmp/lua.tgz -C /tmp \
+ && cp /tmp/lua-5.4.7/src/*.c /tmp/lua-5.4.7/src/*.h esp32/ports/esp32/components/lua/src/ \
+ && sed -i 's/^#define LUA_32BITS.*/#define LUA_32BITS 1/' esp32/ports/esp32/components/lua/src/luaconf.h
+# The "www" partition: the UI, gzip-compressed, plus the schema.
+COPY --from=ui /ui/dist/iot-ui-esp32 /ui-dist
+RUN mkdir /www && cd /ui-dist \
+ && find . -type f | while read f; do mkdir -p "/www/$(dirname "$f")"; gzip -9 -n -c "$f" > "/www/$f.gz"; done \
+ && cp /src/esp32/config/schema.lua /www/schema.lua \
+ && du -sh /www
+ENV WWW_DIR=/www
+WORKDIR /src/esp32/ports/esp32
+RUN . /opt/esp/idf/export.sh \
+ && printf 'CONFIG_IOT_WIFI_SSID="%s"\nCONFIG_IOT_WIFI_PASSWORD="%s"\n' "$IOT_WIFI_SSID" "$IOT_WIFI_PASSWORD" > sdkconfig.local \
+ && idf.py -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.$CHIP;sdkconfig.local" set-target "$CHIP" \
+ && idf.py build \
+ && idf.py size

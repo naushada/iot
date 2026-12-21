@@ -8,12 +8,8 @@ export const environment = {
   device: 'esp32',
   hiddenMenus: ['vpn', 'http', 'mqtt', 'ddns', 'containers', 'shell'],
   hiddenTabs: ['env', 'transfer'] as string[],
-  // Every task has an enable switch (esp32/docs/11).
-  gatedServices: {
-    net_router: 'services.net.router.enable',
-    wifi_client: 'services.wifi.client.enable',
-    lwm2m_client: 'services.lwm2m.client.enable',
-    cellular: 'services.cellular.enable',
-    vehicle: 'services.vehicle.enable'
-  } as Record<string, string>
+  // No task has an enable gate yet (esp32/docs/11, M3d): a checkbox would
+  // write a key nobody reads, so none is offered. Add the keys back as each
+  // gate is built.
+  gatedServices: {} as Record<string, string>
 };

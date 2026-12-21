@@ -81,6 +81,7 @@ class Api {
   TimePoint last_poll_{};
   TimePoint started_{std::chrono::steady_clock::now()};
   bool watching_{false};
+  int scan_requests_{0};
 };
 
 }  // namespace iot::web

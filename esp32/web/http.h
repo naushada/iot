@@ -28,6 +28,10 @@ struct Response {
   std::string type{"application/json"};
   std::string body;        ///< Response body.
   std::string set_cookie;  ///< Set-Cookie value, if any.
+  /// If set, the server streams this file instead of `body`, so a large UI file
+  /// never has to fit in RAM.
+  std::string file;
+  std::string encoding;  ///< Content-Encoding of `file`, such as "gzip".
 };
 
 }  // namespace iot::web

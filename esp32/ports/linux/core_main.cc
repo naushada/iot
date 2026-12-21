@@ -19,6 +19,7 @@
 #include "line_pipe.h"
 #include "log.h"
 #include "mbedtls_channel.h"
+#include "runner_config.h"
 #include "server.h"
 #include "udp_socket.h"
 
@@ -65,26 +66,6 @@ Child StartWeb(const Options& options) {
   return {pid, down[1], up[0]};
 }
 
-iot::RunnerConfig FromConfig(const iot::ConfigService& config,
-                             const std::string& version) {
-  const auto text = [&config](const char* key) {
-    return config.Value(key).get<std::string>();
-  };
-  iot::RunnerConfig out;
-  out.device.serial = text("iot.serial");
-  out.device.bs_uri = text("iot.bs.uri");
-  out.device.bs_psk = iot::HexToBytes(text("iot.bs.psk.key")).value_or("");
-  if (config.Value("iot.bs.psk.override") == true) {
-    out.device.bs_identity = text("iot.bs.psk.identity");
-  }
-  out.device.version = version;
-  if (const auto uri = iot::ParseCoapsUri(out.device.bs_uri)) {
-    out.device.lan_ip =
-        iot::linux_port::UdpSocket::LocalAddressTowards(uri->host, uri->port);
-  }
-  return out;
-}
-
 }  // namespace
 
 // Running out of memory should end the process; nothing catches it.
@@ -120,7 +101,7 @@ int main(int argc, char** argv) {
 
   iot::DeviceRunner runner(&store, [] {
     return std::make_unique<iot::MbedtlsChannel>(
-        std::make_unique<iot::linux_port::UdpSocket>());
+        std::make_unique<iot::posix_port::UdpSocket>());
   });
   Child web;
   iot::ProtocolServer server(
@@ -129,6 +110,7 @@ int main(int argc, char** argv) {
         iot::linux_port::WriteLine(web.to, text);
       },
       [&config, &runner](const std::string& action) {
+        if (action == "wifi-scan") return;  // No radio here.
         if (action == "factory-reset") config.FactoryReset();
         runner.Restart();
       });
@@ -138,7 +120,8 @@ int main(int argc, char** argv) {
     server.Reset();
     iot::linux_port::LineReader reader(web.from);
     while (g_stop == 0 && !reader.closed()) {
-      const auto wanted = FromConfig(config, version);
+      const auto wanted = iot::RunnerConfigFrom(
+          config, version, iot::posix_port::UdpSocket::LocalAddressTowards);
       runner.Configure(wanted);
       firewall.Refresh(std::chrono::system_clock::now());
       store.Set("net.iface.active.ip", wanted.device.lan_ip);

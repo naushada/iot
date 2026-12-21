@@ -67,7 +67,9 @@ std::string Quote(const std::string& text) {
 
 }  // namespace
 
-std::optional<nlohmann::json> Read(const std::string& path) {
+namespace {
+
+std::optional<nlohmann::json> ReadOne(const std::string& path) {
   lua_State* lua = luaL_newstate();
   if (lua == nullptr) return std::nullopt;
   std::optional<nlohmann::json> out;
@@ -80,6 +82,15 @@ std::optional<nlohmann::json> Read(const std::string& path) {
   return out;
 }
 
+}  // namespace
+
+std::optional<nlohmann::json> Read(const std::string& path) {
+  if (auto table = ReadOne(path)) return table;
+  // Power was lost between removing the old file and renaming the new one
+  // (see WriteTable): the finished copy is still there.
+  return ReadOne(path + ".tmp");
+}
+
 bool WriteTable(const std::string& path, const nlohmann::json& table) {
   std::string text = "return {\n";
   for (const auto& [key, value] : table.items()) {
@@ -90,13 +101,23 @@ bool WriteTable(const std::string& path, const nlohmann::json& table) {
   text += "}\n";
 
   const std::string temporary = path + ".tmp";
-  const auto old_mask = umask(077);
+#ifdef ESP_PLATFORM
+  // The flash file system has no permissions and no umask.
+  std::FILE* file = std::fopen(temporary.c_str(), "w");
+#else
+  const auto old_mask = umask(077);  // Config holds secrets: owner only.
   std::FILE* file = std::fopen(temporary.c_str(), "w");
   umask(old_mask);
+#endif
   if (file == nullptr) return false;
   const bool written = std::fputs(text.c_str(), file) >= 0;
   const bool closed = std::fclose(file) == 0;
-  return written && closed && std::rename(temporary.c_str(), path.c_str()) == 0;
+  if (!written || !closed) return false;
+#ifdef ESP_PLATFORM
+  // The flash file system cannot rename onto an existing file.
+  std::remove(path.c_str());
+#endif
+  return std::rename(temporary.c_str(), path.c_str()) == 0;
 }
 
 }  // namespace iot::lua_file

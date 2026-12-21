@@ -1,20 +1,19 @@
 /// @file
 /// @brief A small single-threaded HTTP/1.1 server for the emulation; the ESP32
 /// port uses esp_http_server instead.
-#ifndef ESP32_PORTS_LINUX_HTTP_SERVER_H_
-#define ESP32_PORTS_LINUX_HTTP_SERVER_H_
+#ifndef ESP32_PORTS_POSIX_HTTP_SERVER_H_
+#define ESP32_PORTS_POSIX_HTTP_SERVER_H_
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
 
 #include "api.h"
-#include "core_link.h"
-#include "line_pipe.h"
 
-namespace iot::linux_port {
+namespace iot::posix_port {
 
 /// @brief Serves the API and the UI's static files.
 class HttpServer {
@@ -32,11 +31,11 @@ class HttpServer {
   /// @return True on success.
   bool Listen(std::uint16_t port);
 
-  /// @brief Serves until the core channel closes.
-  /// @param core_fd Descriptor the core writes to.
-  /// @param reader Reads that descriptor.
-  /// @param link Receives unsolicited lines.
-  void Run(int core_fd, LineReader* reader, web::CoreLink* link);
+  /// @brief Serves until `pump` returns false.
+  /// @param wake_fd A descriptor that becomes readable when the core has
+  /// something to say, so the loop wakes at once; -1 to wake every 200 ms.
+  /// @param pump Called each turn to move lines from the core into the API.
+  void Run(int wake_fd, const std::function<bool()>& pump);
 
  private:
   struct Connection {
@@ -56,6 +55,6 @@ class HttpServer {
   std::map<int, Connection> connections_;
 };
 
-}  // namespace iot::linux_port
+}  // namespace iot::posix_port
 
-#endif  // ESP32_PORTS_LINUX_HTTP_SERVER_H_
+#endif  // ESP32_PORTS_POSIX_HTTP_SERVER_H_

@@ -106,16 +106,17 @@
            uses the values below VERBATIM for the bootstrap DTLS handshake.
            DM (Device Management) config is unaffected. Key is write-only. -->
       <div style="margin-top:24px;border-top:1px solid #ccc;padding-top:16px;">
-        <clr-checkbox-container>
-          <clr-checkbox-wrapper>
-            <input type="checkbox" clrCheckbox formControlName="bs_override" />
-            <label>Use custom Bootstrap PSK (third-party vendor)</label>
-          </clr-checkbox-wrapper>
-          <clr-control-helper>
-            Off → identity is derived as sha256(endpoint) (default). On → use the
-            vendor-supplied identity + key below. Does not change DM config.
-          </clr-control-helper>
-        </clr-checkbox-container>
+        <!-- Plain markup, not clr-checkbox-container: a permanent
+             clr-control-helper inside that container broke its grid (label
+             and a stray empty box side by side). -->
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" formControlName="bs_override" [attr.disabled]="isAdmin ? null : ''" />
+          <span>Use custom Bootstrap PSK (third-party vendor)</span>
+        </label>
+        <p style="margin:4px 0 0 24px;font-size:12px;color:#757575;">
+          Off → identity is derived as sha256(endpoint) (default). On → use the
+          vendor-supplied identity + key below. Does not change DM config.
+        </p>
 
         <div class="form-grid" *ngIf="overrideOn" style="margin-top:12px;">
           <clr-input-container>

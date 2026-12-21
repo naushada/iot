@@ -23,6 +23,7 @@ set(SHARED_SOURCES
 
 add_library(core STATIC
     core/app/device_runner.cc
+    core/app/runner_config.cc
     core/config/config_service.cc
     core/config/lua_file.cc
     core/config/users.cc
@@ -56,11 +57,11 @@ target_include_directories(core PUBLIC ${LUA_INCLUDE_DIR})
 target_link_libraries(core PUBLIC ${LUA_LIBRARIES} Threads::Threads)
 
 add_executable(esp32-core
-    ports/linux/core_main.cc ports/linux/line_pipe.cc ports/linux/udp_socket.cc)
+    ports/linux/core_main.cc ports/linux/line_pipe.cc ports/posix/udp_socket.cc)
 add_executable(esp32-web
-    ports/linux/web_main.cc ports/linux/line_pipe.cc ports/linux/http_server.cc)
+    ports/linux/web_main.cc ports/linux/line_pipe.cc ports/posix/http_server.cc)
 foreach(program esp32-core esp32-web)
-  target_include_directories(${program} PRIVATE ports/linux)
+  target_include_directories(${program} PRIVATE ports/linux ports/posix)
   target_link_libraries(${program} PRIVATE core)
 endforeach()
 

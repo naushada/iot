@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace iot::web {
@@ -187,6 +188,47 @@ Response Api::Status(const std::string& role) {
        {"vpn", "wifi", "wan", "routing", "services", "cloud", "update"}) {
     body[section] = nlohmann::json::object();
   }
+  // Same key and field names as the Linux device's /status.
+  struct Field {
+    const char* key;
+    const char* section;
+    const char* name;
+  };
+  const Field status_fields[] = {
+      {"wifi.assoc.state", "wifi", "state"},
+      {"wifi.assoc.ssid", "wifi", "ssid"},
+      {"wifi.signal.rssi", "wifi", "rssi"},
+      {"wifi.dhcp.state", "wifi", "dhcp_state"},
+      {"wifi.dhcp.ip", "wifi", "dhcp_ip"},
+      {"wifi.dhcp.mask", "wifi", "dhcp_mask"},
+      {"wifi.dhcp.gateway", "wifi", "dhcp_gateway"},
+      {"wifi.dhcp.dns", "wifi", "dhcp_dns"},
+      {"net.iface.active", "wan", "active_iface"},
+      {"net.state", "routing", "state"},
+      {"net.rules.applied.count", "routing", "rules_applied"},
+      {"net.last.apply.unix", "routing", "last_apply_unix"}};
+  // services.<a>.<b>.state becomes services["a_b"].state, as on Linux.
+  constexpr std::string_view kServicePrefix = "/v1/state/services.";
+  constexpr std::string_view kStateSuffix = ".state";
+  for (const auto& [path, value] : state.events) {
+    if (path.size() <= kServicePrefix.size() + kStateSuffix.size() ||
+        path.compare(0, kServicePrefix.size(), kServicePrefix) != 0 ||
+        path.compare(path.size() - kStateSuffix.size(), kStateSuffix.size(),
+                     kStateSuffix) != 0 ||
+        !value.is_object() || !value.contains("value")) {
+      continue;
+    }
+    std::string name =
+        path.substr(kServicePrefix.size(),
+                    path.size() - kServicePrefix.size() - kStateSuffix.size());
+    std::replace(name.begin(), name.end(), '.', '_');
+    body["services"][name] = {{"state", value["value"]}};
+  }
+  for (const auto& field : status_fields) {
+    const auto value =
+        ValueOf(state.events, std::string("/v1/state/") + field.key);
+    if (!value.is_null()) body[field.section][field.name] = value;
+  }
   body["device"] = {{"uptime_sec", uptime.count()}};
   return Json(body);
 }
@@ -264,6 +306,11 @@ Outcome Api::Handle(const Request& request, TimePoint now) {
                            path == "/api/v1/system/factory-reset")) {
     const std::string action = path.substr(path.rfind('/') + 1);
     return {Plain(link_->Call("POST", "/v1/actions/" + action, role)), {}};
+  }
+  if (path == "/api/v1/wifi/scan" && method == "POST") {
+    const Reply reply = link_->Call("POST", "/v1/actions/wifi-scan", role);
+    if (reply.status >= 300) return {Plain(reply), {}};
+    return {Json({{"ok", true}, {"scan_request", ++scan_requests_}}), {}};
   }
   return {Error(404, "not available on this device"), {}};
 }
