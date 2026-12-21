@@ -265,6 +265,11 @@ Outcome Api::Handle(const Request& request, TimePoint now) {
     const std::string action = path.substr(path.rfind('/') + 1);
     return {Plain(link_->Call("POST", "/v1/actions/" + action, role)), {}};
   }
+  if (path == "/api/v1/wifi/scan" && method == "POST") {
+    const Reply reply = link_->Call("POST", "/v1/actions/wifi-scan", role);
+    if (reply.status >= 300) return {Plain(reply), {}};
+    return {Json({{"ok", true}, {"scan_request", ++scan_requests_}}), {}};
+  }
   return {Error(404, "not available on this device"), {}};
 }
 

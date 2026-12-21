@@ -37,6 +37,8 @@
 namespace {
 
 constexpr const char* kTag = "iot";
+// Networks listed by one scan; each takes about 100 bytes of the reply.
+constexpr int kMaxScanResults = 20;
 constexpr const char* kVersion = "0.2.0";
 
 // Everything the two tasks share. Lives for the life of the firmware.
@@ -102,6 +104,13 @@ void RunCore(Device* device) {
       &device->config, &device->store,
       [device](const std::string& line) { device->to_web.Push(line); },
       [device, &runner](const std::string& action) {
+        if (action == "wifi-scan") {
+          const std::string found = iot::esp32_port::ScanWifi(kMaxScanResults);
+          ESP_LOGI(kTag, "wifi scan: %u bytes",
+                   static_cast<unsigned>(found.size()));
+          device->store.Set("wifi.scan.results", found);
+          return;
+        }
         if (action == "factory-reset") device->config.FactoryReset();
         if (action == "reboot" || action == "factory-reset") {
           std::this_thread::sleep_for(std::chrono::milliseconds(500));

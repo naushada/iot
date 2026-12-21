@@ -106,6 +106,14 @@ void ProtocolServer::Dispatch(const Request& request) {
     Reply(request, 202, {{"accepted", true}});
     return action_(reboot ? "reboot" : "factory-reset");
   }
+  if (path == "/v1/actions/wifi-scan") {
+    if (method != "POST") return Reply(request, {404, "unknown path"});
+    if (request.role < Role::kEngineer) {
+      return Reply(request, {403, "not allowed"});
+    }
+    Reply(request, 202, {{"accepted", true}});
+    return action_("wifi-scan");
+  }
   if (Under(path, kUsers, &key)) return Users(request, key);
   if (Under(path, kState, &key)) {
     if (method == "GET") return Read(request, true, key);

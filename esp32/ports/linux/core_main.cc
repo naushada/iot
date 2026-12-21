@@ -110,6 +110,7 @@ int main(int argc, char** argv) {
         iot::linux_port::WriteLine(web.to, text);
       },
       [&config, &runner](const std::string& action) {
+        if (action == "wifi-scan") return;  // No radio here.
         if (action == "factory-reset") config.FactoryReset();
         runner.Restart();
       });

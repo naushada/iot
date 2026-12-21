@@ -15,6 +15,12 @@ namespace iot::esp32_port {
 /// @param password Network password.
 void StartWifi(const std::string& ssid, const std::string& password);
 
+/// @brief Scans for networks; blocks for about two seconds.
+/// @param max_results Most networks to report, strongest first.
+/// @return A JSON array of {"ssid","bssid","signal","flags"}, or "[]" when the
+/// scan fails.
+std::string ScanWifi(int max_results);
+
 }  // namespace iot::esp32_port
 
 #endif  // ESP32_PORTS_ESP32_MAIN_WIFI_H_

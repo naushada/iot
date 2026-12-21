@@ -11,7 +11,9 @@
 
 #include <cstdio>
 #include <cstring>
+#include <nlohmann/json.hpp>
 #include <string>
+#include <vector>
 
 namespace iot::esp32_port {
 namespace {
@@ -26,6 +28,27 @@ void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* /*data*/) {
     esp_wifi_connect();
   } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
     ESP_LOGI(kTag, "got an address");
+  }
+}
+
+const char* AuthName(wifi_auth_mode_t mode) {
+  switch (mode) {
+    case WIFI_AUTH_OPEN:
+      return "OPEN";
+    case WIFI_AUTH_WEP:
+      return "WEP";
+    case WIFI_AUTH_WPA_PSK:
+      return "WPA-PSK";
+    case WIFI_AUTH_WPA2_PSK:
+      return "WPA2-PSK";
+    case WIFI_AUTH_WPA_WPA2_PSK:
+      return "WPA/WPA2-PSK";
+    case WIFI_AUTH_WPA3_PSK:
+      return "WPA3-PSK";
+    case WIFI_AUTH_WPA2_WPA3_PSK:
+      return "WPA2/WPA3-PSK";
+    default:
+      return "OTHER";
   }
 }
 
@@ -93,6 +116,28 @@ void StartWifi(const std::string& ssid, const std::string& password) {
              name, key.c_str());
   }
   esp_wifi_start();
+}
+
+std::string ScanWifi(int max_results) {
+  wifi_scan_config_t config = {};
+  config.show_hidden = true;
+  if (esp_wifi_scan_start(&config, true) != ESP_OK) return "[]";
+  uint16_t count = static_cast<uint16_t>(max_results);
+  std::vector<wifi_ap_record_t> found(count);
+  if (esp_wifi_scan_get_ap_records(&count, found.data()) != ESP_OK) return "[]";
+  nlohmann::json list = nlohmann::json::array();
+  for (uint16_t i = 0; i < count; ++i) {
+    const auto& ap = found[i];
+    char bssid[18];
+    std::snprintf(bssid, sizeof bssid, "%02x:%02x:%02x:%02x:%02x:%02x",
+                  ap.bssid[0], ap.bssid[1], ap.bssid[2], ap.bssid[3],
+                  ap.bssid[4], ap.bssid[5]);
+    list.push_back({{"ssid", reinterpret_cast<const char*>(ap.ssid)},
+                    {"bssid", bssid},
+                    {"signal", ap.rssi},
+                    {"flags", AuthName(ap.authmode)}});
+  }
+  return list.dump();
 }
 
 }  // namespace iot::esp32_port

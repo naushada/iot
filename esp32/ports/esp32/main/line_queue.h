@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <deque>
 #include <mutex>
 #include <optional>
@@ -16,7 +17,7 @@ namespace iot::esp32_port {
 /// @brief A thread-safe queue of protocol lines, one per direction.
 class LineQueue {
  public:
-  /// @brief Adds a line. Drops the oldest if the queue is full, so a stalled
+  /// @brief Adds a line. Drops the oldest lines past 24 KB, so a stalled
   /// reader cannot use up the heap.
   /// @param line One protocol line, without the newline.
   void Push(const std::string& line);
@@ -30,6 +31,7 @@ class LineQueue {
   std::mutex mutex_;
   std::condition_variable ready_;
   std::deque<std::string> lines_;
+  std::size_t bytes_{0};
 };
 
 }  // namespace iot::esp32_port
