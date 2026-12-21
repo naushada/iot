@@ -86,6 +86,37 @@ Things this shows:
   2 KB pieces and serves `name.gz` with `Content-Encoding: gzip`, so the 424 KB
   script never has to fit in RAM.
 
-### M3b to M3d
+### M3b: the DevKit runs the UI (2026-12-21, ESP32-D0WD-V3 rev 3.1, 4 MB)
 
-_(not run: no board yet)_
+Flashed with `esptool` from the Mac (`bootloader` 0x1000, `partition-table`
+0x8000, `iot_esp32` 0x10000, `www` 0x190000) and joined the home Wi-Fi.
+
+| check | result |
+|---|---|
+| joins Wi-Fi, gets an address | yes, about 2.6 s after reset |
+| UI served gzip-compressed | yes (95 KB for the page, `Content-Encoding: gzip`) |
+| login, `db/get`, `db/set`, `status` | yes |
+| settings survive a reboot (serial, firewall rule) | yes |
+| 15 requests for the 424 KB script in a row | all 200, heap steady |
+| free heap, idle, UI served | about 155 KB (lowest seen 144 KB) |
+| free heap at the start of `app_main` | 247 KB |
+
+Three faults found on the board, all fixed:
+
+1. **Busy wait in the HTTP loop.** The web side passed `-1` as the wake-up
+   descriptor. lwIP's `poll()` reports an invalid descriptor at once instead of
+   ignoring it, so the loop spun and the task never let the connection through.
+   Descriptors below zero are now left out of the set.
+2. **Stack overflow in the `web` task** (8 KB). The overflow corrupted memory and
+   the `core` task crashed later in an unrelated mutex, which hid the cause. The
+   web task now has 16 KB and uses about 8.6 KB; `core` has 16 KB and uses about
+   3 KB while idle. Both log their unused stack once a minute (`iot: web stack:`).
+3. The `umask` link error above.
+
+Lesson: a crash far from the cause usually meant the stack, and the line
+`stack overflow in task <name> has been detected` in the console gave it away.
+Not yet measured: `core` stack during a DTLS handshake (M3c).
+
+### M3c, M3d
+
+_(not run)_

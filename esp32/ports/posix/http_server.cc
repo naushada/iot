@@ -256,8 +256,11 @@ bool HttpServer::Serve(int fd, Connection* connection) {
 
 void HttpServer::Run(int wake_fd, const std::function<bool()>& pump) {
   while (pump()) {
-    std::vector<pollfd> waiters = {{listener_, POLLIN, 0},
-                                   {wake_fd, POLLIN, 0}};
+    // A negative descriptor must stay out of the set: lwIP's poll() reports it
+    // as invalid and returns at once, which turns the loop into a busy wait.
+    std::vector<pollfd> waiters = {{listener_, POLLIN, 0}};
+    if (wake_fd >= 0) waiters.push_back({wake_fd, POLLIN, 0});
+    const std::size_t first_connection = waiters.size();
     for (const auto& [fd, connection] : connections_) {
       waiters.push_back({fd, POLLIN, 0});
     }
@@ -266,7 +269,7 @@ void HttpServer::Run(int wake_fd, const std::function<bool()>& pump) {
 
     std::vector<int> finished;
     const auto now = Clock::now();
-    for (std::size_t i = 2; i < waiters.size(); ++i) {
+    for (std::size_t i = first_connection; i < waiters.size(); ++i) {
       Connection& connection = connections_[waiters[i].fd];
       if (waiters[i].revents != 0 && !Serve(waiters[i].fd, &connection)) {
         finished.push_back(waiters[i].fd);

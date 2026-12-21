@@ -8,6 +8,8 @@
 #include <esp_random.h>
 #include <esp_spiffs.h>
 #include <esp_system.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <nvs_flash.h>
 #include <sdkconfig.h>
 
@@ -70,6 +72,17 @@ std::string RandomToken() {
   return text;
 }
 
+// Logs the least stack the calling task has had free, at most once a minute,
+// so the stack sizes below can be set from measurements.
+void LogStackMargin(const char* name) {
+  static thread_local auto last = std::chrono::steady_clock::now();
+  const auto now = std::chrono::steady_clock::now();
+  if (now - last < std::chrono::minutes(1)) return;
+  last = now;
+  ESP_LOGI(kTag, "%s stack: %u bytes never used", name,
+           static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+}
+
 // Runs a function on its own task with a stack the DTLS handshake fits in.
 template <typename Fn>
 std::thread Spawn(const char* name, std::size_t stack, Fn fn) {
@@ -111,6 +124,7 @@ void RunCore(Device* device) {
       server.Handle(*line);
     }
     server.Flush();
+    LogStackMargin("core");
   }
 }
 
@@ -130,6 +144,7 @@ void RunWeb(Device* device) {
     while (const auto line = device->to_web.Pop(std::chrono::milliseconds(0))) {
       link.Receive(*line);
     }
+    LogStackMargin("web");
     return true;
   });
 }
@@ -159,7 +174,7 @@ extern "C" void app_main() {
   iot::esp32_port::StartWifi(CONFIG_IOT_WIFI_SSID, CONFIG_IOT_WIFI_PASSWORD);
 
   auto core = Spawn("core", 16384, [] { RunCore(&device); });
-  auto web = Spawn("web", 8192, [] { RunWeb(&device); });
+  auto web = Spawn("web", 16384, [] { RunWeb(&device); });
   core.detach();
   web.detach();
 }
