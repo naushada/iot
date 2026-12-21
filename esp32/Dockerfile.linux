@@ -1,0 +1,39 @@
+# Linux emulation build. Context is the repo root: sources are shared with apps/.
+# Debian trixie ships mbedTLS 3.6, the same major line as ESP-IDF 5.4.
+# The device UI is the existing iot-ui, built with the esp32 configuration.
+# Node 16: the Angular 14 build hangs on newer Node releases.
+FROM docker.io/library/node:16-slim AS ui
+WORKDIR /ui
+COPY iot-ui/package.json iot-ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY iot-ui/angular.json iot-ui/tsconfig.json iot-ui/tsconfig.app.json ./
+COPY iot-ui/src src
+RUN npx ng build --configuration esp32
+
+FROM docker.io/library/debian:trixie-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    g++ cmake make libmbedtls-dev liblua5.4-dev libgtest-dev ca-certificates \
+    curl
+WORKDIR /src
+COPY apps/inc apps/inc
+COPY apps/src apps/src
+COPY apps/3rdparty/json/single_include apps/3rdparty/json/single_include
+COPY esp32/CMakeLists.txt esp32/CMakeLists.txt
+COPY esp32/core esp32/core
+COPY esp32/config esp32/config
+COPY esp32/web esp32/web
+COPY esp32/hal esp32/hal
+COPY esp32/ports/linux esp32/ports/linux
+COPY esp32/test esp32/test
+RUN cmake -S esp32 -B /build && cmake --build /build -j"$(nproc)" \
+ && ctest --test-dir /build --output-on-failure
+
+FROM build AS tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    clang clang-format clang-tidy cpplint doxygen
+
+FROM tools AS lint
+COPY esp32/.clang-format esp32/.clang-tidy esp32/CPPLINT.cfg esp32/Doxyfile esp32/
+COPY esp32/scripts esp32/scripts
+RUN cmake -S esp32 -B /lint -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+    -DCMAKE_CXX_COMPILER=clang++ && sh esp32/scripts/lint.sh

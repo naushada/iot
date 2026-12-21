@@ -3,6 +3,7 @@ import { firstValueFrom, Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { HttpsvcService } from './httpsvc.service';
 import { SessionInfo } from './app-globals';
+import { environment } from '../environments/environment';
 
 /// Holds the current auth session for the SPA.
 @Injectable({ providedIn: 'root' })
@@ -16,6 +17,10 @@ export class SessionService {
   get role(): string | undefined { return this.session?.role; }
   get access(): string { return this.session?.access || 'Viewer'; }
   get isAdmin(): boolean { return this.access === 'Admin'; }
+  /// May change settings: Admin everywhere, and Engineer on the ESP32 device.
+  get canEdit(): boolean {
+    return this.isAdmin || (environment.device === 'esp32' && this.access === 'Engineer');
+  }
 
   clear(): void { this.session = null; }
 

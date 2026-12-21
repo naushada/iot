@@ -37,7 +37,7 @@ export class Lwm2mConfigComponent implements OnInit, OnDestroy {
     'iot.serial', 'iot.dev.mode', 'iot.bs.uri', 'iot.binding', 'iot.lifetime',
   ];
 
-  get isAdmin(): boolean { return this.session.isAdmin; }
+  get isAdmin(): boolean { return this.session.canEdit; }
 
   /** True while the override checkbox is ticked (drives the extra fields). */
   get overrideOn(): boolean { return this.serverForm.get('bs_override')?.value === true; }

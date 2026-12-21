@@ -1,5 +1,7 @@
 import { Component, Output, EventEmitter } from '@angular/core';
 
+import { environment } from '../../../environments/environment';
+
 @Component({
   selector: 'app-routing-submenu',
   template: `
@@ -19,7 +21,7 @@ import { Component, Output, EventEmitter } from '@angular/core';
         <clr-icon shape="two-way-arrows"></clr-icon>
         <span>DNAT Target</span>
       </a>
-      <a class="subnav-tab" [class.active]="active === 'rules'"
+      <a class="subnav-tab" *ngIf="!hidden('rules')" [class.active]="active === 'rules'"
          (click)="select('rules')">
         <clr-icon shape="firewall"></clr-icon>
         <span>Firewall Rules</span>
@@ -30,6 +32,7 @@ import { Component, Output, EventEmitter } from '@angular/core';
 })
 export class RoutingSubmenuComponent {
   active = 'routes';
+  hidden(tab: string): boolean { return environment.hiddenTabs.includes(tab); }
   @Output() nav = new EventEmitter<string>();
   select(item: string): void { this.active = item; this.nav.emit(item); }
 }

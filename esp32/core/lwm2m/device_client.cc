@@ -1,0 +1,222 @@
+#include "device_client.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <random>
+#include <sstream>
+#include <string>
+#include <utility>
+
+#include "identity.h"
+#include "log.h"
+#include "lwm2m_coap_builder.hpp"
+
+namespace iot {
+namespace {
+
+namespace coap = ::lwm2m::coap;
+
+constexpr std::chrono::seconds kRetryDelay{10};
+constexpr std::chrono::seconds kBootstrapLimit{30};
+
+// Adds a read-only string resource to instance 0 of an object.
+void AddReadOnly(lwm2m::ObjectStore* store, std::uint32_t oid,
+                 const std::string& name, std::uint32_t rid,
+                 std::function<std::string()> read) {
+  if (!store->has(oid)) {
+    lwm2m::ObjectDescriptor descriptor;
+    descriptor.oid = oid;
+    descriptor.name = name;
+    descriptor.urn = "urn:oma:lwm2m:oma:" + std::to_string(oid);
+    descriptor.instances[0].iid = 0;
+    store->add_object(descriptor);
+  }
+  lwm2m::Resource resource;
+  resource.rid = rid;
+  resource.type = lwm2m::ResourceType::String;
+  resource.ops = lwm2m::Operations::R;
+  resource.read = std::move(read);
+  store->find(oid, 0)->resources[rid] = std::move(resource);
+}
+
+}  // namespace
+
+DeviceClient::DeviceClient(DeviceConfig config, SecureChannel* channel,
+                           StateSink sink)
+    : config_(std::move(config)),
+      channel_(channel),
+      sink_(std::move(sink)),
+      store_(std::make_shared<lwm2m::ObjectStore>()) {
+  std::random_device random;
+  message_id_ = static_cast<std::uint16_t>(random());
+
+  AddReadOnly(store_.get(), 3, "Device", 3, [this] { return config_.version; });
+  AddReadOnly(store_.get(), 4, "Connectivity Monitoring", 4,
+              [this] { return config_.lan_ip; });
+  dm_ = std::make_shared<lwm2m::DmClient>(store_);
+}
+
+void DeviceClient::SetState(const std::string& state) {
+  if (state == state_) return;
+  state_ = state;
+  if (sink_) sink_(state);
+}
+
+std::string DeviceClient::NextToken() {
+  ++message_id_;
+  return std::string{static_cast<char>(message_id_ >> 8),
+                     static_cast<char>(message_id_ & 0xFF)};
+}
+
+void DeviceClient::Fail(TimePoint now, const std::string& why) {
+  Log("lwm2m: " + why + "; retrying");
+  channel_->Close();
+  registration_.reset();
+  bootstrap_.reset();
+  phase_ = Phase::kIdle;
+  retry_at_ = now + kRetryDelay;
+  SetState("failed");
+}
+
+void DeviceClient::StartBootstrap(TimePoint now) {
+  SetState("bootstrapping");
+  const auto uri = ParseCoapsUri(config_.bs_uri);
+  if (!uri) return Fail(now, "bootstrap URI must be coaps://host:port");
+  const std::string identity = config_.bs_identity.empty()
+                                   ? BsIdentity(config_.serial)
+                                   : config_.bs_identity;
+  if (!channel_->Connect(uri->host, uri->port, identity, config_.bs_psk)) {
+    return Fail(now, "no DTLS session with the bootstrap server");
+  }
+
+  bootstrap_ = std::make_unique<lwm2m::bootstrap::Client>(
+      config_.serial, store_, std::make_shared<DTLSAdapter>());
+  bootstrap_->on_done([this](const lwm2m::bootstrap::StagingBuffer& committed) {
+    for (const auto& security : committed.security) {
+      if (security.isBootstrapServer || security.securityMode != 0) {
+        continue;  // Only the PSK device-management account.
+      }
+      dm_uri_ = security.serverUri;
+      dm_identity_ = security.identity;
+      // The cloud writes resource 5 as hex text, not as raw key bytes.
+      dm_key_ = HexToBytes(security.secretKey).value_or("");
+    }
+    for (const auto& server : committed.server) {
+      lifetime_ = std::chrono::seconds(server.lifetime);
+      binding_ = server.binding;
+    }
+    bootstrapped_ = true;
+  });
+  bootstrapped_ = false;
+  phase_ = Phase::kBootstrap;
+  deadline_ = now + kBootstrapLimit;
+  const std::string token = NextToken();
+  channel_->Send(bootstrap_->build_bs_request(message_id_, token));
+}
+
+void DeviceClient::StartRegistration(TimePoint now) {
+  SetState("bootstrapped");
+  bootstrap_.reset();
+  const auto uri = ParseCoapsUri(dm_uri_);
+  if (!uri || dm_identity_.empty() || dm_key_.empty()) {
+    return Fail(now, "bootstrap delivered no usable server account");
+  }
+
+  SetState("dm-connecting");
+  if (!channel_->Connect(uri->host, uri->port, dm_identity_, dm_key_)) {
+    return Fail(now, "no DTLS session with the device-management server");
+  }
+  SetState("dm-connected");
+
+  lwm2m::ClientConfig client;
+  client.endpoint = config_.serial;
+  client.lifetime = static_cast<std::uint32_t>(lifetime_.count());
+  client.binding = binding_;
+  registration_ = std::make_unique<lwm2m::RegistrationClient>(client, *store_);
+  phase_ = Phase::kRegistration;
+  next_ping_ = now + std::chrono::seconds(registration_->keepalive_seconds());
+  const std::string token = NextToken();
+  channel_->Send(registration_->build_register_request(message_id_, token));
+}
+
+void DeviceClient::SendUpdate() {
+  const std::string token = NextToken();
+  channel_->Send(
+      registration_->build_update_request(message_id_, token, false));
+}
+
+void DeviceClient::Handle(const std::string& datagram) {
+  CoAPAdapter::CoAPMessage message;
+  if (!coap_.parseRequest(datagram, message)) return;
+  const auto code = message.coapheader.code;
+  const auto type = message.coapheader.type;
+
+  if (code == 0) {  // Ping or reset.
+    if (type == coap::TYPE_CON) {
+      std::ostringstream reset;
+      coap::emit_header(reset, message.coapheader.msgid, "", 0, coap::TYPE_RST);
+      channel_->Send(reset.str());
+    }
+    return;
+  }
+
+  if (phase_ == Phase::kBootstrap && bootstrap_) {
+    const std::string reply = bootstrap_->handle_bs_traffic(message, coap_);
+    if (!reply.empty()) channel_->Send(reply);
+    return;
+  }
+  if (phase_ != Phase::kRegistration || !registration_) return;
+
+  if ((code >> 5) != 0 || type == coap::TYPE_ACK) {  // A response.
+    registration_->on_response(message, coap_);
+    return;
+  }
+  const auto outcome = dm_->handle(message, coap_);
+  if (!outcome.response.empty()) channel_->Send(outcome.response);
+}
+
+void DeviceClient::RunTimers(TimePoint now) {
+  if (phase_ == Phase::kBootstrap) {
+    if (bootstrapped_) return StartRegistration(now);
+    if (now >= deadline_) return Fail(now, "bootstrap timed out");
+    return;
+  }
+  if (phase_ != Phase::kRegistration) return;
+
+  if (registration_->state() == lwm2m::RegistrationState::Failed) {
+    return Fail(now, "server refused the registration");
+  }
+  if (registration_->state() == lwm2m::RegistrationState::Registered) {
+    SetState("registered");
+  }
+
+  using AckRecovery = lwm2m::RegistrationClient::AckRecovery;
+  switch (registration_->check_ack_timeout(now)) {
+    case AckRecovery::ReRegister:
+      return Fail(now, "server stopped answering");
+    case AckRecovery::RetransmitUpdate:
+      return SendUpdate();
+    case AckRecovery::None:
+      break;
+  }
+  if (registration_->should_send_update(now)) {
+    SendUpdate();
+  } else if (registration_->keepalive_seconds() > 0 && now >= next_ping_) {
+    next_ping_ = now + std::chrono::seconds(registration_->keepalive_seconds());
+    channel_->Send(
+        lwm2m::RegistrationClient::build_keepalive_ping(++message_id_));
+  }
+}
+
+void DeviceClient::Poll(TimePoint now, std::chrono::milliseconds wait) {
+  if (phase_ == Phase::kIdle) {
+    if (now >= retry_at_) StartBootstrap(now);
+    return;
+  }
+  if (const auto datagram = channel_->Receive(wait)) Handle(*datagram);
+  if (!channel_->IsOpen()) return Fail(now, "DTLS session closed");
+  RunTimers(now);
+}
+
+}  // namespace iot

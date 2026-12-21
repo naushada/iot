@@ -172,7 +172,7 @@ export class CellularStatusComponent implements OnInit, OnDestroy {
   clearing = false;
   private sub = new Subscription();
 
-  get isAdmin(): boolean { return this.session.isAdmin; }
+  get isAdmin(): boolean { return this.session.canEdit; }
 
   restartModule(): void {
     if (!this.isAdmin) return;

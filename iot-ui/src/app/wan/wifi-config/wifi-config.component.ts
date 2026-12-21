@@ -22,7 +22,7 @@ export class WifiConfigComponent implements OnInit, OnDestroy {
     'wifi.dhcp.client', 'wifi.networks',
   ];
 
-    get isAdmin(): boolean { return this.session.isAdmin; }
+    get isAdmin(): boolean { return this.session.canEdit; }
 
   constructor(fb: FormBuilder, private session: SessionService,
               private toast: ToastService, private ds: DataStoreService) {

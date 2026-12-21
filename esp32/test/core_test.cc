@@ -1,0 +1,194 @@
+// Unit tests for the portable core, with the repo's own LwM2M server code
+// standing in for the cloud.
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "device_client.h"
+#include "identity.h"
+#include "lwm2m_bootstrap_server.hpp"
+#include "lwm2m_coap_builder.hpp"
+#include "lwm2m_registration.hpp"
+#include "lwm2m_registration_server.hpp"
+
+namespace {
+
+namespace coap = ::lwm2m::coap;
+using std::chrono::milliseconds;
+using std::chrono::seconds;
+
+constexpr milliseconds kNoWait{0};
+constexpr char kSerial[] = "a1b2c3d4e5f6";
+
+TEST(CoapParse, ReadsOptionsTokenAndPayload) {
+  std::ostringstream wire;
+  coap::emit_header(wire, 0x1234, "ab", coap::METHOD_POST, coap::TYPE_CON);
+  std::uint16_t previous = 0;
+  coap::emit_option(wire, coap::OPT_URI_PATH, "rd", previous);
+  coap::emit_option(wire, coap::OPT_URI_QUERY, "ep=abcdefghijklmnop", previous);
+  wire.put(static_cast<char>(0xFF));
+  wire << "body";
+
+  CoAPAdapter parser;
+  CoAPAdapter::CoAPMessage message;
+  ASSERT_TRUE(parser.parseRequest(wire.str(), message));
+  EXPECT_EQ(message.coapheader.msgid, 0x1234);
+  EXPECT_EQ(message.tokens.size(), 2U);
+  EXPECT_EQ(coap::join_uri(message, parser), "/rd");
+  EXPECT_EQ(coap::get_query(message, parser, "ep"), "abcdefghijklmnop");
+  EXPECT_EQ(message.payload, "body");
+}
+
+TEST(CoapParse, RejectsTruncatedInput) {
+  CoAPAdapter parser;
+  CoAPAdapter::CoAPMessage message;
+  EXPECT_FALSE(parser.parseRequest("", message));
+  // Token missing, short option, marker without payload.
+  EXPECT_FALSE(
+      parser.parseRequest(std::string("\x48\x01\x00\x01", 4), message));
+  EXPECT_FALSE(
+      parser.parseRequest(std::string("\x40\x01\x00\x01\xB4r", 6), message));
+  EXPECT_FALSE(
+      parser.parseRequest(std::string("\x40\x01\x00\x01\xFF", 5), message));
+}
+
+TEST(Identity, MatchesTheCloudRules) {
+  // sha256("abc") begins ba7816bf8f01cfea414140de5dae2223.
+  EXPECT_EQ(iot::BsIdentity("abc"), "ba7816bf8f01cfea414140de5dae2223");
+  EXPECT_EQ(iot::HexToBytes("00fF").value_or(""), std::string("\x00\xff", 2));
+  EXPECT_FALSE(iot::HexToBytes("abc"));
+  EXPECT_FALSE(iot::HexToBytes("zz"));
+  EXPECT_EQ(iot::ParseCoapsUri("coaps://dm:5683").value_or(iot::Uri{}).port,
+            5683);
+  EXPECT_EQ(iot::ParseCoapsUri("coaps://dm").value_or(iot::Uri{}).port, 5684);
+  EXPECT_FALSE(iot::ParseCoapsUri("coap://dm:5683"));
+  EXPECT_FALSE(iot::ParseCoapsUri("coaps://dm:70000"));
+}
+
+// Plays both cloud servers, using the real server code under apps/.
+class FakeCloud final : public iot::SecureChannel {
+ public:
+  bool Connect(const std::string& host, std::uint16_t /*port*/,
+               const std::string& identity, const std::string& key) override {
+    sessions.push_back(host + "|" + identity + "|" + key);
+    inbox.clear();
+    open = true;
+    return true;
+  }
+
+  bool Send(const std::string& datagram) override {
+    CoAPAdapter::CoAPMessage message;
+    if (!parser.parseRequest(datagram, message)) return false;
+    const std::string uri = coap::join_uri(message, parser);
+    if (uri == "/bs" && message.coapheader.type == coap::TYPE_CON) {
+      for (const auto& frame : bootstrap.handle(message, parser).frames) {
+        inbox.push_back(frame);
+      }
+    } else if (uri.rfind("/rd", 0) == 0) {
+      const auto out = server.handle(message, parser, "10.0.0.2", 40000);
+      if (!out.response.empty()) inbox.push_back(out.response);
+    } else {
+      from_device.push_back(datagram);
+    }
+    return true;
+  }
+
+  std::optional<std::string> Receive(milliseconds /*timeout*/) override {
+    if (inbox.empty()) return std::nullopt;
+    auto datagram = inbox.front();
+    inbox.pop_front();
+    return datagram;
+  }
+
+  bool IsOpen() const override { return open; }
+  void Close() override { open = false; }
+
+  CoAPAdapter parser;
+  lwm2m::bootstrap::Server bootstrap;
+  lwm2m::RegistrationServer server{std::make_shared<lwm2m::ClientRegistry>()};
+  std::deque<std::string> inbox;
+  std::vector<std::string> sessions;
+  std::vector<std::string> from_device;
+  bool open{false};
+};
+
+lwm2m::bootstrap::AccountProvisioning Account(const std::string& serial) {
+  lwm2m::bootstrap::AccountProvisioning account;
+  account.endpoint = serial;
+  lwm2m::bootstrap::SecurityInstance security;
+  security.iid = 1;
+  security.serverUri = "coaps://dm:5683";
+  security.securityMode = 0;
+  security.identity = "rpi" + serial + "@cloud.local";
+  security.secretKey = "30313233343536373839616263646566";  // Hex.
+  security.shortServerId = 101;
+  account.security.push_back(security);
+  lwm2m::bootstrap::ServerInstance server;
+  server.iid = 101;
+  server.shortServerId = 101;
+  server.lifetime = 90;
+  account.server.push_back(server);
+  return account;
+}
+
+TEST(DeviceClient, BootstrapsRegistersAndAnswersARead) {
+  FakeCloud cloud;
+  cloud.bootstrap.add_account(Account(kSerial));
+  std::vector<std::string> states;
+  iot::DeviceClient client(
+      {kSerial, "coaps://bs:5684", "k", "", "9.9.9", "10.0.0.2"}, &cloud,
+      [&states](const std::string& state) { states.push_back(state); });
+
+  const auto now = std::chrono::steady_clock::now();
+  for (int i = 0; i < 20 && client.state() != "registered"; ++i) {
+    client.Poll(now, kNoWait);
+  }
+
+  EXPECT_EQ(states, (std::vector<std::string>{"bootstrapping", "bootstrapped",
+                                              "dm-connecting", "dm-connected",
+                                              "registered"}));
+  ASSERT_EQ(cloud.sessions.size(), 2U);
+  EXPECT_EQ(cloud.sessions[0], "bs|" + iot::BsIdentity(kSerial) + "|k");
+  EXPECT_EQ(cloud.sessions[1],
+            "dm|rpia1b2c3d4e5f6@cloud.local|0123456789abcdef");
+
+  // The server reads the firmware version, /3/0/3.
+  std::ostringstream wire;
+  coap::emit_header(wire, 7, "t", coap::METHOD_GET, coap::TYPE_CON);
+  std::uint16_t previous = 0;
+  for (const char* segment : {"3", "0", "3"}) {
+    coap::emit_option(wire, coap::OPT_URI_PATH, segment, previous);
+  }
+  cloud.inbox.push_back(wire.str());
+  client.Poll(now, kNoWait);
+
+  ASSERT_FALSE(cloud.from_device.empty());
+  CoAPAdapter::CoAPMessage reply;
+  ASSERT_TRUE(cloud.parser.parseRequest(cloud.from_device.back(), reply));
+  EXPECT_EQ(reply.coapheader.code, coap::RSP_205_CONTENT);
+  EXPECT_EQ(reply.payload, "9.9.9");
+}
+
+TEST(DeviceClient, RetriesWhenTheEndpointIsNotProvisioned) {
+  FakeCloud cloud;
+  iot::DeviceClient client({"unknown", "coaps://bs:5684", "k", "", "1.0.0", ""},
+                           &cloud, {});
+  const auto now = std::chrono::steady_clock::now();
+  client.Poll(now, kNoWait);
+  client.Poll(now, kNoWait);
+  client.Poll(now + seconds(31), kNoWait);
+  EXPECT_EQ(client.state(), "failed");
+  client.Poll(now + seconds(32), kNoWait);  // Still waiting.
+  EXPECT_EQ(cloud.sessions.size(), 1U);
+  client.Poll(now + seconds(60), kNoWait);  // Tries again.
+  EXPECT_EQ(cloud.sessions.size(), 2U);
+}
+
+}  // namespace

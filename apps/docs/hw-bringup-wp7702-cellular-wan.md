@@ -377,14 +377,21 @@ and ICMP is flaky/deprioritised as always (§9) — trust DNS + RX counters, not
   `--wds-start-network`, not just registration.
 - **The link is fragile on 2G/EDGE**, independent of the composition: latency is
   multi-second and downlink is lossy (a clean run had `netdev RX == modem RX == 7`
-  and resolved DNS; minutes later another attempt passed 1 packet). Plus the modem
-  **spontaneously re-enumerates roughly every ~12 min** in this ECM-less layout —
-  likely the module's Legato `dataConnectionService` reacting to the missing ECM
-  it expects. Each re-enum drops the WDS session and PS attach. **This is the core
-  reason DirectIP needs a supervising daemon** (re-attach + re-establish on
-  re-enum), not just a one-shot bring-up. Note: dropping ECM also **removes the
-  `ssh root@192.168.2.2` module-management path** (it went over `ecm0`), so
-  module-side (`cm data`, Legato) debugging is no longer reachable from the Pi.
+  and resolved DNS; minutes later another attempt passed 1 packet). The modem also
+  **re-enumerates** intermittently; each re-enum drops the WDS session and PS
+  attach. **This is the core reason DirectIP needs a supervising daemon** (re-attach
+  + re-establish on re-enum), not just a one-shot bring-up. Note: dropping ECM also
+  **removes the `ssh root@192.168.2.2` module-management path** (it went over
+  `ecm0`), so module-side (`cm data`, Legato) debugging is no longer reachable.
+- ⭐ **Suspect the POWER SUPPLY first.** On .20, `dmesg` showed **706
+  `hwmon … Undervoltage detected!`** events, and an SSH session (over wlan0) was
+  reset by peer at the exact moment `--wds-start-network` fired. The WP7702's
+  cellular TX bursts draw enough current to brown out an under-fed RPi3B, which
+  re-enumerates USB (the modem) and hiccups wlan0. So the "spontaneous
+  re-enumerations" and PS-detach are quite possibly **power-induced, not a firmware
+  quirk** — use a solid 5V/≥3A supply + a short thick cable (or power the
+  mangOH/modem rail separately) before blaming the composition. `vcgencmd
+  get_throttled` isn't in the image; grep `dmesg` for `undervoltage`.
 
 **Plumbing status.** Implemented in the working tree (not yet built — CI builds on
 main only — and not yet HW-validated):

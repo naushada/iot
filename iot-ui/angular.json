@@ -40,6 +40,16 @@
               ],
               "outputHashing": "all"
             },
+            "esp32": {
+              "budgets": [
+                { "type": "initial", "maximumWarning": "3mb", "maximumError": "5mb" }
+              ],
+              "fileReplacements": [
+                { "replace": "src/environments/environment.ts", "with": "src/environments/environment.esp32.ts" }
+              ],
+              "outputPath": "dist/iot-ui-esp32",
+              "outputHashing": "all"
+            },
             "development": {
               "buildOptimizer": false,
               "optimization": false,

@@ -7,6 +7,7 @@ import { ThemeService } from '../../common/theme.service';
 import { DebugService } from '../../common/debug.service';
 import { DataStoreService } from '../../common/datastore.service';
 import { NavOrderService } from '../../common/nav-order.service';
+import { environment } from '../../environments/environment';
 import { StatusSnapshot, fmtDuration } from '../../common/app-globals';
 
 @Component({
@@ -54,6 +55,7 @@ export class MainComponent {
   shellEnabled = false;                 // http.shell.enabled (gates Terminal)
 
   get isAdmin(): boolean { return this.session.isAdmin; }
+  get accessLabel(): string { return this.session.access; }
 
   // Terminal is a remote shell (runs as the iot-httpd service user, not root):
   // only surface it to Admins when the operator has switched on
@@ -61,6 +63,7 @@ export class MainComponent {
   // Everything else is always shown (each page enforces its own access).
   get navMenus() {
     return this.menus.filter(m =>
+      !environment.hiddenMenus.includes(m.id) &&
       (m.id !== 'shell' || (this.shellEnabled && this.isAdmin)) &&
       (m.id !== 'containers' || this.isAdmin));
   }
@@ -103,7 +106,8 @@ export class MainComponent {
 
   onMenuSelect(menuId: string): void {
     this.selectedMenu = menuId;
-    this.selectedSubNav = '';
+    // A section whose first tab is hidden on this device opens on its next one.
+    this.selectedSubNav = (menuId === 'sensors' && environment.hiddenTabs.includes('env')) ? 'gps' : '';
     this.pubsub.publish('menu', menuId);
   }
 

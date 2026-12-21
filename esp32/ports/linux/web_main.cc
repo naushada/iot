@@ -1,0 +1,62 @@
+// Web side of the emulation. Started by esp32-core with the line channel on
+// stdin and stdout.
+//   esp32-web --www <dir> --port <n>
+#include <unistd.h>
+
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <string>
+
+#include "api.h"
+#include "core_link.h"
+#include "http_server.h"
+#include "line_pipe.h"
+
+namespace {
+
+std::string RandomToken() {
+  std::ifstream source("/dev/urandom", std::ios::binary);
+  static constexpr char kHex[] = "0123456789abcdef";
+  std::string token;
+  for (int i = 0; i < 16; ++i) {
+    const int byte = source.get();
+    if (byte < 0) std::abort();  // No guessable sessions.
+    token.push_back(kHex[byte >> 4]);
+    token.push_back(kHex[byte & 0x0F]);
+  }
+  return token;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  std::string www = "www";
+  int port = 8080;
+  for (int i = 1; i + 1 < argc; i += 2) {
+    const std::string option = argv[i];
+    if (option == "--www") www = argv[i + 1];
+    if (option == "--port") port = std::atoi(argv[i + 1]);
+  }
+  static_cast<void>(std::signal(SIGPIPE, SIG_IGN));
+
+  iot::linux_port::LineReader reader(STDIN_FILENO);
+  iot::web::CoreLink link(
+      [](const std::string& text) {
+        iot::linux_port::WriteLine(STDOUT_FILENO, text);
+      },
+      [&reader](std::chrono::milliseconds timeout) {
+        return reader.Next(timeout);
+      });
+  iot::web::Api api(&link, RandomToken);
+  iot::linux_port::HttpServer server(&api, www);
+  if (!server.Listen(static_cast<std::uint16_t>(port))) {
+    static_cast<void>(std::fprintf(stderr, "web: cannot listen on %d\n", port));
+    return 1;
+  }
+  server.Run(STDIN_FILENO, &reader, &link);
+  return 0;
+}

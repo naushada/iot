@@ -69,7 +69,7 @@ export class IfacePriorityComponent implements OnInit, OnDestroy {
     'net.iface.cellular.name', 'net.poll.interval.sec',
   ];
 
-  get isAdmin(): boolean { return this.session.isAdmin; }
+  get isAdmin(): boolean { return this.session.canEdit; }
 
   constructor(private session: SessionService,
               private toast: ToastService, private ds: DataStoreService) {}
