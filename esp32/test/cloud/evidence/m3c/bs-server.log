@@ -1,0 +1,52 @@
+2026-12-21 07:11:47.278270 lwm2m:thread:1 LM_DEBUG /src/apps/src/main.cpp:2214 arg ds-socket=/var/run/iot/data_store.sock
+2026-12-21 07:11:47.278414 lwm2m:thread:1 LM_DEBUG /src/apps/src/main.cpp:2214 arg lwm2m-instance=bs
+2026-12-21 07:11:47.278417 lwm2m:thread:1 LM_DEBUG /src/apps/src/main.cpp:2214 arg local=coaps://0.0.0.0:5684
+2026-12-21 07:11:47.278419 lwm2m:thread:1 LM_DEBUG /src/apps/src/main.cpp:2214 arg role=server
+2026-12-21 07:11:47.278427 lwm2m:thread:1 LM_INFO /src/apps/src/main.cpp:2249 scheme=1 host=0.0.0.0 port=5684
+2026-12-21 07:11:47.278778 lwm2m:thread:1 LM_INFO /src/apps/src/ds_config.cpp:102 data-store ready at /var/run/iot/data_store.sock
+2026-12-21 07:11:47.283485 lwm2m:thread:1 LM_INFO /src/apps/src/main.cpp:2634 cloud lwm2m-bs self-reported running
+2026-12-21 07:11:47.283571 lwm2m:thread:1 LM_INFO /src/apps/src/main.cpp:2909 stdin is not a TTY; running in non-interactive mode (reactor only)
+Dec 21 07:12:20 WARN unsupported tls extension: 13
+Dec 21 07:12:20 INFO skipped encrypt-then-mac extension
+Dec 21 07:12:20 WARN unsupported tls extension: 23
+Dec 21 07:12:20 WARN unsupported tls extension: 35
+Dec 21 07:12:20 INFO Peer is connected
+2026-12-21 07:12:20.455864 lwm2m:thread:5 LM_INFO /src/apps/src/main.cpp:357 /bs for ESP32-DEVKIT-01: tenant=default serial=ESP32-DEVKIT-01 (commissioned)
+2026-12-21 07:12:20.455888 lwm2m:thread:5 LM_INFO /src/apps/src/main.cpp:412 /bs for ESP32-DEVKIT-01: provisioning BS(/0/0)+DM(/0/1) accounts (bs=coaps://0.0.0.0:5684, dm=coaps://192.168.1.10:5683, ssid=101, lifetime=300)
+Dec 21 07:12:20 INFO ** Alert: level 1, description 0
+Dec 21 07:12:20 INFO Alert close notify
+Dec 21 07:12:20 ALRT 0 invalidate peer
+Dec 21 07:12:20 WARN received alert, peer has been invalidated
+Dec 21 07:36:06 WARN unsupported tls extension: 13
+Dec 21 07:36:06 INFO skipped encrypt-then-mac extension
+Dec 21 07:36:06 WARN unsupported tls extension: 23
+Dec 21 07:36:06 WARN unsupported tls extension: 35
+Dec 21 07:36:06 INFO Peer is connected
+2026-12-21 07:36:06.613755 lwm2m:thread:5 LM_INFO /src/apps/src/main.cpp:357 /bs for ESP32-DEVKIT-01: tenant=default serial=ESP32-DEVKIT-01 (commissioned)
+2026-12-21 07:36:06.613773 lwm2m:thread:5 LM_INFO /src/apps/src/main.cpp:412 /bs for ESP32-DEVKIT-01: provisioning BS(/0/0)+DM(/0/1) accounts (bs=coaps://0.0.0.0:5684, dm=coaps://192.168.1.10:5683, ssid=101, lifetime=300)
+Dec 21 07:36:06 INFO ** Alert: level 1, description 0
+Dec 21 07:36:06 INFO Alert close notify
+Dec 21 07:36:06 ALRT 0 invalidate peer
+Dec 21 07:36:06 WARN received alert, peer has been invalidated
+Dec 21 07:42:40 WARN unsupported tls extension: 13
+Dec 21 07:42:40 INFO skipped encrypt-then-mac extension
+Dec 21 07:42:40 WARN unsupported tls extension: 23
+Dec 21 07:42:40 WARN unsupported tls extension: 35
+Dec 21 07:42:40 INFO Peer is connected
+2026-12-21 07:42:40.920558 lwm2m:thread:5 LM_INFO /src/apps/src/main.cpp:357 /bs for ESP32-DEVKIT-01: tenant=default serial=ESP32-DEVKIT-01 (commissioned)
+2026-12-21 07:42:40.920716 lwm2m:thread:5 LM_INFO /src/apps/src/main.cpp:412 /bs for ESP32-DEVKIT-01: provisioning BS(/0/0)+DM(/0/1) accounts (bs=coaps://0.0.0.0:5684, dm=coaps://192.168.1.10:5683, ssid=101, lifetime=300)
+Dec 21 07:42:40 INFO ** Alert: level 1, description 0
+Dec 21 07:42:40 INFO Alert close notify
+Dec 21 07:42:40 WARN received alert, peer has been invalidated
+Dec 21 07:42:40 ALRT 0 invalidate peer
+Dec 21 07:43:19 WARN unsupported tls extension: 13
+Dec 21 07:43:19 INFO skipped encrypt-then-mac extension
+Dec 21 07:43:19 WARN unsupported tls extension: 23
+Dec 21 07:43:19 WARN unsupported tls extension: 35
+Dec 21 07:43:19 INFO Peer is connected
+2026-12-21 07:43:19.682770 lwm2m:thread:5 LM_INFO /src/apps/src/main.cpp:357 /bs for ESP32-DEVKIT-01: tenant=default serial=ESP32-DEVKIT-01 (commissioned)
+2026-12-21 07:43:19.682852 lwm2m:thread:5 LM_INFO /src/apps/src/main.cpp:412 /bs for ESP32-DEVKIT-01: provisioning BS(/0/0)+DM(/0/1) accounts (bs=coaps://0.0.0.0:5684, dm=coaps://192.168.1.10:5683, ssid=101, lifetime=300)
+Dec 21 07:43:19 INFO ** Alert: level 1, description 0
+Dec 21 07:43:19 INFO Alert close notify
+Dec 21 07:43:19 WARN received alert, peer has been invalidated
+Dec 21 07:43:19 ALRT 0 invalidate peer

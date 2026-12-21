@@ -37,6 +37,21 @@ void DeviceRunner::Configure(const RunnerConfig& config) {
   ++generation_;
 }
 
+void DeviceRunner::SetNote(std::function<std::string()> note) {
+  const std::lock_guard<std::mutex> lock(note_mutex_);
+  note_ = std::move(note);
+}
+
+std::string DeviceRunner::Note() {
+  std::function<std::string()> note;
+  {
+    const std::lock_guard<std::mutex> lock(note_mutex_);
+    note = note_;
+  }
+  const std::string text = note ? note() : std::string();
+  return text.empty() ? text : " (" + text + ")";
+}
+
 void DeviceRunner::Restart() {
   const std::lock_guard<std::mutex> lock(mutex_);
   ++generation_;
@@ -60,7 +75,7 @@ void DeviceRunner::Run() {
             !device.bs_psk.empty()) {
           client = std::make_unique<DeviceClient>(
               device, channel.get(), [this](const std::string& state) {
-                Log("conn.state " + state);
+                Log("conn.state " + state + Note());
                 store_->Set("iot.conn.state", state);
               });
         }

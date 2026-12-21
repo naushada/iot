@@ -123,6 +123,10 @@ void RunCore(Device* device) {
     return std::make_unique<iot::MbedtlsChannel>(
         std::make_unique<iot::posix_port::UdpSocket>());
   });
+  runner.SetNote([] {
+    return "heap free " + std::to_string(esp_get_free_heap_size()) + ", min " +
+           std::to_string(esp_get_minimum_free_heap_size());
+  });
   iot::ProtocolServer server(
       &device->config, &device->store,
       [device](const std::string& line) { device->to_web.Push(line); },
@@ -142,9 +146,12 @@ void RunCore(Device* device) {
         runner.Restart();
       });
   while (true) {
-    const auto wanted =
+    auto wanted =
         iot::RunnerConfigFrom(device->config, kVersion,
                               iot::posix_port::UdpSocket::LocalAddressTowards);
+    // Without an address the first bootstrap attempt only fails and waits out
+    // its retry delay, so keep the client idle until Wi-Fi is up.
+    if (!iot::esp32_port::ReadWifi().connected) wanted.device.bs_uri.clear();
     runner.Configure(wanted);
     device->firewall.Refresh(std::chrono::system_clock::now());
     PublishWifi(device);

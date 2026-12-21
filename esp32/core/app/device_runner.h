@@ -51,12 +51,20 @@ class DeviceRunner {
   /// @brief Drops the session and bootstraps again.
   void Restart();
 
+  /// @brief Adds text to each connection-state line of the log, for details
+  /// only the platform knows (the ESP32 adds its free heap).
+  /// @param note Called on the runner's thread; returns the text, or empty.
+  void SetNote(std::function<std::string()> note);
+
  private:
   void Run();
+  std::string Note();
 
   DataStore* store_;
   ChannelFactory factory_;
   std::mutex mutex_;
+  std::mutex note_mutex_;  // Guards note_ only; never held with mutex_.
+  std::function<std::string()> note_;
   RunnerConfig wanted_;
   std::uint32_t generation_{0};
   std::atomic<bool> stop_{false};

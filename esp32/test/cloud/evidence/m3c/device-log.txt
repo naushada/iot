@@ -1,0 +1,16 @@
+firewall: 0 rules applied
+conn.state bootstrapping (heap free 152076, min 148768)
+lwm2m: bootstrap to 192.168.1.10:5684, PSK identity e38ea42a8ddd0cebc03a2de8b728132a
+lwm2m: no DTLS session with the bootstrap server; retrying
+conn.state failed (heap free 151456, min 127528)
+conn.state bootstrapping (heap free 150032, min 127528)
+lwm2m: bootstrap to 192.168.1.10:5684, PSK identity e38ea42a8ddd0cebc03a2de8b728132a
+dtls: bootstrap session up
+lwm2m: bootstrap pushed DM coaps://192.168.1.10:5683, PSK identity espESP32-DEVKIT-01@cloud.local, lifetime 300 s, binding U
+conn.state bootstrapped (heap free 125412, min 123240)
+conn.state dm-connecting (heap free 125696, min 123240)
+lwm2m: DM connect to 192.168.1.10:5683, PSK identity espESP32-DEVKIT-01@cloud.local
+dtls: DM session up
+conn.state dm-connected (heap free 126084, min 123240)
+lwm2m: registered as ESP32-DEVKIT-01, lifetime 300 s
+conn.state registered (heap free 125244, min 123240)

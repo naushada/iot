@@ -31,3 +31,37 @@
 }
 
 .login-form { text-align: left; }
+
+// Clarity sizes each input from its content, and the password box also holds
+// the show/hide button beside the input, so the two came out different widths.
+// Both fill the form; the eye sits inside the right end of the password box.
+.login-form ::ng-deep {
+  .clr-control-container,
+  .clr-input-wrapper {
+    width: 100%;
+  }
+
+  input.clr-input {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+  }
+
+  // Password: the input and its eye button share an inline group. Stretch the
+  // group and lay the eye over the right end of the input.
+  .clr-input-group {
+    position: relative;
+    display: block;
+    width: 100%;
+  }
+
+  .clr-input-group > button {
+    position: absolute;
+    right: 0;
+    bottom: 0.1rem;
+  }
+
+  .clr-input-group input.clr-input {
+    padding-right: 2rem;
+  }
+}
