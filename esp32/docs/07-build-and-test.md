@@ -32,14 +32,15 @@ esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/e
 
 | Command | What it does |
 |---|---|
-| `esp32/build.sh linux` | build, run unit tests, copy binaries to `esp32/dist/linux/` |
+| `esp32/build.sh linux` | build, run unit tests, build the UI, copy binaries and `www/` to `esp32/dist/linux/` |
 | `esp32/build.sh lint` | clang-format, cpplint, clang-tidy, Doxygen |
 | `esp32/build.sh format` | apply clang-format |
 | `esp32/test/cloud/e2e.sh` | emulated device against the real cloud servers |
 
 The end-to-end test needs the cloud servers, built once with
-`esp32/test/cloud/build.sh`. It commissions the device through the device UI's
-HTTP API.
+`esp32/test/cloud/build.sh`, and the UI from `esp32/build.sh linux`. It checks
+that the device serves the esp32 UI build, then commissions the device through
+the device UI's HTTP API.
 
 The emulation runs two processes: `esp32-core` starts `esp32-web` and restarts
 it if it stops. In a Linux container:
@@ -48,8 +49,24 @@ it if it stops. In a Linux container:
 esp32-core --schema schema.lua --data <dir> --web ./esp32-web --www <ui build>
 ```
 
-The first login is `admin` / `admin`, as on the Linux device. The web UI itself
-is not built by `build.sh` yet, and it still offers menus this device lacks.
+The first login is `admin` / `admin`, as on the Linux device.
+
+## The device UI
+
+`iot-ui` is built with `ng build --configuration esp32` (Node 16 container, run
+by `build.sh`). That configuration swaps in `environment.esp32.ts`, which:
+
+- hides the menus this device lacks: VPN, HTTP, MQTT, DDNS, Containers, Terminal;
+  Routing and Services stay (11);
+- hides the Sensors tab (GPS stays), the Advanced > Transfer tab and the Routing >
+  Firewall Rules tab;
+- offers the enable switch on every service but `httpd`;
+- offers the Engineer role on the Users page, and lets an Engineer change
+  settings (`SessionService.canEdit`). Users and Containers stay Admin-only.
+
+The default (Linux device) build is unchanged: `canEdit` equals `isAdmin` there.
+Clicking through the pages in a browser is not automated; the e2e test checks
+the served bundle, not the rendered menus.
 
 It checks the `lwm2m-bs` and `lwm2m-dm` servers only. `iot-cloudd` is not run,
 so the cloud UI's Endpoints page is not covered.

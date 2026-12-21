@@ -3,6 +3,7 @@ import { HttpsvcService } from '../../common/httpsvc.service';
 import { SessionService } from '../../common/session.service';
 import { ToastService } from '../../common/toast.service';
 import { UserAccount } from '../../common/app-globals';
+import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'app-users',
@@ -74,7 +75,8 @@ export class UsersComponent implements OnInit {
   newId = '';
   newPassword = '';
   newAccess = 'Viewer';
-  accessLevels = ['Admin', 'Viewer'];
+  // Engineer exists on the ESP32 device only.
+  accessLevels = environment.device === 'esp32' ? ['Admin', 'Engineer', 'Viewer'] : ['Admin', 'Viewer'];
   loading = false;
   saving = false;
 

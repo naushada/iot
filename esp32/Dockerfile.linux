@@ -1,5 +1,15 @@
 # Linux emulation build. Context is the repo root: sources are shared with apps/.
 # Debian trixie ships mbedTLS 3.6, the same major line as ESP-IDF 5.4.
+# The device UI is the existing iot-ui, built with the esp32 configuration.
+# Node 16: the Angular 14 build hangs on newer Node releases.
+FROM docker.io/library/node:16-slim AS ui
+WORKDIR /ui
+COPY iot-ui/package.json iot-ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY iot-ui/angular.json iot-ui/tsconfig.json iot-ui/tsconfig.app.json ./
+COPY iot-ui/src src
+RUN npx ng build --configuration esp32
+
 FROM docker.io/library/debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
     g++ cmake make libmbedtls-dev liblua5.4-dev libgtest-dev ca-certificates \

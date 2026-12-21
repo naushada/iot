@@ -110,7 +110,7 @@ export class LogViewerComponent implements OnInit, OnDestroy {
   private sub = new Subscription();
   private api = environment.apiUrl;
 
-  get isAdmin(): boolean { return this.session.isAdmin; }
+  get isAdmin(): boolean { return this.session.canEdit; }
 
   constructor(private http: HttpClient, private httpSvc: HttpsvcService,
               private ds: DataStoreService,

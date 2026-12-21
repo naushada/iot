@@ -1,6 +1,8 @@
 # ESP32-S3 support: specifications
 
-Status: **draft for review**. No code exists yet. Change these until we agree.
+Status: **draft for review**, with milestones M1 (Linux core) and M2 (web UI)
+built and passing on Linux emulation (see 07). The ESP32 firmware, OTA, cellular,
+GPS and CAN are not built yet. Change these until we agree.
 
 | Spec | Covers |
 |---|---|
@@ -14,6 +16,7 @@ Status: **draft for review**. No code exists yet. Change these until we agree.
 | [08-cloud-vpn-feature.md](08-cloud-vpn-feature.md) | new cloud UI tab to enable VPN per device |
 | [09-v2-feasibility.md](09-v2-feasibility.md) | what could come in version 2 |
 | [10-logs-and-debug.md](10-logs-and-debug.md) | SSH in development firmware, logs to the cloud |
+| [11-routing-nat-services.md](11-routing-nat-services.md) | Routing and Services pages on lwIP and FreeRTOS |
 
 ## Decided
 
@@ -29,6 +32,7 @@ Status: **draft for review**. No code exists yet. Change these until we agree.
 - Logs: own endpoint into Elasticsearch; default address in Lua, on/off and
   override from the cloud.
 - SSH: development firmware only.
+- Routing and Services pages stay, filled from lwIP (NAPT, port maps, netifs) and FreeRTOS tasks; no nftables.
 
 ## Open
 
@@ -39,4 +43,5 @@ Status: **draft for review**. No code exists yet. Change these until we agree.
 | Q3 | May viewers and engineers read `admin` keys? | yes |
 | Q4 | First-time setup through the device's own access point? | yes |
 | Q5 | Telemetry: 5 s minimum interval, offline samples dropped? | yes |
+| Q7 | A small lwIP-hook firewall (own rule syntax), or none? | none in version 1 |
 | Q6 | Registration lifetime and server count at large fleet sizes? | not needed for M1 |

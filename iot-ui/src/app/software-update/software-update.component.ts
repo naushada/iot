@@ -199,7 +199,7 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
   uploadPct = 0;
   private sub = new Subscription();
 
-  get isAdmin(): boolean { return this.session.isAdmin; }
+  get isAdmin(): boolean { return this.session.canEdit; }
   get stateLabel(): string {
     return ['idle', 'downloading', 'downloaded', 'updating'][this.state] || 'unknown';
   }

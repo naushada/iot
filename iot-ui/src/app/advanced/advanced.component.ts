@@ -90,7 +90,7 @@ export class AdvancedComponent {
 
   constructor(private http: HttpsvcService, private session: SessionService) {}
 
-  get isAdmin(): boolean { return this.session.isAdmin; }
+  get isAdmin(): boolean { return this.session.canEdit; }
 
   doReboot(): void {
     this.busy = true; this.msg = '';

@@ -5,6 +5,9 @@
 In: Wi-Fi, cellular data, GPS, CAN/OBD-II telemetry, LwM2M bootstrap and
 registration over DTLS-PSK, device web UI, OTA.
 
+In (from lwIP and FreeRTOS, see 11): Routing (routes, interface priority, NAT, port
+forwards) and Services (task status and enable switches).
+
 Out: VPN (placeholder only), so "Launch UI" from the cloud does not work. Also
 out: sensors, SMS control, containers, MQTT, DDNS and remote shell (version 2,
 see 09), local firmware upload.
@@ -25,7 +28,8 @@ esp32/
   build.sh        build for linux or esp32
   core/           portable logic: config, LwM2M, CoAP, OTA, telemetry
   web/            web server and /api/v1 mapping (portable part)
-  ui/             web assets (the existing iot-ui production build)
+  (no ui/)        the web assets are the existing `iot-ui` built with its `esp32`
+                  configuration, into dist/<target>/www
   hal/            interfaces, plus hal/fakes for tests
   cal/            Cellular Abstraction Layer and modem profiles
   ports/linux/    emulation

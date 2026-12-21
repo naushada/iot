@@ -186,7 +186,7 @@ export class CellularConfigComponent implements OnInit, OnDestroy {
     'smsctl.lockout.failures',
   ];
 
-  get isAdmin(): boolean { return this.session.isAdmin; }
+  get isAdmin(): boolean { return this.session.canEdit; }
 
   /// SMS control is only meaningful when the modem is enumerated AND on the
   /// network: the device's only inbound channel for these commands is MT-SMS,

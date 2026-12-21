@@ -67,9 +67,11 @@ for tier in bs:5684 dm:5683; do
 done
 sleep 2
 
-"$CE" run -d --name "$RUN-node" --network "container:$RUN-ds" "$NODE" \
+WWW="$(cd "$(dirname "$0")/../.." && pwd)/dist/linux/www"
+[ -f "$WWW/index.html" ] || { echo "build the UI first: esp32/build.sh linux" >&2; exit 1; }
+"$CE" run -d --name "$RUN-node" --network "container:$RUN-ds" -v "$WWW:/www:ro" "$NODE" \
     /build/esp32-core --schema /src/esp32/config/schema.lua --data /tmp \
-    --web /build/esp32-web --port 8088 >/dev/null
+    --web /build/esp32-web --www /www --port 8088 >/dev/null
 
 # Everything below goes through the device UI's HTTP API, as a browser would.
 api() { "$CE" exec "$RUN-node" curl -sf -b /tmp/cookies -c /tmp/cookies "$@"; }
@@ -78,6 +80,11 @@ state_is() { api http://127.0.0.1:8088/api/v1/status | grep -q "\"conn_state\":\
 listed() { ds get cloud.lwm2m.registrations | grep -q "$1"; }
 
 wait_for 20 "log in to the device" post /api/v1/auth/login '{"id":"admin","password":"admin"}'
+# The UI is the esp32 build: served at /, with the Engineer role and no VPN menu.
+page() { "$CE" exec "$RUN-node" curl -sf "http://127.0.0.1:8088$1"; }
+bundle_has() { page "/$("$CE" exec "$RUN-node" sh -c 'cd /www && ls main.*.js')" | grep -q "$1"; }
+wait_for 5 "device serves the UI" page /
+wait_for 5 "UI bundle is the esp32 build" bundle_has "hiddenMenus:\\[\"vpn\""
 wait_for 5 "device is idle before commissioning" state_is idle
 post /api/v1/db/set "{\"pairs\":[{\"key\":\"iot.serial\",\"value\":\"$SERIAL\"},{\"key\":\"iot.bs.uri\",\"value\":\"coaps://127.0.0.1:5684\"},{\"key\":\"iot.bs.psk.key\",\"value\":\"$BS_PSK\"}]}" >/dev/null ||
     fail "the settings were refused"

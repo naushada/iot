@@ -4,6 +4,7 @@ import { HttpsvcService } from '../../../common/httpsvc.service';
 import { DataStoreService } from '../../../common/datastore.service';
 import { SessionService } from '../../../common/session.service';
 import { StatusSnapshot, ServiceInfo } from '../../../common/app-globals';
+import { environment } from '../../../environments/environment';
 
 interface SvcRow { key: string; name: string; label: string; info: ServiceInfo; restarting: boolean; msg: string; }
 
@@ -183,7 +184,7 @@ export class ServicesListComponent implements OnInit, OnDestroy {
 
   /// True when this daemon actually honours services.<x>.enable.
   isGated(s: SvcRow): boolean {
-    return !!ServicesListComponent.GATED[s.key];
+    return !!this.enableKey(s.key);
   }
 
   toggleEnable(svc: SvcRow): void {
@@ -209,7 +210,7 @@ export class ServicesListComponent implements OnInit, OnDestroy {
   }
 
   private enableKey(k: string): string {
-    return ServicesListComponent.GATED[k] || '';
+    return ServicesListComponent.GATED[k] || environment.gatedServices[k] || '';
   }
 
   ngOnDestroy(): void { this.sub.unsubscribe(); }

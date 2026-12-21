@@ -1,5 +1,5 @@
 #!/bin/sh
-# esp32/build.sh linux   build and test in a container, copy binaries to dist/linux/
+# esp32/build.sh linux   build and test in a container, copy binaries and the UI (www/) to dist/linux/
 # esp32/build.sh lint    clang-format, cpplint, clang-tidy and Doxygen
 # esp32/build.sh format  apply clang-format to the sources in place
 # esp32/build.sh esp32   not available until milestone M3
@@ -37,4 +37,8 @@ for program in esp32-core esp32-web; do
 done
 cp esp32/config/schema.lua esp32/dist/linux/schema.lua
 "$CE" cp "$CID:/build/core_test" esp32/dist/linux/core_test
+UID_=$("$CE" create "$("$CE" build -q -f esp32/Dockerfile.linux --target ui .)")
+rm -rf esp32/dist/linux/www
+"$CE" cp "$UID_:/ui/dist/iot-ui-esp32" esp32/dist/linux/www
+"$CE" rm -f "$UID_" >/dev/null
 echo "Linux binaries (run them in a Linux container) are in esp32/dist/linux/"
