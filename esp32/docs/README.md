@@ -17,6 +17,7 @@ GPS and CAN are not built yet. Change these until we agree.
 | [09-v2-feasibility.md](09-v2-feasibility.md) | what could come in version 2 |
 | [10-logs-and-debug.md](10-logs-and-debug.md) | SSH in development firmware, logs to the cloud |
 | [11-routing-nat-services.md](11-routing-nat-services.md) | Routing and Services pages on lwIP and FreeRTOS |
+| [12-m3-bringup.md](12-m3-bringup.md) | M3 on the ESP32 DevKit now, the ESP32-S3 later |
 
 ## Decided
 
@@ -32,6 +33,7 @@ GPS and CAN are not built yet. Change these until we agree.
 - Logs: own endpoint into Elasticsearch; default address in Lua, on/off and
   override from the cloud.
 - SSH: development firmware only.
+- Boards: the ESP32 DevKit (WROOM-32) for M3 bring-up now; an ESP32-S3 is ordered and is the version 1 target. One source tree, one sdkconfig per chip (12).
 - Firewall in version 1: a small lwIP-hook filter behind `net.custom.rules`; stateless, default accept.
 - Routing and Services pages stay, filled from lwIP (NAPT, port maps, netifs) and FreeRTOS tasks; no nftables.
 

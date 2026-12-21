@@ -17,7 +17,8 @@ Users: admin, engineer and viewer roles (03), so user management is in version 1
 The existing device UI knows only Admin and Viewer. It needs a small change so an
 engineer can edit settings, and so the Users page offers the engineer role.
 
-Target: ESP32-S3, 16 MB flash and 8 MB PSRAM (suggested). Linux emulation
+Target: ESP32-S3, 16 MB flash and 8 MB PSRAM (suggested; ordered, variant to be
+confirmed). Bring-up starts on an ESP32 DevKit (12). Linux emulation
 builds the same core and UI.
 
 The cloud UI gains one tab for the VPN switch (08).
