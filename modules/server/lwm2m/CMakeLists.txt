@@ -79,4 +79,11 @@ if(BUILD_SERVER_LWM2M_TESTS)
     target_link_libraries(cloud-credentials-tests
         GTest::gtest_main GTest::gtest pthread crypto)
     add_test(NAME cloud-credentials-tests COMMAND cloud-credentials-tests)
+
+    # Per-device VPN switch (esp32/docs/08) — header-only helper.
+    add_executable(vpn-gate-tests test/vpn_gate_test.cpp)
+    target_include_directories(vpn-gate-tests
+        PRIVATE ${LWM2M_SERVER_DIR}/inc ${JSON_INCLUDE_DIR})
+    target_link_libraries(vpn-gate-tests GTest::gtest_main GTest::gtest pthread)
+    add_test(NAME vpn-gate-tests COMMAND vpn-gate-tests)
 endif()

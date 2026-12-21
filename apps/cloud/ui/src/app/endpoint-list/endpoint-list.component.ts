@@ -133,12 +133,17 @@ interface EpCred {
                  the tunnel is up, even if the device's LwM2M registration has
                  lapsed. Registration status is shown separately in the State
                  column. -->
+            <!-- VPN switched off for the device (Features tab): greyed out. -->
+            <button class="btn btn-sm" disabled *ngIf="!vpnOn(e.endpoint)"
+                    title="VPN is off for this device. Switch it on in Features.">
+              Launch UI <clr-icon shape="pop-out" size="12"></clr-icon>
+            </button>
             <a class="btn btn-sm" target="_blank" rel="noopener"
                [href]="launchUrl(e.endpoint)"
-               *ngIf="e.dev_tun_ip">
+               *ngIf="vpnOn(e.endpoint) && e.dev_tun_ip">
               Launch UI <clr-icon shape="pop-out" size="12"></clr-icon>
             </a>
-            <span *ngIf="!e.dev_tun_ip" class="hint">VPN down</span>
+            <span *ngIf="vpnOn(e.endpoint) && !e.dev_tun_ip" class="hint">VPN down</span>
           </clr-dg-cell>
           <clr-dg-cell *ngIf="isAdmin">
             <button class="btn btn-sm btn-outline" (click)="editPsk(e.endpoint)">Edit</button>
@@ -213,6 +218,9 @@ export class EndpointListComponent implements OnInit, OnDestroy {
   /// it on the Fleet Map.
   @Output() showOnMap = new EventEmitter<string>();
   endpoints: EpInfo[] = [];
+  // Serials with VPN switched on (Features tab). A device not listed is off.
+  private vpnOnSet = new Set<string>();
+  vpnOn(ep: string): boolean { return this.vpnOnSet.has(ep); }
   creds: EpCred[] = [];
   // Live wall-clock (unix s), ticked every second so the "Next Heart Beat in"
   // countdown re-renders without re-fetching the endpoint list.
@@ -292,6 +300,10 @@ export class EndpointListComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.ticker = setInterval(() => { this.now = Math.floor(Date.now() / 1000); }, 1000);
     this.startLongPoll();
+    this.http.getVpnDevices().subscribe({
+      next: (rows) => { this.vpnOnSet = new Set(rows.filter(r => r.enabled).map(r => r.endpoint)); },
+      error: () => {}
+    });
     this.http.dbGet(['cloud.dev.mode', 'cloud.endpoint.credentials',
                      'cloud.proxy.device.ui.port', 'cloud.vpn.subnet',
                      'cloud.tenants']).subscribe({

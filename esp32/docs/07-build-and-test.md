@@ -22,7 +22,7 @@ esp32/build.sh esp32     build firmware, copy images and OTA tar to esp32/dist/e
 | M1 | Linux core | emulated device bootstraps and registers to a test cloud over DTLS, and shows online |
 | M2 | Web UI | log in, set the BS URI and PSK, see the connection state change |
 | M2c | Firewall engine | rule list parsed and matched by host unit tests; the Firewall Rules tab saves and reads back in emulation; bad lists are refused |
-| M2b | Cloud VPN tab | a device with VPN off receives no certificates; turning it on restores them |
+| M2b | Cloud VPN tab | **built**: a device with VPN off receives no certificates; turning it on restores them (checked by `e2e.sh`) |
 | M3 | ESP32 on Wi-Fi | M1 and M2 on a real board; free RAM recorded; NAT and a port forward work; a drop rule stops traffic on the board |
 | M4 | OTA | update succeeds; a bad image rolls back; a Pi package is refused |
 | M5 | Cellular, GPS | registers over cellular; position shows on the cloud map |

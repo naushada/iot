@@ -2,6 +2,7 @@
 #include "auth.hpp"
 #include "handler.hpp"
 #include "tenant_scope.hpp"
+#include "vpn_gate.hpp"
 
 #include "data_store/client.hpp"
 #include "data_store/value.hpp"
@@ -228,6 +229,14 @@ void install_handlers(Router& router,
                         resp["data"]["cloud.endpoints"].get<std::string>(),
                         request_tenant(req.headers, auth));
                 }
+                if (resp["data"].contains(::server::lwm2m::vpn_gate::kKey) &&
+                    resp["data"][::server::lwm2m::vpn_gate::kKey].is_string()) {
+                    resp["data"][::server::lwm2m::vpn_gate::kKey] =
+                        scope_vpn_enabled_json(
+                            resp["data"][::server::lwm2m::vpn_gate::kKey]
+                                .get<std::string>(),
+                            request_tenant(req.headers, auth));
+                }
                 r.body = resp.dump();
             } catch (const std::exception& e) {
                 r.status = 400;
@@ -291,6 +300,18 @@ void install_handlers(Router& router,
                     r.status = 403;
                     r.body = R"({"ok":false,"err":"forbidden: read-only access"})";
                     return r;
+                }
+                // The per-device VPN list is one shared array, so a tenant
+                // operator may not overwrite it with a raw db/set; they use
+                // POST /api/v1/cloud/vpn, which checks each device's tenant.
+                if (auth && auth->enabled() && actor_tenant != "*") {
+                    for (const auto& p : pairs) {
+                        if (p.first == ::server::lwm2m::vpn_gate::kKey) {
+                            r.status = 403;
+                            r.body = R"({"ok":false,"err":"use /api/v1/cloud/vpn"})";
+                            return r;
+                        }
+                    }
                 }
                 // Multi-tenant (D7): a tenant-scoped operator can only provision
                 // into THEIR OWN tenant. Pin cloud.provision.tenant to the
@@ -410,6 +431,10 @@ void install_handlers(Router& router,
                     resp["value"] = scope_endpoints_json(
                         resp["value"].get<std::string>(),
                         request_tenant(req.headers, auth));
+                if (key == ::server::lwm2m::vpn_gate::kKey && resp["value"].is_string())
+                    resp["value"] = scope_vpn_enabled_json(
+                        resp["value"].get<std::string>(),
+                        request_tenant(req.headers, auth));
                 r.body = resp.dump();
                 return r;
             }
@@ -477,6 +502,10 @@ void install_handlers(Router& router,
             }
             if (key == "cloud.endpoints" && resp["value"].is_string())
                 resp["value"] = scope_endpoints_json(
+                    resp["value"].get<std::string>(),
+                    request_tenant(req.headers, auth));
+            if (key == ::server::lwm2m::vpn_gate::kKey && resp["value"].is_string())
+                resp["value"] = scope_vpn_enabled_json(
                     resp["value"].get<std::string>(),
                     request_tenant(req.headers, auth));
             r.body = resp.dump();
@@ -1675,6 +1704,107 @@ void install_handlers(Router& router,
             r.body = R"({"ok":false,"err":"endpoint not found"})";
             return r;
         });
+
+    // ── GET/POST /api/v1/cloud/vpn — per-device VPN switch ──────────
+    // esp32/docs/08-cloud-vpn-feature.md. GET lists the caller's devices with
+    // their switch; POST {"endpoint":..,"enabled":..} flips one. Both are scoped
+    // to the caller's tenant, so one tenant can never see or change another's
+    // devices through the shared cloud.vpn.enabled.endpoints list.
+    {
+        // Read the endpoints the caller may see, and the shared list.
+        auto read_scope = [ds, auth](const HttpParser::Request& req,
+                                     std::string& endpoints,
+                                     std::string& list) -> bool {
+            std::vector<data_store::Client::GetResult> got;
+            if (!ds->get({"cloud.endpoints", ::server::lwm2m::vpn_gate::kKey},
+                         got).ok || got.size() < 2) return false;
+            endpoints = "[]";
+            list = "[]";
+            if (got[0].has_value)
+                if (auto s = data_store::to_string(got[0].value)) endpoints = *s;
+            if (got[1].has_value)
+                if (auto s = data_store::to_string(got[1].value)) list = *s;
+            endpoints = scope_endpoints_json(endpoints,
+                                             request_tenant(req.headers, auth));
+            return true;
+        };
+
+        router.add("GET", "/api/v1/cloud/vpn",
+            [ds, read_scope](const HttpParser::Request& req) -> HttpResponse {
+                HttpResponse r;
+                std::string endpoints, list;
+                if (!ds || !read_scope(req, endpoints, list)) {
+                    r.status = 500;
+                    r.body = R"({"ok":false,"err":"data store not connected"})";
+                    return r;
+                }
+                json resp;
+                resp["ok"] = true;
+                resp["devices"] = json::parse(
+                    ::server::lwm2m::vpn_gate::view(endpoints, list));
+                r.body = resp.dump();
+                return r;
+            });
+
+        router.add("POST", "/api/v1/cloud/vpn",
+            [ds, auth, read_scope](const HttpParser::Request& req) -> HttpResponse {
+                static std::mutex vpn_mutex;   // read-modify-write of one shared list
+                HttpResponse r;
+                if (!ds) {
+                    r.status = 500;
+                    r.body = R"({"ok":false,"err":"data store not connected"})";
+                    return r;
+                }
+                std::string access_level = "Admin";  // no auth wired: full access
+                if (auth && auth->enabled()) {
+                    const std::string token = extract_session_cookie(
+                        req.headers, auth->cookie_name());
+                    const auto* session =
+                        token.empty() ? nullptr : auth->validate(token);
+                    if (session) access_level = session->access;
+                }
+                if (!can_write(access_level, "")) {
+                    r.status = 403;
+                    r.body = R"({"ok":false,"err":"forbidden: read-only access"})";
+                    return r;
+                }
+                const auto doc = json::parse(req.body, nullptr, false);
+                if (!doc.is_object() || !doc.contains("endpoint") ||
+                    !doc["endpoint"].is_string() || !doc.contains("enabled") ||
+                    !doc["enabled"].is_boolean()) {
+                    r.status = 400;
+                    r.body = R"j({"ok":false,"err":"need endpoint (string) and enabled (boolean)"})j";
+                    return r;
+                }
+                const std::string ep = doc["endpoint"].get<std::string>();
+                const bool on = doc["enabled"].get<bool>();
+                const std::lock_guard<std::mutex> lock(vpn_mutex);
+                std::string endpoints, list;
+                if (!read_scope(req, endpoints, list)) {
+                    r.status = 500;
+                    r.body = R"({"ok":false,"err":"data store not connected"})";
+                    return r;
+                }
+                // Someone else's device looks the same as one that does not exist.
+                if (!::server::lwm2m::vpn_gate::visible(endpoints, ep)) {
+                    r.status = 404;
+                    r.body = R"({"ok":false,"err":"endpoint not found"})";
+                    return r;
+                }
+                const auto sr = ds->set(::server::lwm2m::vpn_gate::kKey,
+                    data_store::Value{::server::lwm2m::vpn_gate::with(list, ep, on)});
+                json resp;
+                resp["ok"] = sr.ok;
+                resp["endpoint"] = ep;
+                resp["enabled"] = on;
+                if (!sr.ok) {
+                    resp["err"] = sr.err;
+                    r.status = 500;
+                }
+                r.body = resp.dump();
+                return r;
+            });
+    }
 
     // ── POST /api/v1/cloud/endpoints (provision) ───────────────────
     // Writes cloud.provision.request = endpoint name. iot-cloudd

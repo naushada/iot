@@ -13,6 +13,9 @@ import {
   UserListResponse, UserCreateRequest, UserMutateResponse
 } from './app-globals';
 
+/** One row of GET /api/v1/cloud/vpn. */
+export interface VpnDevice { endpoint: string; tenant: string; enabled: boolean; }
+
 @Injectable({ providedIn: 'root' })
 export class HttpsvcService {
 
@@ -103,6 +106,19 @@ export class HttpsvcService {
     return this.http.get<{ok:boolean;endpoints:Array<{endpoint:string;tun_ip:string;proxy_port:number;registered:boolean;installed_version?:string}>}>(
       `${this.api}/api/v1/cloud/endpoints`, { withCredentials: true })
       .pipe(map(r => r.endpoints || []), catchError(() => of([])));
+  }
+
+  /// Per-device VPN switches for the caller's own devices (esp32/docs/08).
+  getVpnDevices(): Observable<VpnDevice[]> {
+    return this.http.get<{ ok: boolean; devices: VpnDevice[] }>(
+      `${this.api}/api/v1/cloud/vpn`, { withCredentials: true })
+      .pipe(map(r => r.devices || []));
+  }
+
+  setVpnDevice(endpoint: string, enabled: boolean): Observable<{ ok: boolean; err?: string }> {
+    return this.http.post<{ ok: boolean; err?: string }>(
+      `${this.api}/api/v1/cloud/vpn`, { endpoint, enabled },
+      { headers: this.jsonHeaders(), withCredentials: true });
   }
 
   provisionEndpoint(ep: string): Observable<any> {
