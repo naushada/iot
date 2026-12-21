@@ -38,6 +38,7 @@ idf_component_register(
         ${ESP32_DIR}/web/core_link.cc
         ${ESP32_DIR}/ports/posix/http_server.cc
         ${ESP32_DIR}/ports/posix/udp_socket.cc
+        lwip_hook.cc
         ${SHARED_SOURCES}
     INCLUDE_DIRS
         .
@@ -54,3 +55,11 @@ idf_component_register(
 # compat.h stands in for both (core/compat/compat.h).
 target_compile_options(${COMPONENT_LIB} PRIVATE
     -include ${ESP32_DIR}/core/compat/compat.h)
+
+# The firewall hook (lwip_hooks.h) is compiled into lwIP itself: ESP-IDF's
+# documented way to add a hook is to name a header to include. lwIP needs the
+# directory on its include path and the name as a definition.
+idf_component_get_property(lwip_lib lwip COMPONENT_LIB)
+target_include_directories(${lwip_lib} PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+target_compile_definitions(${lwip_lib} PRIVATE
+    "ESP_IDF_LWIP_HOOK_FILENAME=\"lwip_hooks.h\"")

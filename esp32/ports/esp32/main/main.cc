@@ -28,6 +28,7 @@
 #include "http_server.h"
 #include "line_queue.h"
 #include "log.h"
+#include "lwip_hook.h"
 #include "mbedtls_channel.h"
 #include "runner_config.h"
 #include "server.h"
@@ -212,6 +213,7 @@ extern "C" void app_main() {
   device.store.Set("iot.version", kVersion);
   iot::esp32_port::StartWifi(CONFIG_IOT_WIFI_SSID, CONFIG_IOT_WIFI_PASSWORD);
 
+  iot::esp32_port::InstallFirewallHook(&device.firewall);
   auto core = Spawn("core", 16384, [] { RunCore(&device); });
   auto web = Spawn("web", 16384, [] { RunWeb(&device); });
   core.detach();
