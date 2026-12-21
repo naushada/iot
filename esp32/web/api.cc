@@ -8,6 +8,8 @@
 #include <string_view>
 #include <utility>
 
+#include "stats.h"
+
 namespace iot::web {
 namespace {
 
@@ -184,8 +186,8 @@ Response Api::Status(const std::string& role) {
   const auto uptime = std::chrono::duration_cast<std::chrono::seconds>(
       std::chrono::steady_clock::now() - started_);
   nlohmann::json body = {{"ok", true}, {"lwm2m", lwm2m}};
-  for (const char* section :
-       {"vpn", "wifi", "wan", "routing", "services", "cloud", "update"}) {
+  for (const char* section : {"vpn", "wifi", "wan", "routing", "services",
+                              "cloud", "update", "diag"}) {
     body[section] = nlohmann::json::object();
   }
   // Same key and field names as the Linux device's /status.
@@ -206,6 +208,7 @@ Response Api::Status(const std::string& role) {
       {"net.iface.active", "wan", "active_iface"},
       {"net.state", "routing", "state"},
       {"net.nat.flows", "routing", "nat_flows"},
+      {"iot.stats", "diag", "stats"},
       {"net.rules.applied.count", "routing", "rules_applied"},
       {"net.last.apply.unix", "routing", "last_apply_unix"}};
   // services.<a>.<b>.state becomes services["a_b"].state, as on Linux.
@@ -253,6 +256,7 @@ void Api::StartWatch(const std::string& role) {
 }
 
 Outcome Api::Handle(const Request& request, TimePoint now) {
+  StatAdd("http.requests");
   const std::string& path = request.path;
   const std::string& method = request.method;
   if (path == "/api/v1/auth/login" && method == "POST") {
@@ -263,7 +267,10 @@ Outcome Api::Handle(const Request& request, TimePoint now) {
     return {Json({{"ok", true}}), {}};
   }
   const Session* session = Find(request, now);
-  if (session == nullptr) return {Error(401, "unauthorized"), {}};
+  if (session == nullptr) {
+    StatAdd("http.unauthorized");
+    return {Error(401, "unauthorized"), {}};
+  }
   const std::string role = session->role;
 
   const bool status = path == "/api/v1/status" && method == "GET";

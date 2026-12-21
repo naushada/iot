@@ -19,6 +19,7 @@ GPS and CAN are not built yet. Change these until we agree.
 | [11-routing-nat-services.md](11-routing-nat-services.md) | Routing and Services pages on lwIP and FreeRTOS |
 | [12-m3-bringup.md](12-m3-bringup.md) | M3 on the ESP32 DevKit now, the ESP32-S3 later |
 | [13-flashing-and-verification.md](13-flashing-and-verification.md) | flashing commands (full, app, www) and where the verification logs are |
+| [14-diagnostics.md](14-diagnostics.md) | what production logs and counters must tell, and the debug build |
 
 ## Decided
 

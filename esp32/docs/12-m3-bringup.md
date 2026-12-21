@@ -145,7 +145,7 @@ So the DevKit's roughly 300 KB heap is enough for the UI server, the data
 store and a DTLS session with about 100 KB to spare. Note it is one session at a
 time: the bootstrap session closes before the DM session opens.
 
-Verification evidence ([index in 13](13-flashing-and-verification.md)): `test/cloud/evidence/m3c/` has the tcpdump of both
+Verification evidence ([index in 13](13-flashing-and-verification.md)): `docs/verification/m3c/` has the tcpdump of both
 handshakes, the two test keys and a `decode.sh` that decrypts it (the exchange
 is readable end to end), the device's Logs page and both servers' logs. The
 device log now records each step (bootstrap target, the DM account pushed,

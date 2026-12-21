@@ -21,6 +21,8 @@ export interface StatusSnapshot {
   wifi:     WifiStatus;
   wan:      WanStatus;
   routing:  RoutingStatus;
+  /// ESP32 diagnostics: a JSON object of counters and last-error notes.
+  diag?:    { stats?: string };
   services: ServicesStatus;
   /// Host (this device / cloud container) runtime info — e.g. uptime since boot.
   device?:  DeviceStatus;

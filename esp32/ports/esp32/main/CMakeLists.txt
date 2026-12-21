@@ -28,6 +28,7 @@ idf_component_register(
         ${ESP32_DIR}/core/protocol/server.cc
         ${ESP32_DIR}/core/store/data_store.cc
         ${ESP32_DIR}/core/store/log.cc
+        ${ESP32_DIR}/core/store/stats.cc
         ${ESP32_DIR}/core/compat/coap_adapter.cc
         ${ESP32_DIR}/core/lwm2m/device_client.cc
         ${ESP32_DIR}/core/lwm2m/identity.cc

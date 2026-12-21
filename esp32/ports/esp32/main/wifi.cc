@@ -18,12 +18,40 @@
 #include <string>
 #include <vector>
 
+#include "stats.h"
+
 namespace iot::esp32_port {
 namespace {
 
 constexpr const char* kTag = "wifi";
 // DHCP server option "offer a name server" (ESP-IDF softap_sta example).
 constexpr std::uint8_t kOfferDns = 0x02;
+
+// The usual reasons a station loses or fails to join an access point
+// (wifi_err_reason_t), in words an operator can act on.
+const char* ReasonText(int reason) {
+  switch (reason) {
+    case WIFI_REASON_AUTH_EXPIRE:
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+      return "wrong password or handshake failed";
+    case WIFI_REASON_NO_AP_FOUND:
+      return "network not found";
+    case WIFI_REASON_BEACON_TIMEOUT:
+    case WIFI_REASON_ASSOC_EXPIRE:
+      return "signal lost";
+    case WIFI_REASON_ASSOC_LEAVE:
+    case WIFI_REASON_AUTH_LEAVE:
+      return "left by the access point";
+    case WIFI_REASON_ASSOC_TOOMANY:
+      return "access point is full";
+    case WIFI_REASON_ROAMING:
+      return "roaming";
+    default:
+      return "other";
+  }
+}
 
 // The uplinks and where the rotation stands. Touched by the Wi-Fi event task
 // and by the core task, so under a mutex.
@@ -45,7 +73,7 @@ void UseNetwork(const StationNetwork& network) {
   esp_wifi_set_config(WIFI_IF_STA, &config);
 }
 
-void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* /*data*/) {
+void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* data) {
   if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
     esp_wifi_connect();
   } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
@@ -58,7 +86,13 @@ void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* /*data*/) {
         ESP_LOGW(kTag, "trying \"%s\"", g_networks[g_index].ssid.c_str());
       }
     }
-    ESP_LOGW(kTag, "disconnected; retrying");
+    const auto* lost = static_cast<const wifi_event_sta_disconnected_t*>(data);
+    const int reason = lost != nullptr ? lost->reason : 0;
+    StatAdd("wifi.disconnects");
+    StatSet("wifi.last_reason_code", reason);
+    StatNote("wifi.last_reason", ReasonText(reason));
+    ESP_LOGW(kTag, "disconnected (%s, code %d); retrying", ReasonText(reason),
+             reason);
     esp_wifi_connect();
   } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
     const std::lock_guard<std::mutex> lock(g_mutex);
