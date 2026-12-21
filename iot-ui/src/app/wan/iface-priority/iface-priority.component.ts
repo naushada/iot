@@ -37,10 +37,11 @@ import { DataStoreService } from '../../../common/datastore.service';
           <input clrInput [disabled]="!isAdmin" type="number" [(ngModel)]="pollInterval" />
           <clr-control-helper *dsDebug><app-ds-hint key="net.poll.interval.sec"></app-ds-hint></clr-control-helper>
         </clr-input-container>
-        <div>
-          <label class="clr-control-label">Active Interface</label>
-          <span class="active-iface">{{ activeIface || 'none' }}</span>
-        </div>
+        <clr-input-container>
+          <label>Active Interface</label>
+          <input clrInput readonly [value]="activeIface || 'none'" />
+          <clr-control-helper *dsDebug><app-ds-hint key="net.iface.active"></app-ds-hint></clr-control-helper>
+        </clr-input-container>
       </div>
 
       <div style="margin-top:20px;">
@@ -56,7 +57,6 @@ import { DataStoreService } from '../../../common/datastore.service';
     .page { padding: 24px; }
     h3 { font-size: 16px; font-weight: 600; color: #333; margin: 0 0 8px 0; }
     .desc { color: #888; font-size: 13px; margin-bottom: 20px; }
-    .active-iface { font-size: 16px; font-weight: 600; color: #2e7d32; display: block; margin-top: 2px; }
   `]
 })
 export class IfacePriorityComponent implements OnInit, OnDestroy {
