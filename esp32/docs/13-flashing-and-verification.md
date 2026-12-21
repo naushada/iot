@@ -41,6 +41,38 @@ esptool --chip esp32 --port /dev/cu.usbserial-0001 erase-flash   # wipe
 For the ESP32-S3 the bootloader goes at `0x0`, not `0x1000`; `flash.sh` reads
 the offsets from the build, so it needs no change.
 
+### Partitions: what each one is and how to program it
+
+The 4 MB DevKit layout (`ports/esp32/partitions.csv`) has five partitions. Two
+more regions hold the bootloader and the partition table themselves, so there
+are seven in all. Offsets are for the ESP32; the S3 puts the bootloader at `0x0`.
+
+| # | Region | Offset | Size | Holds | Programmed by | Command |
+|---|---|---|---|---|---|---|
+| 1 | bootloader | `0x1000` | | second-stage boot loader | `full` | `esp32/flash.sh esp32 full` |
+| 2 | partition table | `0x8000` | `0x1000` | this table | `full` | `esp32/flash.sh esp32 full` |
+| 3 | `nvs` | `0x9000` | `0x6000` | Wi-Fi calibration, the AP password | the firmware, at run time | not flashed; `erase` wipes it |
+| 4 | `phy_init` | `0xf000` | `0x1000` | radio calibration | the firmware, at run time | not flashed; `erase` wipes it |
+| 5 | `factory` (app) | `0x10000` | `0x180000` | `iot_esp32.bin`: core, web server, DTLS | `app` | `esp32/flash.sh esp32 app` |
+| 6 | `www` | `0x190000` | `0x100000` | the UI, `schema.lua`, default files | `www` | `esp32/flash.sh esp32 www` |
+| 7 | `config` | `0x290000` | `0x20000` | saved settings (networks, users, firewall) | the firmware, at run time | not flashed; clear it with the command below |
+
+Only rows 1, 2, 5 and 6 come from a build; the others are written by the board
+while it runs, which is why `app` and `www` keep your settings.
+
+By hand, one partition at a time (run in `esp32/dist/esp32`):
+
+| Goal | Command |
+|---|---|
+| firmware only | `esptool --chip esp32 --port $PORT write-flash 0x10000 iot_esp32.bin` |
+| UI and schema only | `esptool --chip esp32 --port $PORT write-flash 0x190000 www.bin` |
+| bootloader | `esptool --chip esp32 --port $PORT write-flash 0x1000 bootloader.bin` |
+| partition table | `esptool --chip esp32 --port $PORT write-flash 0x8000 partition-table.bin` |
+| clear saved settings only | `esptool --chip esp32 --port $PORT erase-region 0x290000 0x20000` |
+| wipe everything | `esptool --chip esp32 --port $PORT erase-flash` |
+
+A changed partition table moves things: flash with `full` afterwards, not `app`.
+
 Wi-Fi: `IOT_WIFI_SSID` and `IOT_WIFI_PASSWORD` given to `esp32/build.sh esp32`
 are written into the image (bring-up only; keep the image private). Without
 them the device starts its own access point `iot-<mac>`, with a password made
