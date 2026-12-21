@@ -1,5 +1,7 @@
 # 08. Cloud: enable or disable VPN
 
+Status: **built** (M2b), on the assumption of Q2 (a switch per device).
+
 ## UI
 
 A new sidebar tab, **Features**, in the cloud UI. It lists devices in a
@@ -30,14 +32,24 @@ Existing Raspberry Pi devices also start disabled. Tunnels already set up keep
 working, because the certificates are on the device. A newly added or reflashed
 Pi gets no VPN until it is switched on.
 
-## Changes needed
+## Changes made
 
-- Cloud UI: the Features tab.
-- DM server (`apps/src/main.cpp`): check the list before pushing.
-- Schema (`cloud.lua`): the new key.
-- `iot-httpd`: a tenant user may change only their own devices. The key is one
-  shared array, and a plain `db/set` would let one tenant overwrite another's
-  entries.
+- Cloud UI: the **Features** tab (a `clr-datagrid`, one switch per device,
+  Admin access to change). The Endpoints page greys out "Launch UI" for a device
+  whose VPN is off.
+- DM server (`apps/src/main.cpp`): reads the list every tick and skips the
+  certificate push for a device not on it. A list it cannot read counts as empty,
+  so it fails to off, never to on.
+- Schema (`cloud.lua`): `cloud.vpn.enabled.endpoints`.
+- `iot-httpd`: the list is one shared array, so a tenant operator may not write
+  or read it through `db/set` or `db/get` (403, and `[]`). They use
+  `GET` / `POST /api/v1/cloud/vpn`, which show and change only devices of their
+  own tenant; another tenant's device answers "not found".
+- Shared logic is `modules/server/lwm2m/inc/vpn_gate.hpp` (header only, with unit
+  tests), so the DM server and `iot-httpd` agree on one definition.
+
+Not done: an audit-log entry for each switch (the audit list watches `db/set`
+keys; this goes through its own route).
 
 ## Alternative
 

@@ -66,6 +66,7 @@
 #include "provisioning_policy.hpp"
 #include "psk_gen.hpp"
 #include "lua_config.hpp"
+#include "../../modules/server/lwm2m/inc/vpn_gate.hpp"  // per-device VPN switch
 
 
 std::unordered_map<std::string, UDPAdapter::Scheme_t> schemeMap = {
@@ -838,6 +839,21 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
             }
         }
 
+        // Per-device VPN switch (esp32/docs/08): only devices listed in
+        // cloud.vpn.enabled.endpoints get certificates and the VPN endpoint. A
+        // read failure leaves the list empty, which is OFF: never push on doubt.
+        std::string vpnEnabledJson = "[]";
+        if (dsCertPush) {
+            std::vector<data_store::Client::GetResult> got;
+            if (dsCertPush->get({std::string(
+                    ::server::lwm2m::vpn_gate::kKey)}, got).ok
+                && !got.empty() && got[0].has_value) {
+                if (auto s = data_store::to_string(got[0].value))
+                    vpnEnabledJson = *s;
+            }
+        }
+        const auto vpnEnabled = ::server::lwm2m::vpn_gate::parse(vpnEnabledJson);
+
         // Drop last tick's unanswered version-read correlations before issuing
         // fresh ones — replies arrive within seconds, so a 30s-old seq is stale
         // (this also bounds seqToEp for never-replying offline endpoints).
@@ -1140,6 +1156,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                 // openvpn. Once cloud.vpn.connected reports this endpoint, the
                 // cert is applied AND working, so we stop pushing.
                 if (connected.count(reg.endpoint)) continue;   // tunnel up → done
+                // VPN switched off for this device: no certificates, no endpoint.
+                if (!vpnEnabled.count(reg.endpoint)) continue;
                 std::string ca, cert, key;
                 if (vpn_family(reg.endpoint, ca, cert, key)) {
                     std::string ctok{static_cast<char>(0x04)};

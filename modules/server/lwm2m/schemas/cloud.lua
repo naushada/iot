@@ -405,6 +405,16 @@ return {
       default = "[]",
     },
 
+    -- Per-device VPN switch (esp32/docs/08-cloud-vpn-feature.md): JSON array of
+    -- device serials that have the VPN switched ON. A device not listed gets no
+    -- certificates or VPN endpoint pushed by the DM server. Edited from the cloud
+    -- UI's Features tab; a tenant operator goes through /api/v1/cloud/vpn, never
+    -- a raw db/set (iot-httpd refuses it), so tenants cannot touch each other.
+    ["cloud.vpn.enabled.endpoints"] = {
+      type    = "string",
+      default = "[]",
+    },
+
     -- OpenVPN server listen socket (iot-cloudd spawns openvpn(8) here).
     ["cloud.vpn.listen.port"] = {
       type    = "integer",

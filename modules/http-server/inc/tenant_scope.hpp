@@ -26,6 +26,12 @@ std::string request_tenant(const std::map<std::string, std::string>& headers,
 std::string scope_endpoints_json(const std::string& value,
                                  const std::string& tenant);
 
+/// A tenant operator never reads the shared cloud.vpn.enabled.endpoints list
+/// (it names other tenants' devices); they use /api/v1/cloud/vpn, which is
+/// scoped. Returns `value` for the platform operator ("*"), else "[]".
+std::string scope_vpn_enabled_json(const std::string& value,
+                                   const std::string& tenant);
+
 } // namespace http_server
 
 #endif /* __iot_http_tenant_scope_hpp__ */

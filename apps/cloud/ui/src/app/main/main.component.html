@@ -36,6 +36,7 @@
       <app-dashboard *ngIf="selectedMenu==='dashboard'"></app-dashboard>
       <app-endpoint-list *ngIf="selectedMenu==='endpoints'" (showOnMap)="goToMap($event)"></app-endpoint-list>
       <app-map *ngIf="selectedMenu==='map'" [focus]="mapFocus"></app-map>
+      <app-features *ngIf="selectedMenu==='features'"></app-features>
 
       <!-- VPN (server-side) -->
       <ng-container *ngIf="selectedMenu==='vpn'">

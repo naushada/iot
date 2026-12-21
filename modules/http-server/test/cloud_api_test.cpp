@@ -259,4 +259,11 @@ TEST(ScopeEndpointsJson, OperatorAndNonArrayPassThrough) {
     EXPECT_EQ(http_server::scope_endpoints_json("not json", "acme"), "not json");
 }
 
+TEST(ScopeVpnEnabledJson, TenantsNeverSeeTheSharedList) {
+    const std::string v = R"(["a","b"])";
+    EXPECT_EQ(http_server::scope_vpn_enabled_json(v, "*"), v);   // operator
+    EXPECT_EQ(http_server::scope_vpn_enabled_json(v, "acme"), "[]");
+    EXPECT_EQ(http_server::scope_vpn_enabled_json(v, "default"), "[]");
+}
+
 } // namespace

@@ -32,4 +32,9 @@ std::string scope_endpoints_json(const std::string& value,
     return out.dump();
 }
 
+std::string scope_vpn_enabled_json(const std::string& value,
+                                   const std::string& tenant) {
+    return tenant == "*" ? value : std::string("[]");
+}
+
 } // namespace http_server

@@ -55,7 +55,7 @@ wait_for() {
 wait_for 20 "data store is up" ds get cloud.dm.uri
 
 ds set cloud.endpoint.credentials \
-    "[{\"serial\":\"$SERIAL\",\"bs.psk.key\":\"$BS_PSK\",\"dm.psk.id\":\"rpi$SERIAL@cloud.local\",\"dm.psk.key\":\"$DM_PSK\"}]" >/dev/null
+    "[{\"serial\":\"$SERIAL\",\"bs.psk.key\":\"$BS_PSK\",\"dm.psk.id\":\"rpi$SERIAL@cloud.local\",\"dm.psk.key\":\"$DM_PSK\",\"vpn.ca.cert\":\"CA\",\"vpn.client.cert\":\"CERT\",\"vpn.client.key\":\"KEY\"}]" >/dev/null
 ds set cloud.dm.uri coaps://127.0.0.1:5683 >/dev/null
 ds set cloud.dm.lifetime $LIFETIME >/dev/null
 
@@ -106,6 +106,13 @@ rules_are 'dport\\":23' || fail "a refused list replaced the saved one"
 wait_for 30 "UI shows registered" state_is registered
 wait_for 20 "DM server lists the device" listed "$SERIAL"
 wait_for 60 "DM server read the firmware version" listed '0\.2\.0'
+# Per-device VPN switch (docs/08): the device is OFF until it is switched on, so
+# the DM server has pushed it no certificates (it has a dummy family on file).
+pushed() { "$CE" logs "$RUN-dm" 2>&1 | grep -q "pushed VPN cert to $SERIAL"; }
+if pushed; then fail "certificates were pushed while VPN was off"; fi
+echo "ok: no certificates pushed while VPN is off"
+ds set cloud.vpn.enabled.endpoints "[\"$SERIAL\"]" >/dev/null
+wait_for 70 "certificates pushed once VPN is switched on" pushed
 # Past the lifetime, the device is only still listed if its Updates got through.
 sleep $((LIFETIME + 5))
 wait_for 1 "still listed after one lifetime" listed "$SERIAL"
