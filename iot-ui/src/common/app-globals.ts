@@ -102,6 +102,17 @@ export interface RoutingStatus {
   routes?: RouteEntry[];
   ifaces?: IfaceEntry[];
   dns?: string;          // comma-joined resolvers from /etc/resolv.conf
+  nat_flows?: string;    // ESP32: JSON array of NatFlow (net.nat.flows)
+}
+
+/// One client connection through the device's NAT (ESP32 only).
+export interface NatFlow {
+  proto: string;
+  src: string;
+  dst: string;
+  packets: number;
+  bytes: number;
+  age: number;
 }
 
 export interface RouteEntry {

@@ -21,6 +21,11 @@ import { environment } from '../../../environments/environment';
         <clr-icon shape="two-way-arrows"></clr-icon>
         <span>DNAT Target</span>
       </a>
+      <a class="subnav-tab" *ngIf="!hidden('nat')" [class.active]="active === 'nat'"
+         (click)="select('nat')">
+        <clr-icon shape="switch"></clr-icon>
+        <span>NAT</span>
+      </a>
       <a class="subnav-tab" *ngIf="!hidden('rules')" [class.active]="active === 'rules'"
          (click)="select('rules')">
         <clr-icon shape="firewall"></clr-icon>

@@ -39,6 +39,7 @@ idf_component_register(
         ${ESP32_DIR}/ports/posix/http_server.cc
         ${ESP32_DIR}/ports/posix/udp_socket.cc
         lwip_hook.cc
+        router.cc
         ${SHARED_SOURCES}
     INCLUDE_DIRS
         .

@@ -145,7 +145,7 @@ So the DevKit's roughly 300 KB heap is enough for the UI server, the data
 store and a DTLS session with about 100 KB to spare. Note it is one session at a
 time: the bootstrap session closes before the DM session opens.
 
-Verification evidence: `test/cloud/evidence/m3c/` has the tcpdump of both
+Verification evidence ([index in 13](13-flashing-and-verification.md)): `test/cloud/evidence/m3c/` has the tcpdump of both
 handshakes, the two test keys and a `decode.sh` that decrypts it (the exchange
 is readable end to end), the device's Logs page and both servers' logs. The
 device log now records each step (bootstrap target, the DM account pushed,
@@ -154,6 +154,34 @@ DTLS up, registered) with the free heap at every state change.
 Open: the first bootstrap attempt after each boot fails and the retry works
 (see the evidence README). Objects `/3/0/0`, `/6` and `/33000` answer 4.04.
 
-### M3d
+### M3d: drop rules, NAT and port forward (2026-12-21, in progress; NAT works)
 
-_(not run)_
+| check | result |
+|---|---|
+| drop rule enforced in lwIP | **yes**: a `drop` rule on a TCP source port makes that connection time out; another source port is unaffected; removing the rule restores service |
+| NAT switch, access point | the access point comes up and a phone joins and gets an address and gateway from the device's DHCP server |
+| NAPT end to end | **yes**: a phone on the access point (got 192.168.4.2, gateway 192.168.4.1) loads `http://1.1.1.1`, a Cloudflare server on the internet, through the board |
+| port forward | not yet tested (needs a second host on the access-point side) |
+
+Found on the board:
+
+1. ESP-IDF 5.4 has no Kconfig choice for the IPv4 input hook; use
+   `ESP_IDF_LWIP_HOOK_FILENAME`. The hook must free the packet it drops.
+2. In station mode only the station's network interface exists. The access
+   point's has to be created before NAPT can be enabled on it; without it the
+   radio beacons, clients join, and nobody gets an address.
+3. Enabling NAPT right after the mode change fails until the interface is up, so
+   it is retried every five seconds, and the access point is set up once (setting
+   it up again restarts the DHCP server).
+4. A client connecting from a Mac that is itself on Wi-Fi cannot be used to test
+   NAT from the dev machine: joining the access point cuts the Mac's own network.
+   Use a phone.
+
+Settings and screens added in M3d: the access point's name, key and address
+(`wifi.ap.*`, applied live, bad addresses refused: 8.8.8.8 "not a private
+address" and 192.168.1.50 "overlaps the uplink network" were both refused on the
+board), the Saved Networks table wired to `wifi.networks` (priority order, three
+attempts per network, the build-time network kept last as a way back; a saved
+list is applied without dropping a working connection) and the Routing, NAT tab.
+
+Details of NAPT: [11, NAT in detail](11-routing-nat-services.md).
