@@ -208,6 +208,9 @@ Response Api::Status(const std::string& role) {
       {"net.iface.active", "wan", "active_iface"},
       {"net.state", "routing", "state"},
       {"net.nat.flows", "routing", "nat_flows"},
+      {"net.routes", "routing", "routes"},
+      {"net.ifaces", "routing", "ifaces"},
+      {"net.dns", "routing", "dns"},
       {"iot.stats", "diag", "stats"},
       {"net.rules.applied.count", "routing", "rules_applied"},
       {"net.last.apply.unix", "routing", "last_apply_unix"}};

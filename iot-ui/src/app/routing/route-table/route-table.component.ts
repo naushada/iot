@@ -91,8 +91,16 @@ export class RouteTableComponent implements OnInit, OnDestroy {
   wan: WanStatus = {};
   private sub = new Subscription();
 
-  get routes(): RouteEntry[] { return Array.isArray(this.r.routes) ? this.r.routes : []; }
-  get ifaces(): IfaceEntry[] { return Array.isArray(this.r.ifaces) ? this.r.ifaces : []; }
+  get routes(): RouteEntry[] { return this.list<RouteEntry>(this.r.routes); }
+  get ifaces(): IfaceEntry[] { return this.list<IfaceEntry>(this.r.ifaces); }
+
+  /// The Linux device sends an array, the ESP32 the same array as JSON text.
+  private list<T>(v: T[] | string | undefined): T[] {
+    try {
+      const p = typeof v === 'string' ? JSON.parse(v) : v;
+      return Array.isArray(p) ? p : [];
+    } catch { return []; }
+  }
 
   get defaultGateway(): string {
     const d = this.routes.find(rt => rt.dst === 'default' && rt.gateway);
