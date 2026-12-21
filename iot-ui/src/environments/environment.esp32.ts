@@ -7,7 +7,7 @@ export const environment = {
   apiUrl: '',
   device: 'esp32',
   hiddenMenus: ['vpn', 'http', 'mqtt', 'ddns', 'containers', 'shell'],
-  hiddenTabs: ['env', 'transfer', 'rules'] as string[],
+  hiddenTabs: ['env', 'transfer'] as string[],
   // Every task has an enable switch (esp32/docs/11).
   gatedServices: {
     net_router: 'services.net.router.enable',

@@ -32,6 +32,7 @@ GPS and CAN are not built yet. Change these until we agree.
 - Logs: own endpoint into Elasticsearch; default address in Lua, on/off and
   override from the cloud.
 - SSH: development firmware only.
+- Firewall in version 1: a small lwIP-hook filter behind `net.custom.rules`; stateless, default accept.
 - Routing and Services pages stay, filled from lwIP (NAPT, port maps, netifs) and FreeRTOS tasks; no nftables.
 
 ## Open
@@ -43,5 +44,6 @@ GPS and CAN are not built yet. Change these until we agree.
 | Q3 | May viewers and engineers read `admin` keys? | yes |
 | Q4 | First-time setup through the device's own access point? | yes |
 | Q5 | Telemetry: 5 s minimum interval, offline samples dropped? | yes |
-| Q7 | A small lwIP-hook firewall (own rule syntax), or none? | none in version 1 |
+| Q7 | ~~lwIP-hook firewall~~ | decided: in version 1, same key and page as Linux (11) |
+| Q8 | Revert a changed rule list if the browser does not come back within 60 s? | yes |
 | Q6 | Registration lifetime and server count at large fleet sizes? | not needed for M1 |
