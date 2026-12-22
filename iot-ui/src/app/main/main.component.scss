@@ -82,6 +82,7 @@
 .nav-version {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 16px 12px; font-size: 11px; color: #9a9a9a;
+  span { min-width: 0; overflow-wrap: anywhere; }   // long serials wrap
   .nav-icon { opacity: 0.5; }
 }
 

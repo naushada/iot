@@ -45,6 +45,14 @@
       <clr-dg-column>Key Mgmt</clr-dg-column>
       <clr-dg-column *ngIf="isAdmin">Actions</clr-dg-column>
 
+      <clr-dg-row *ngIf="builtinSsid">
+        <clr-dg-cell>{{ builtinSsid }}</clr-dg-cell>
+        <clr-dg-cell>not shown</clr-dg-cell>
+        <clr-dg-cell>last resort</clr-dg-cell>
+        <clr-dg-cell>built into firmware</clr-dg-cell>
+        <clr-dg-cell *ngIf="isAdmin">connected</clr-dg-cell>
+      </clr-dg-row>
+
       <clr-dg-row *clrDgItems="let n of networks; let i=index">
         <clr-dg-cell><input class="clr-input" [disabled]="!isAdmin" [(ngModel)]="n.ssid" [ngModelOptions]="{standalone: true}" [name]="'ssid-'+i" placeholder="MyWiFi" /></clr-dg-cell>
         <clr-dg-cell><input class="clr-input" [disabled]="!isAdmin" type="password" [(ngModel)]="n.psk" [ngModelOptions]="{standalone: true}" [name]="'psk-'+i" placeholder="passphrase" /></clr-dg-cell>
@@ -56,7 +64,7 @@
       </clr-dg-row>
 
       <clr-dg-footer>
-        {{ networks.length }} networks
+        {{ networks.length }} saved
         <button type="button" class="btn btn-sm" *ngIf="isAdmin" (click)="addNetwork()" style="margin-left:12px;">+ Add Network</button>
       </clr-dg-footer>
     </clr-datagrid>

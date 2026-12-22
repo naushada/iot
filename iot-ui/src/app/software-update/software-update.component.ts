@@ -17,6 +17,11 @@ import { ToastService } from '../../common/toast.service';
           <clr-dg-column>Property</clr-dg-column>
           <clr-dg-column>Value</clr-dg-column>
           <clr-dg-row>
+            <clr-dg-cell>Serial Number
+              <app-ds-hint *dsDebug key="iot.serial"></app-ds-hint></clr-dg-cell>
+            <clr-dg-cell>{{ serial || '—' }}</clr-dg-cell>
+          </clr-dg-row>
+          <clr-dg-row>
             <clr-dg-cell>Installed Version
               <app-ds-hint *dsDebug key="iot.version"></app-ds-hint></clr-dg-cell>
             <clr-dg-cell>{{ version || '—' }}</clr-dg-cell>
@@ -178,6 +183,7 @@ import { ToastService } from '../../common/toast.service';
 })
 export class SoftwareUpdateComponent implements OnInit, OnDestroy {
   version = '';       // iot.version — the running/installed release (footer value)
+  serial = '';   // read only; set at commissioning
   state = 0;
   result = 0;
   reason = '';        // iot.update.reason — human cause behind a terminal result
@@ -218,6 +224,7 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
               private session: SessionService, private toast: ToastService) {}
 
   ngOnInit(): void {
+    this.sub.add(this.ds.observe('iot.serial').subscribe((v) => { this.serial = String(v || ''); }));
     if (!this.isAdmin) return;
     // Read OTA progress live off the single shared /status stream — no
     // per-page 5s self-poll. The long-poll wakes on iot.update.state changes,
