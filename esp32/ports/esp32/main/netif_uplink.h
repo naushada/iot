@@ -6,6 +6,9 @@
 #include <esp_netif.h>
 
 #include <string>
+#include <vector>
+
+#include "routing_view.h"
 
 namespace iot::esp32_port {
 
@@ -22,6 +25,10 @@ struct UplinkInfo {
   /// @return True when an uplink has an address.
   bool up() const { return !name.empty(); }
 };
+
+/// @brief Reads every network interface, the access point included.
+/// @return The interfaces, uplinks and LAN ones.
+std::vector<Netif> ReadNetifs();
 
 /// @brief Reads every interface except the device's own access point and picks
 /// the active one (PickUplink), by the route priority esp_netif gives it.

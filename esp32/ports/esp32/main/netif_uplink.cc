@@ -2,6 +2,7 @@
 
 #include <esp_netif_ip_addr.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -23,6 +24,7 @@ std::string NameOf(esp_netif_t* netif) {
   if (key == "WIFI_STA_DEF") return "wlan0";
   if (key == "ETH_DEF") return "eth0";
   if (key == "PPP_DEF") return "wwan0";
+  if (key == "WIFI_AP_DEF") return "ap0";
   return key;
 }
 
@@ -31,11 +33,44 @@ struct Found {
   std::vector<esp_netif_t*> netifs;  // Same order as links.
 };
 
+// An interface that hands out addresses is a LAN side, not an uplink.
+bool IsLan(esp_netif_t* netif) {
+  return (esp_netif_get_flags(netif) & ESP_NETIF_DHCP_SERVER) != 0;
+}
+
+Netif Describe(esp_netif_t* netif) {
+  Netif out;
+  out.name = NameOf(netif);
+  out.lan = IsLan(netif);
+  esp_netif_ip_info_t info = {};
+  if (esp_netif_get_ip_info(netif, &info) != ESP_OK || info.ip.addr == 0) {
+    return out;
+  }
+  const auto prefix = std::to_string(__builtin_popcount(info.netmask.addr));
+  out.address = Dotted(info.ip);
+  out.ip = out.address + "/" + prefix;
+  esp_ip4_addr_t network = info.ip;
+  network.addr &= info.netmask.addr;
+  out.network = Dotted(network) + "/" + prefix;
+  std::uint8_t mac[6] = {};
+  if (esp_netif_get_mac(netif, mac) == ESP_OK) {
+    char text[18];
+    std::snprintf(text, sizeof text, "%02x:%02x:%02x:%02x:%02x:%02x", mac[0],
+                  mac[1], mac[2], mac[3], mac[4], mac[5]);
+    out.mac = text;
+  }
+  return out;
+}
+
+bool CollectAll(esp_netif_t* netif, void* context) {
+  static_cast<std::vector<Netif>*>(context)->push_back(Describe(netif));
+  return false;
+}
+
 // Collects one interface. Returns false so every interface is visited.
 bool Collect(esp_netif_t* netif, void* context) {
   auto* found = static_cast<Found*>(context);
-  // An interface that hands out addresses is a LAN side, not an uplink.
-  if ((esp_netif_get_flags(netif) & ESP_NETIF_DHCP_SERVER) != 0) return false;
+  if (IsLan(netif)) return false;
   esp_netif_ip_info_t ip = {};
   const bool addressed =
       esp_netif_get_ip_info(netif, &ip) == ESP_OK && ip.ip.addr != 0;
@@ -47,6 +82,12 @@ bool Collect(esp_netif_t* netif, void* context) {
 }
 
 }  // namespace
+
+std::vector<Netif> ReadNetifs() {
+  std::vector<Netif> netifs;
+  esp_netif_find_if(&CollectAll, &netifs);
+  return netifs;
+}
 
 UplinkInfo ReadUplink() {
   Found found;

@@ -1,8 +1,40 @@
 #include "routing_view.h"
 
 #include <string>
+#include <vector>
 
 namespace iot {
+
+std::vector<IfaceEntry> IfaceRows(const std::vector<Netif>& netifs) {
+  std::vector<IfaceEntry> rows;
+  for (const bool lan : {false, true}) {
+    for (const auto& netif : netifs) {
+      if (netif.lan != lan) continue;
+      const bool up = !netif.address.empty();
+      rows.push_back({netif.name, up, netif.ip, up ? netif.mac : ""});
+    }
+  }
+  return rows;
+}
+
+std::vector<RouteEntry> RouteRows(const std::vector<Netif>& netifs,
+                                  const std::string& active,
+                                  const std::string& gateway) {
+  std::vector<RouteEntry> routes;
+  for (const auto& netif : netifs) {
+    if (netif.lan || netif.address.empty() || netif.name != active) continue;
+    const char* const proto = active == "wwan0" ? "static" : "dhcp";
+    routes.push_back({"default", gateway, active, proto, "", ""});
+    routes.push_back(
+        {netif.network, "", active, "kernel", "link", netif.address});
+  }
+  for (const auto& netif : netifs) {
+    if (!netif.lan || netif.address.empty()) continue;
+    routes.push_back(
+        {netif.network, "", netif.name, "kernel", "link", netif.address});
+  }
+  return routes;
+}
 
 void to_json(nlohmann::json& json, const IfaceEntry& entry) {
   json = {{"name", entry.name},

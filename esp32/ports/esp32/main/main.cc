@@ -4,7 +4,6 @@
 #include <esp_event.h>
 #include <esp_log.h>
 #include <esp_netif.h>
-#include <esp_netif_ip_addr.h>
 #include <esp_pthread.h>
 #include <esp_random.h>
 #include <esp_spiffs.h>
@@ -14,6 +13,7 @@
 #include <nvs_flash.h>
 #include <sdkconfig.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -131,77 +131,10 @@ std::thread Spawn(const char* name, std::size_t stack, Fn fn) {
   return std::thread(std::move(fn));
 }
 
-// One interface's address, as the Routes page lists it.
-struct IfaceView {
-  bool up{false};
-  std::string ip;       // "192.168.1.11/24"
-  std::string network;  // "192.168.1.0/24"
-  std::string address;  // "192.168.1.11"
-  std::string mac;
-};
-
-std::string Dotted(std::uint32_t lwip_address) {
-  esp_ip4_addr_t value;
-  value.addr = lwip_address;
-  char text[16];
-  std::snprintf(text, sizeof text, IPSTR, IP2STR(&value));
-  return text;
-}
-
-IfaceView ReadIface(const char* key) {
-  IfaceView view;
-  esp_netif_t* netif = esp_netif_get_handle_from_ifkey(key);
-  esp_netif_ip_info_t info = {};
-  if (netif == nullptr || esp_netif_get_ip_info(netif, &info) != ESP_OK ||
-      info.ip.addr == 0) {
-    return view;
-  }
-  view.up = true;
-  const auto prefix = std::to_string(__builtin_popcount(info.netmask.addr));
-  view.address = Dotted(info.ip.addr);
-  view.ip = view.address + "/" + prefix;
-  view.network = Dotted(info.ip.addr & info.netmask.addr) + "/" + prefix;
-  std::uint8_t mac[6] = {};
-  if (esp_netif_get_mac(netif, mac) == ESP_OK) {
-    char text[18];
-    std::snprintf(text, sizeof text, "%02x:%02x:%02x:%02x:%02x:%02x", mac[0],
-                  mac[1], mac[2], mac[3], mac[4], mac[5]);
-    view.mac = text;
-  }
-  return view;
-}
-
-// The Routes page: interfaces, routes and resolvers, the way net-router
-// publishes them on Linux (net.ifaces, net.routes, net.dns).
-void PublishRouting(Device* device, const iot::esp32_port::UplinkInfo& uplink) {
-  const IfaceView sta = ReadIface("WIFI_STA_DEF");
-  const bool router = iot::esp32_port::RouterRunning();
-  const IfaceView ap = router ? ReadIface("WIFI_AP_DEF") : IfaceView{};
-  std::vector<iot::IfaceEntry> ifaces{{"wlan0", sta.up, sta.ip, sta.mac}};
-  if (router) ifaces.push_back({"ap0", ap.up, ap.ip, ap.mac});
-  std::vector<iot::RouteEntry> routes;
-  if (uplink.up()) {
-    const IfaceView active = ReadIface(esp_netif_get_ifkey(uplink.netif));
-    routes.push_back({"default", uplink.gateway, uplink.name, "dhcp", "", ""});
-    routes.push_back(
-        {active.network, "", uplink.name, "kernel", "link", active.address});
-  }
-  if (ap.up) {
-    routes.push_back({ap.network, "", "ap0", "kernel", "link", ap.address});
-  }
-  device->store.Set({{"net.ifaces", nlohmann::json(ifaces).dump()},
-                     {"net.routes", nlohmann::json(routes).dump()},
-                     {"net.dns", uplink.dns}});
-}
-
 // Puts the Wi-Fi station state where the UI reads it (same keys as Linux).
-void PublishWifi(Device* device, const iot::esp32_port::UplinkInfo& uplink) {
+void PublishWifi(Device* device) {
   const auto info = iot::esp32_port::ReadWifi();
-  const char* const router_state =
-      iot::esp32_port::RouterRunning() ? "running" : "stopped";
   device->store.Set({
-      {"net.iface.active", uplink.name},
-      {"net.iface.active.ip", uplink.address},
       {"wifi.assoc.state", info.connected ? "connected" : "disconnected"},
       {"wifi.assoc.ssid", info.ssid},
       {"wifi.signal.rssi", info.rssi},
@@ -210,14 +143,45 @@ void PublishWifi(Device* device, const iot::esp32_port::UplinkInfo& uplink) {
       {"wifi.dhcp.mask", info.mask},
       {"wifi.dhcp.gateway", info.gateway},
       {"wifi.dhcp.dns", info.dns},
-      // The tasks that exist are the services; the Services page lists them.
-      {"services.ds.state", "running"},
-      {"services.httpd.state", "running"},
-      {"services.net.router.state", router_state},
-      {"services.lwm2m.client.state", "running"},
-      {"services.wifi.client.state", info.connected ? "running" : "stopped"},
   });
-  PublishRouting(device, uplink);
+}
+
+// The active uplink and the Routes page (net.ifaces, net.routes, net.dns, as
+// net-router publishes them on Linux), then the status of each bearer the
+// device has, active or not, so a standby bearer never shows stale values.
+void PublishUplink(Device* device, const iot::esp32_port::UplinkInfo& uplink) {
+  auto netifs = iot::esp32_port::ReadNetifs();
+  // The access point is listed only while it is in use.
+  if (!iot::esp32_port::RouterRunning()) {
+    netifs.erase(std::remove_if(netifs.begin(), netifs.end(),
+                                [](const iot::Netif& n) { return n.lan; }),
+                 netifs.end());
+  }
+  device->store.Set(
+      {{"net.iface.active", uplink.name},
+       {"net.iface.active.ip", uplink.address},
+       {"net.ifaces", nlohmann::json(iot::IfaceRows(netifs)).dump()},
+       {"net.routes",
+        nlohmann::json(iot::RouteRows(netifs, uplink.name, uplink.gateway))
+            .dump()},
+       {"net.dns", uplink.dns}});
+  for (const auto& netif : netifs) {
+    // Cellular and Ethernet add their publishers here with their drivers.
+    if (netif.name == "wlan0") PublishWifi(device);
+  }
+}
+
+// The tasks that exist are the services; the Services page lists them.
+void PublishServices(Device* device) {
+  const auto wifi = device->store.Get("wifi.assoc.state");
+  device->store.Set(
+      {{"services.ds.state", "running"},
+       {"services.httpd.state", "running"},
+       {"services.net.router.state",
+        iot::esp32_port::RouterRunning() ? "running" : "stopped"},
+       {"services.lwm2m.client.state", "running"},
+       {"services.wifi.client.state",
+        wifi && wifi->value == "connected" ? "running" : "stopped"}});
 }
 
 void RunCore(Device* device) {
@@ -291,7 +255,8 @@ void RunCore(Device* device) {
     iot::esp32_port::ApplyRouter(
         device->config.Value("services.net.router.enable") == true,
         access_point, device->firewall.Forwards());
-    PublishWifi(device, uplink);
+    PublishUplink(device, uplink);
+    PublishServices(device);
     std::map<std::string, iot::Value> readings{
         {"iot.heap.free", static_cast<std::int64_t>(esp_get_free_heap_size())},
         {"iot.heap.min",

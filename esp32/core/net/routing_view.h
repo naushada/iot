@@ -5,6 +5,7 @@
 #define ESP32_CORE_NET_ROUTING_VIEW_H_
 
 #include <string>
+#include <vector>
 
 #include "nlohmann/json.hpp"
 
@@ -27,6 +28,33 @@ struct RouteEntry {
   std::string scope;    ///< "link" for a connected network.
   std::string prefsrc;  ///< Source address for a connected network.
 };
+
+/// One network interface as the device reports it, whatever the bearer.
+struct Netif {
+  std::string name;     ///< "wlan0", "eth0", "wwan0" or "ap0".
+  bool lan{false};      ///< Hands out addresses, so it is never an uplink.
+  std::string address;  ///< "192.168.1.11"; empty while it has none.
+  std::string ip;       ///< Address with prefix length; empty if none.
+  std::string network;  ///< Network with prefix length; empty if none.
+  std::string mac;      ///< Colon-separated; empty if unknown.
+};
+
+/// @brief Builds net.ifaces: uplink interfaces first, then LAN ones. An
+/// interface without an address is DOWN and shows no MAC.
+/// @param netifs Every interface to list.
+/// @return One row per interface.
+std::vector<IfaceEntry> IfaceRows(const std::vector<Netif>& netifs);
+
+/// @brief Builds net.routes: the default route and connected network of the
+/// active uplink, then each addressed LAN network.
+/// @param netifs Every interface.
+/// @param active Name of the active uplink; empty if there is none.
+/// @param gateway Its default gateway.
+/// @return The routes. The default route's proto is "static" for cellular
+/// (PPP) and "dhcp" otherwise.
+std::vector<RouteEntry> RouteRows(const std::vector<Netif>& netifs,
+                                  const std::string& active,
+                                  const std::string& gateway);
 
 // The four names below are the ones nlohmann looks for.
 // NOLINTBEGIN(readability-identifier-naming)
