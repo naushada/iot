@@ -20,6 +20,7 @@ GPS and CAN are not built yet. Change these until we agree.
 | [12-m3-bringup.md](12-m3-bringup.md) | M3 on the ESP32 DevKit now, the ESP32-S3 later |
 | [13-flashing-and-verification.md](13-flashing-and-verification.md) | flashing commands (full, app, www) and where the verification logs are |
 | [14-diagnostics.md](14-diagnostics.md) | what production logs and counters must tell, and the debug build |
+| [15-design.md](15-design.md) | diagrams: components, web to core, startup and cloud connection |
 
 ## Decided
 
