@@ -40,6 +40,7 @@ add_library(core STATIC
     core/net/firewall_service.cc
     core/lwm2m/identity.cc
     core/net/mbedtls_channel.cc
+    core/net/routing_view.cc
     core/net/uplink.cc
     ${SHARED_SOURCES})
 target_include_directories(core PUBLIC
@@ -72,7 +73,9 @@ find_package(GTest REQUIRED)
 # The server halves are test doubles for the cloud.
 add_executable(core_test
     test/core_test.cc
+    test/data_store_test.cc
     test/firewall_test.cc
+    test/routing_view_test.cc
     test/stats_test.cc
     test/uplink_test.cc
     test/web_test.cc

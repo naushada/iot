@@ -17,9 +17,11 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "api.h"
 #include "config_service.h"
@@ -34,6 +36,7 @@
 #include "mbedtls_channel.h"
 #include "netif_uplink.h"
 #include "router.h"
+#include "routing_view.h"
 #include "runner_config.h"
 #include "server.h"
 #include "stats.h"
@@ -174,58 +177,47 @@ void PublishRouting(Device* device, const iot::esp32_port::UplinkInfo& uplink) {
   const IfaceView sta = ReadIface("WIFI_STA_DEF");
   const bool router = iot::esp32_port::RouterRunning();
   const IfaceView ap = router ? ReadIface("WIFI_AP_DEF") : IfaceView{};
-  auto iface = [](const char* name, const IfaceView& v) {
-    return std::string("{\"name\":\"") + name + "\",\"state\":\"" +
-           (v.up ? "UP" : "DOWN") + "\",\"ip\":\"" + v.ip + "\",\"mac\":\"" +
-           v.mac + "\"}";
-  };
-  std::string ifaces = "[" + iface("wlan0", sta);
-  if (router) ifaces += "," + iface("ap0", ap);
-  ifaces += "]";
-  std::string routes = "[";
+  std::vector<iot::IfaceEntry> ifaces{{"wlan0", sta.up, sta.ip, sta.mac}};
+  if (router) ifaces.push_back({"ap0", ap.up, ap.ip, ap.mac});
+  std::vector<iot::RouteEntry> routes;
   if (uplink.up()) {
     const IfaceView active = ReadIface(esp_netif_get_ifkey(uplink.netif));
-    routes += "{\"dst\":\"default\",\"gateway\":\"" + uplink.gateway +
-              "\",\"dev\":\"" + uplink.name + "\",\"proto\":\"dhcp\"},";
-    routes += "{\"dst\":\"" + active.network + "\",\"dev\":\"" + uplink.name +
-              "\",\"proto\":\"kernel\",\"scope\":\"link\",\"prefsrc\":\"" +
-              active.address + "\"}";
+    routes.push_back({"default", uplink.gateway, uplink.name, "dhcp", "", ""});
+    routes.push_back(
+        {active.network, "", uplink.name, "kernel", "link", active.address});
   }
   if (ap.up) {
-    routes += std::string(uplink.up() ? "," : "") + "{\"dst\":\"" + ap.network +
-              "\",\"dev\":\"ap0\",\"proto\":\"kernel\","
-              "\"scope\":\"link\",\"prefsrc\":\"" +
-              ap.address + "\"}";
+    routes.push_back({ap.network, "", "ap0", "kernel", "link", ap.address});
   }
-  routes += "]";
-  device->store.Set("net.ifaces", ifaces);
-  device->store.Set("net.routes", routes);
-  device->store.Set("net.dns", uplink.dns);
+  device->store.Set({{"net.ifaces", nlohmann::json(ifaces).dump()},
+                     {"net.routes", nlohmann::json(routes).dump()},
+                     {"net.dns", uplink.dns}});
 }
 
 // Puts the Wi-Fi station state where the UI reads it (same keys as Linux).
 void PublishWifi(Device* device, const iot::esp32_port::UplinkInfo& uplink) {
   const auto info = iot::esp32_port::ReadWifi();
-  auto& store = device->store;
-  store.Set("net.iface.active", uplink.name);
-  store.Set("net.iface.active.ip", uplink.address);
-  store.Set("wifi.assoc.state", info.connected ? "connected" : "disconnected");
-  store.Set("wifi.assoc.ssid", info.ssid);
-  store.Set("wifi.signal.rssi", info.rssi);
-  store.Set("wifi.dhcp.state", info.connected ? "bound" : "none");
-  store.Set("wifi.dhcp.ip", info.ip);
-  store.Set("wifi.dhcp.mask", info.mask);
-  store.Set("wifi.dhcp.gateway", info.gateway);
-  store.Set("wifi.dhcp.dns", info.dns);
+  const char* const router_state =
+      iot::esp32_port::RouterRunning() ? "running" : "stopped";
+  device->store.Set({
+      {"net.iface.active", uplink.name},
+      {"net.iface.active.ip", uplink.address},
+      {"wifi.assoc.state", info.connected ? "connected" : "disconnected"},
+      {"wifi.assoc.ssid", info.ssid},
+      {"wifi.signal.rssi", info.rssi},
+      {"wifi.dhcp.state", info.connected ? "bound" : "none"},
+      {"wifi.dhcp.ip", info.ip},
+      {"wifi.dhcp.mask", info.mask},
+      {"wifi.dhcp.gateway", info.gateway},
+      {"wifi.dhcp.dns", info.dns},
+      // The tasks that exist are the services; the Services page lists them.
+      {"services.ds.state", "running"},
+      {"services.httpd.state", "running"},
+      {"services.net.router.state", router_state},
+      {"services.lwm2m.client.state", "running"},
+      {"services.wifi.client.state", info.connected ? "running" : "stopped"},
+  });
   PublishRouting(device, uplink);
-  // The tasks that exist are the services; the Services page lists them.
-  store.Set("services.ds.state", "running");
-  store.Set("services.httpd.state", "running");
-  store.Set("services.net.router.state",
-            iot::esp32_port::RouterRunning() ? "running" : "stopped");
-  store.Set("services.lwm2m.client.state", "running");
-  store.Set("services.wifi.client.state",
-            info.connected ? "running" : "stopped");
 }
 
 void RunCore(Device* device) {
@@ -300,6 +292,10 @@ void RunCore(Device* device) {
         device->config.Value("services.net.router.enable") == true,
         access_point, device->firewall.Forwards());
     PublishWifi(device, uplink);
+    std::map<std::string, iot::Value> readings{
+        {"iot.heap.free", static_cast<std::int64_t>(esp_get_free_heap_size())},
+        {"iot.heap.min",
+         static_cast<std::int64_t>(esp_get_minimum_free_heap_size())}};
     // The flow list and the counters are built once a second.
     static auto flows_at = std::chrono::steady_clock::time_point{};
     const auto now = std::chrono::steady_clock::now();
@@ -313,20 +309,16 @@ void RunCore(Device* device) {
                    static_cast<std::int64_t>(esp_get_free_heap_size()));
       iot::StatSet("heap.min",
                    static_cast<std::int64_t>(esp_get_minimum_free_heap_size()));
-      device->store.Set("iot.stats", iot::StatsJson());
-      device->store.Set("net.nat.flows",
-                        iot::esp32_port::RouterRunning()
-                            ? iot::esp32_port::ClientFlowsJson()
-                            : std::string("[]"));
-      device->store.Set("wifi.ap.clients",
-                        iot::esp32_port::RouterRunning()
-                            ? iot::esp32_port::AccessPointClientsJson()
-                            : std::string("[]"));
+      readings.insert(
+          {{"iot.stats", iot::StatsJson()},
+           {"net.nat.flows", iot::esp32_port::RouterRunning()
+                                 ? iot::esp32_port::ClientFlowsJson()
+                                 : std::string("[]")},
+           {"wifi.ap.clients", iot::esp32_port::RouterRunning()
+                                   ? iot::esp32_port::AccessPointClientsJson()
+                                   : std::string("[]")}});
     }
-    device->store.Set("iot.heap.free",
-                      static_cast<int>(esp_get_free_heap_size()));
-    device->store.Set("iot.heap.min",
-                      static_cast<int>(esp_get_minimum_free_heap_size()));
+    device->store.Set(readings);
     if (const auto line = device->to_core.Pop(std::chrono::milliseconds(100))) {
       server.Handle(*line);
     }

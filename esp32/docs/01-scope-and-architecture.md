@@ -67,7 +67,10 @@ store that keeps the same model:
 
 - A module **publishes** by setting a key. Others **subscribe** to the keys they
   need. Modules do not call each other.
-- Subscribers are notified as soon as the key is set. There is no timer or batch.
+- Subscribers are notified as soon as the key is set. There is no timer and no
+  delay.
+- A module may set several keys in one call. They are written together, with one
+  timestamp, and subscribers are then told of each changed key.
 - By default a notification is sent only when the value changes, as `ds-server`
   does today. A key marked `notify = "every"` (periodic readings) is sent on every
   publish.

@@ -35,6 +35,7 @@ idf_component_register(
         ${ESP32_DIR}/core/net/firewall.cc
         ${ESP32_DIR}/core/net/firewall_service.cc
         ${ESP32_DIR}/core/net/mbedtls_channel.cc
+        ${ESP32_DIR}/core/net/routing_view.cc
         ${ESP32_DIR}/core/net/uplink.cc
         ${ESP32_DIR}/web/api.cc
         ${ESP32_DIR}/web/core_link.cc
