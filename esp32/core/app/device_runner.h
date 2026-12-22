@@ -22,6 +22,9 @@ namespace iot {
 struct RunnerConfig {
   /// Identity, bootstrap server and key.
   DeviceConfig device;
+  /// The uplink in use ("wlan0 192.168.1.11"); empty where the platform does
+  /// not track it. The session's socket is bound to it.
+  std::string uplink;
 
   /// @brief Compares the parts that need a new session.
   /// @param other Value to compare with.

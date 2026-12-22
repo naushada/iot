@@ -18,7 +18,7 @@ set(SHARED_SOURCES
 
 idf_component_register(
     SRCS
-        main.cc line_queue.cc wifi.cc
+        main.cc line_queue.cc netif_uplink.cc wifi.cc
         ${ESP32_DIR}/core/app/device_runner.cc
         ${ESP32_DIR}/core/app/runner_config.cc
         ${ESP32_DIR}/core/config/config_service.cc
@@ -35,6 +35,7 @@ idf_component_register(
         ${ESP32_DIR}/core/net/firewall.cc
         ${ESP32_DIR}/core/net/firewall_service.cc
         ${ESP32_DIR}/core/net/mbedtls_channel.cc
+        ${ESP32_DIR}/core/net/uplink.cc
         ${ESP32_DIR}/web/api.cc
         ${ESP32_DIR}/web/core_link.cc
         ${ESP32_DIR}/ports/posix/http_server.cc

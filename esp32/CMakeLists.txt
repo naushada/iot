@@ -40,6 +40,7 @@ add_library(core STATIC
     core/net/firewall_service.cc
     core/lwm2m/identity.cc
     core/net/mbedtls_channel.cc
+    core/net/uplink.cc
     ${SHARED_SOURCES})
 target_include_directories(core PUBLIC
     core/app core/compat core/config core/lwm2m core/net core/protocol
@@ -73,6 +74,7 @@ add_executable(core_test
     test/core_test.cc
     test/firewall_test.cc
     test/stats_test.cc
+    test/uplink_test.cc
     test/web_test.cc
     ${APPS}/src/lwm2m_bootstrap_server.cpp
     ${APPS}/src/lwm2m_registration_server.cpp)
