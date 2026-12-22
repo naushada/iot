@@ -318,6 +318,32 @@ void SetAccessPoint(bool on, const AccessPointConfig& setup) {
   ESP_LOGW(kTag, "access point \"%s\" (router on)", name.c_str());
 }
 
+std::string AccessPointClientsJson() {
+  wifi_sta_list_t joined = {};
+  esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  if (ap == nullptr || esp_wifi_ap_get_sta_list(&joined) != ESP_OK ||
+      joined.num <= 0) {
+    return "[]";
+  }
+  std::vector<esp_netif_pair_mac_ip_t> pairs(joined.num);
+  for (int i = 0; i < joined.num; ++i) {
+    std::memcpy(pairs[i].mac, joined.sta[i].mac, sizeof pairs[i].mac);
+  }
+  const bool leased = esp_netif_dhcps_get_clients_by_mac(
+                          ap, joined.num, pairs.data()) == ESP_OK;
+  nlohmann::json list = nlohmann::json::array();
+  for (const auto& pair : pairs) {
+    char mac[18];
+    std::snprintf(mac, sizeof mac, "%02x:%02x:%02x:%02x:%02x:%02x", pair.mac[0],
+                  pair.mac[1], pair.mac[2], pair.mac[3], pair.mac[4],
+                  pair.mac[5]);
+    list.push_back(
+        {{"mac", mac},
+         {"ip", leased && pair.ip.addr != 0 ? Dotted(pair.ip) : ""}});
+  }
+  return list.dump();
+}
+
 std::string ScanWifi(int max_results) {
   wifi_scan_config_t config = {};
   config.show_hidden = true;

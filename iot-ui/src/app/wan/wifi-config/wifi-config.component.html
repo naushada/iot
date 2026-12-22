@@ -37,36 +37,6 @@
       </clr-input-container>
     </div>
 
-    <ng-container *ngIf="esp32">
-      <h4 style="margin-top:24px;">Access Point</h4>
-      <p style="color:#666;margin:0 0 12px 0;">
-        The network the device hosts while the router is on (Services). Clients
-        get addresses from the device's /24; an address that is not private or
-        that overlaps the uplink is refused.
-      </p>
-      <div class="form-grid">
-        <clr-input-container>
-          <label>Name (SSID)</label>
-          <input clrInput [disabled]="!isAdmin" [(ngModel)]="ap.ssid" [ngModelOptions]="{standalone: true}" placeholder="iot-&lt;mac&gt;" />
-          <clr-control-helper>Empty: iot-&lt;mac&gt;</clr-control-helper>
-          <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.ssid"></app-ds-hint></clr-control-helper>
-        </clr-input-container>
-        <clr-input-container>
-          <label>Password</label>
-          <input clrInput type="password" [disabled]="!isAdmin" [(ngModel)]="ap.psk" [ngModelOptions]="{standalone: true}" placeholder="unchanged" autocomplete="new-password" />
-          <clr-control-helper>8–63 characters; empty: unchanged</clr-control-helper>
-          <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.psk"></app-ds-hint></clr-control-helper>
-        </clr-input-container>
-        <clr-input-container>
-          <label>Address</label>
-          <input clrInput [disabled]="!isAdmin" [(ngModel)]="ap.ip" [ngModelOptions]="{standalone: true}" placeholder="10.20.0.1" />
-          <clr-control-helper>Device address; clients use the rest of its /24</clr-control-helper>
-          <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.ip"></app-ds-hint></clr-control-helper>
-        </clr-input-container>
-        <div></div>
-      </div>
-    </ng-container>
-
     <h4 style="margin-top:24px;">Saved Networks</h4>
     <clr-datagrid>
       <clr-dg-column>SSID</clr-dg-column>

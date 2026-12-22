@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { Router } from '@angular/router';
 import { HttpsvcService } from '../../common/httpsvc.service';
 import { SessionService } from '../../common/session.service';
@@ -15,7 +16,8 @@ import { StatusSnapshot, fmtDuration } from '../../common/app-globals';
   templateUrl: './main.component.html',
   styleUrls: ['./main.component.scss']
 })
-export class MainComponent {
+export class MainComponent implements OnDestroy {
+  private statusSub?: Subscription;
   selectedMenu = 'dashboard';
   selectedSubNav = '';      // active in-page tab within the section ('' = first)
   today = new Date().toLocaleDateString('en-US', {
@@ -34,6 +36,7 @@ export class MainComponent {
     { id: 'vpn',       label: 'VPN',       svg: 'assets/icons/vpn.svg' },
     { id: 'http',      label: 'HTTP',      svg: 'assets/icons/http.svg' },
     { id: 'wan',       label: 'WAN',       svg: 'assets/icons/wan.svg' },
+    { id: 'lan',       label: 'LAN',       svg: 'assets/icons/lan.svg' },
     { id: 'sensors',   label: 'Sensors',   svg: 'assets/icons/sensor.svg' },
     { id: 'vehicle',   label: 'Vehicle',   svg: 'assets/icons/vehicle.svg' },
     { id: 'mqtt',      label: 'MQTT',      svg: 'assets/icons/mqtt.svg' },
@@ -89,6 +92,9 @@ export class MainComponent {
     // config page paints instantly, and start watching for live changes.
     this.ds.prefetchAll();
     this.ds.startWatch();
+    // The top bar follows the shared status long-poll, so a change on the
+    // device (LwM2M registering, the uplink) shows without a reload.
+    this.statusSub = this.ds.observeStatus().subscribe((s) => { this.status = s; });
     this.refreshStatus();
     // Running release version (written to ds by iot-httpd at startup).
     this.http.dbGet(['iot.version']).subscribe({
@@ -103,6 +109,8 @@ export class MainComponent {
       this.shellEnabled = v === true || v === 'true';
     });
   }
+
+  ngOnDestroy(): void { this.statusSub?.unsubscribe(); }
 
   onMenuSelect(menuId: string): void {
     this.selectedMenu = menuId;

@@ -17,6 +17,7 @@ import { VpnConfigComponent } from './vpn/vpn-config/vpn-config.component';
 import { VpnStatusComponent } from './vpn/vpn-status/vpn-status.component';
 
 import { WanSubmenuComponent } from './wan/wan-submenu/wan-submenu.component';
+import { LanComponent } from './lan/lan.component';
 import { WifiConfigComponent } from './wan/wifi-config/wifi-config.component';
 import { WifiScanComponent } from './wan/wifi-scan/wifi-scan.component';
 import { IfacePriorityComponent } from './wan/iface-priority/iface-priority.component';
@@ -64,7 +65,7 @@ import { DsDebugDirective } from '../common/ds-debug.directive';
     DashboardComponent,
     StatusBadgeComponent,
     VpnSubmenuComponent, VpnConfigComponent, VpnStatusComponent,
-    WanSubmenuComponent, WifiConfigComponent, WifiScanComponent, IfacePriorityComponent,
+    LanComponent, WanSubmenuComponent, WifiConfigComponent, WifiScanComponent, IfacePriorityComponent,
     CellularStatusComponent, CellularConfigComponent,
     SensorsSubmenuComponent, SensorsStatusComponent, GpsStatusComponent,
     VehicleStatusComponent, MqttConfigComponent, DdnsConfigComponent,

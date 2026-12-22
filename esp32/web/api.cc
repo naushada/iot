@@ -187,7 +187,7 @@ Response Api::Status(const std::string& role) {
       std::chrono::steady_clock::now() - started_);
   nlohmann::json body = {{"ok", true}, {"lwm2m", lwm2m}};
   for (const char* section : {"vpn", "wifi", "wan", "routing", "services",
-                              "cloud", "update", "diag"}) {
+                              "cloud", "update", "diag", "lan"}) {
     body[section] = nlohmann::json::object();
   }
   // Same key and field names as the Linux device's /status.
@@ -208,6 +208,7 @@ Response Api::Status(const std::string& role) {
       {"net.iface.active", "wan", "active_iface"},
       {"net.state", "routing", "state"},
       {"net.nat.flows", "routing", "nat_flows"},
+      {"wifi.ap.clients", "lan", "clients"},
       {"net.routes", "routing", "routes"},
       {"net.ifaces", "routing", "ifaces"},
       {"net.dns", "routing", "dns"},

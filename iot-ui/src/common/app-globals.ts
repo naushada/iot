@@ -21,6 +21,8 @@ export interface StatusSnapshot {
   wifi:     WifiStatus;
   wan:      WanStatus;
   routing:  RoutingStatus;
+  /// ESP32 only: JSON array of LanClient (wifi.ap.clients).
+  lan?:     { clients?: string };
   /// ESP32 diagnostics: a JSON object of counters and last-error notes.
   diag?:    { stats?: string };
   services: ServicesStatus;
@@ -105,6 +107,12 @@ export interface RoutingStatus {
   ifaces?: IfaceEntry[] | string;
   dns?: string;          // comma-joined resolvers from /etc/resolv.conf
   nat_flows?: string;    // ESP32: JSON array of NatFlow (net.nat.flows)
+}
+
+/// One client joined to the device's access point (ESP32 only).
+export interface LanClient {
+  mac: string;
+  ip: string;
 }
 
 /// One client connection through the device's NAT (ESP32 only).

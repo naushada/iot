@@ -15,8 +15,6 @@ import { environment } from '../../../environments/environment';
 export class WifiConfigComponent implements OnInit, OnDestroy {
   form: FormGroup;
   networks: WifiNetwork[] = [];
-  // ESP32 access point; the key is write-only, so blank means unchanged.
-  ap = { ip: '10.20.0.1', ssid: '', psk: '' };
   saving = false; msg = '';
   // The ESP32 joins networks itself: only the saved list applies to it.
   readonly esp32 = environment.device === 'esp32';
@@ -24,7 +22,7 @@ export class WifiConfigComponent implements OnInit, OnDestroy {
   private readonly KEYS = [
     'wifi.iface', 'wifi.wpa.path', 'wifi.ctrl.dir',
     'wifi.scan.interval.sec', 'wifi.scan.max.results',
-    'wifi.dhcp.client', 'wifi.networks', 'wifi.ap.ip', 'wifi.ap.ssid',
+    'wifi.dhcp.client', 'wifi.networks',
   ];
 
     get isAdmin(): boolean { return this.session.canEdit; }
@@ -65,10 +63,6 @@ export class WifiConfigComponent implements OnInit, OnDestroy {
       dhcp_client:      d['wifi.dhcp.client']       ?? this.form.value.dhcp_client,
       networks_json:    d['wifi.networks']          ?? this.form.value.networks_json,
     });
-    if (!this.form.dirty) {
-      this.ap.ip = (d['wifi.ap.ip'] as string) || this.ap.ip;
-      this.ap.ssid = (d['wifi.ap.ssid'] as string) ?? this.ap.ssid;
-    }
     try { this.networks = JSON.parse(this.form.get('networks_json')!.value || '[]'); }
     catch { this.networks = []; }
   }
@@ -92,11 +86,6 @@ export class WifiConfigComponent implements OnInit, OnDestroy {
       { key: 'wifi.dhcp.client',         value: v.dhcp_client },
     ];
     settings.push({ key: 'wifi.networks', value: v.networks_json });
-    if (this.esp32) {
-      settings.push({ key: 'wifi.ap.ip', value: this.ap.ip.trim() });
-      settings.push({ key: 'wifi.ap.ssid', value: this.ap.ssid.trim() });
-      if (this.ap.psk) settings.push({ key: 'wifi.ap.psk', value: this.ap.psk });
-    }
     this.ds.write(settings).subscribe({
       next: (r) => { this.saving = false; if(r.ok) this.toast.success('WiFi config saved'); else this.toast.error(r.err||'Save failed'); },
       error: () => { this.saving = false; this.toast.error('Save failed'); }
