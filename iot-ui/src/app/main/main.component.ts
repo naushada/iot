@@ -55,6 +55,7 @@ export class MainComponent implements OnDestroy {
   dragId = '';   // id of the menu being dragged ('' = none)
 
   version = '';                         // running release (iot.version)
+  serial = '';                          // device serial (iot.serial)
   shellEnabled = false;                 // http.shell.enabled (gates Terminal)
 
   get isAdmin(): boolean { return this.session.isAdmin; }
@@ -97,11 +98,16 @@ export class MainComponent implements OnDestroy {
     this.statusSub = this.ds.observeStatus().subscribe((s) => { this.status = s; });
     this.refreshStatus();
     // Running release version (written to ds by iot-httpd at startup).
-    this.http.dbGet(['iot.version']).subscribe({
+    this.http.dbGet(['iot.version', 'iot.serial']).subscribe({
       next: (r) => {
-        if (r.ok && r.data) this.version = String((r.data as Record<string, unknown>)['iot.version'] || '');
+        if (!r.ok || !r.data) return;
+        const d = r.data as Record<string, unknown>;
+        this.version = String(d['iot.version'] || '');
+        this.serial = String(d['iot.serial'] || '');
       }
     });
+    // Commissioning can set the serial while the page is open.
+    this.ds.observe('iot.serial').subscribe((v) => { if (v) this.serial = String(v); });
     // Terminal availability: observe http.shell.enabled off the shared store
     // (prefetched in ALL_KEYS) so toggling it on the HTTP Config page shows /
     // hides the Terminal sidebar item live, without a reload.

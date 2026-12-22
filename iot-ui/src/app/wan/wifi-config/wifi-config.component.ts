@@ -16,6 +16,7 @@ export class WifiConfigComponent implements OnInit, OnDestroy {
   form: FormGroup;
   networks: WifiNetwork[] = [];
   saving = false; msg = '';
+  private connectedSsid = '';   // ESP32: the network the station is on.
   // The ESP32 joins networks itself: only the saved list applies to it.
   readonly esp32 = environment.device === 'esp32';
   private sub = new Subscription();
@@ -45,10 +46,21 @@ export class WifiConfigComponent implements OnInit, OnDestroy {
     // then stay live off the appglobal store. Re-apply only while the form is
     // pristine so a late prefetch fills the fields without clobbering edits.
     this.applyData(this.ds.snapshot());
+    this.sub.add(this.ds.observeStatus().subscribe((s) => {
+      this.connectedSsid = s.wifi?.state === 'connected' ? s.wifi.ssid || '' : '';
+    }));
     for (const k of this.KEYS)
       this.sub.add(this.ds.observe(k).subscribe(() => {
         if (!this.form.dirty) this.applyData(this.ds.snapshot());
       }));
+  }
+
+  /// The ESP32 can be on the network built into its firmware, which is not in
+  /// the saved list. Shown read-only, so the page does not look disconnected;
+  /// '' when the connected network is a saved one.
+  get builtinSsid(): string {
+    const saved = this.networks.some(n => n.ssid === this.connectedSsid);
+    return this.esp32 && !saved ? this.connectedSsid : '';
   }
 
   ngOnDestroy(): void { this.sub.unsubscribe(); }

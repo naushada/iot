@@ -105,7 +105,10 @@
            sha256(endpoint) derivation won't match). When enabled the device
            uses the values below VERBATIM for the bootstrap DTLS handshake.
            DM (Device Management) config is unaffected. Key is write-only. -->
-      <div style="margin-top:24px;border-top:1px solid #ccc;padding-top:16px;">
+      <!-- This card is outside the <form> above, so it names the group itself;
+           without it formControlName throws and the checkbox is not bound. -->
+      <div [formGroup]="serverForm"
+           style="margin-top:24px;border-top:1px solid #ccc;padding-top:16px;">
         <!-- Plain markup, not clr-checkbox-container: a permanent
              clr-control-helper inside that container broke its grid (label
              and a stray empty box side by side). -->
