@@ -85,6 +85,9 @@
       </ng-container>
 
       <!-- WAN -->
+      <app-lan *ngIf="selectedMenu==='lan'"></app-lan>
+
+      <!-- WAN -->
       <ng-container *ngIf="selectedMenu==='wan'">
         <app-wan-submenu (nav)="onSubNavSelect($event)"></app-wan-submenu>
         <div class="content-area">

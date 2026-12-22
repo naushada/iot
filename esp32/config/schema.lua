@@ -47,6 +47,7 @@ return {
     ["iot.heap.min"]        = { type = "integer", volatile = true },
     ["wifi.scan.results"]   = { type = "string", volatile = true },
     ["net.nat.flows"]       = { type = "string", volatile = true },
+    ["wifi.ap.clients"]     = { type = "string", volatile = true },
     ["net.routes"]          = { type = "string", volatile = true },
     ["net.ifaces"]          = { type = "string", volatile = true },
     ["net.dns"]             = { type = "string", volatile = true },

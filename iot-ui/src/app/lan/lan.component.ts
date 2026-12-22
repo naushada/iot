@@ -1,0 +1,164 @@
+import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { HttpsvcService } from '../../common/httpsvc.service';
+import { DataStoreService } from '../../common/datastore.service';
+import { SessionService } from '../../common/session.service';
+import { ToastService } from '../../common/toast.service';
+import { IfaceEntry, LanClient } from '../../common/app-globals';
+
+/// LAN (ESP32 only): the device's own access point, its settings and the
+/// clients that have joined it. The uplinks are on the WAN pages.
+/// Clarity clr-datagrid (Project Rule 4), 4-column form grid (Rule 5).
+@Component({
+  selector: 'app-lan',
+  template: `
+    <div class="page">
+      <h3>LAN</h3>
+
+      <h4>Access Point</h4>
+      <p class="note">
+        The network the device hosts. Clients get addresses from its /24 and
+        share the uplink. An address that is not private or that overlaps the
+        uplink is refused. Turning it off disconnects its clients.
+      </p>
+      <div class="form-grid">
+        <clr-checkbox-container>
+          <label>Access Point</label>
+          <clr-checkbox-wrapper>
+            <input type="checkbox" clrCheckbox [disabled]="!isAdmin" [(ngModel)]="ap.enable" />
+            <label>Enabled</label>
+          </clr-checkbox-wrapper>
+          <clr-control-helper *dsDebug><app-ds-hint key="services.net.router.enable"></app-ds-hint></clr-control-helper>
+        </clr-checkbox-container>
+        <clr-input-container>
+          <label>Name (SSID)</label>
+          <input clrInput [disabled]="!isAdmin" [(ngModel)]="ap.ssid" placeholder="iot-&lt;mac&gt;" />
+          <clr-control-helper>Empty: iot-&lt;mac&gt;</clr-control-helper>
+          <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.ssid"></app-ds-hint></clr-control-helper>
+        </clr-input-container>
+        <clr-input-container>
+          <label>Password</label>
+          <input clrInput type="password" [disabled]="!isAdmin" [(ngModel)]="ap.psk" placeholder="unchanged" autocomplete="new-password" />
+          <clr-control-helper>8–63 characters; empty: unchanged</clr-control-helper>
+          <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.psk"></app-ds-hint></clr-control-helper>
+        </clr-input-container>
+        <clr-input-container>
+          <label>Address</label>
+          <input clrInput [disabled]="!isAdmin" [(ngModel)]="ap.ip" placeholder="10.20.0.1" />
+          <clr-control-helper>Device address; clients use the rest of its /24</clr-control-helper>
+          <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.ip"></app-ds-hint></clr-control-helper>
+        </clr-input-container>
+      </div>
+      <div *ngIf="isAdmin">
+        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="save()">{{ saving ? 'Saving…' : 'Save' }}</button>
+      </div>
+
+      <h4>Networks</h4>
+      <clr-datagrid>
+        <clr-dg-column>Name (SSID)</clr-dg-column>
+        <clr-dg-column>Address</clr-dg-column>
+        <clr-dg-column>Security</clr-dg-column>
+        <clr-dg-column>Clients</clr-dg-column>
+        <clr-dg-column>State</clr-dg-column>
+        <clr-dg-row>
+          <clr-dg-cell>{{ name }}</clr-dg-cell>
+          <clr-dg-cell>{{ address }}</clr-dg-cell>
+          <clr-dg-cell>WPA2-PSK</clr-dg-cell>
+          <clr-dg-cell>{{ clients.length }}</clr-dg-cell>
+          <clr-dg-cell><app-status-badge [label]="up ? 'up' : 'off'" [state]="up ? 'connected' : 'disconnected'"></app-status-badge></clr-dg-cell>
+        </clr-dg-row>
+        <clr-dg-footer>1 network</clr-dg-footer>
+      </clr-datagrid>
+
+      <h4>Connected Clients <app-ds-hint *dsDebug key="wifi.ap.clients"></app-ds-hint></h4>
+      <clr-datagrid>
+        <clr-dg-column>MAC</clr-dg-column>
+        <clr-dg-column>IP Address</clr-dg-column>
+        <clr-dg-placeholder>No client has joined the access point.</clr-dg-placeholder>
+        <clr-dg-row *clrDgItems="let c of clients">
+          <clr-dg-cell>{{ c.mac }}</clr-dg-cell>
+          <clr-dg-cell>{{ c.ip || '—' }}</clr-dg-cell>
+        </clr-dg-row>
+        <clr-dg-footer>{{ clients.length }} client{{ clients.length === 1 ? '' : 's' }}</clr-dg-footer>
+      </clr-datagrid>
+    </div>
+  `,
+  styles: [`
+    .page { padding: 24px; }
+    h3 { font-size: 16px; font-weight: 600; color: #333; margin: 0 0 20px 0; }
+    h4 { margin-top: 24px; }
+    .note { margin: 0 0 12px 0; color: #666; }
+  `]
+})
+export class LanComponent implements OnInit, OnDestroy {
+  // The key is write-only, so a blank password means unchanged.
+  ap = { enable: false, ip: '10.20.0.1', ssid: '', psk: '' };
+  loaded = false;   // Saving before the values are read would overwrite them.
+  saving = false;
+  clients: LanClient[] = [];
+  up = false;
+  address = '—';
+  private apMac = '';
+  private savedSsid = '';
+  private sub = new Subscription();
+
+  get isAdmin(): boolean { return this.session.isAdmin; }
+
+  /// The name the access point goes by: the saved one, else "iot-<mac>".
+  get name(): string {
+    if (this.savedSsid) return this.savedSsid;
+    return this.apMac ? 'iot-' + this.apMac.split(':').slice(3).join('') : 'iot-<mac>';
+  }
+
+  constructor(private http: HttpsvcService, private ds: DataStoreService,
+              private session: SessionService, private toast: ToastService) {}
+
+  ngOnInit(): void {
+    this.http.dbGet(['services.net.router.enable', 'wifi.ap.ip', 'wifi.ap.ssid']).subscribe({
+      next: (r) => {
+        if (!r.ok || !r.data) return;
+        const d = r.data as Record<string, unknown>;
+        this.ap.enable = d['services.net.router.enable'] === true;
+        this.ap.ip = (d['wifi.ap.ip'] as string) || this.ap.ip;
+        this.ap.ssid = this.savedSsid = (d['wifi.ap.ssid'] as string) || '';
+        this.loaded = true;
+      }
+    });
+    this.sub.add(this.ds.observeStatus().subscribe((s) => {
+      this.clients = this.list<LanClient>(s.lan?.clients);
+      const ap = this.list<IfaceEntry>(s.routing?.ifaces).find(i => i.name === 'ap0');
+      this.up = ap?.state === 'UP';
+      this.address = ap?.ip || '—';
+      this.apMac = ap?.mac || this.apMac;
+    }));
+  }
+
+  ngOnDestroy(): void { this.sub.unsubscribe(); }
+
+  private list<T>(value: unknown): T[] {
+    try {
+      const parsed = typeof value === 'string' ? JSON.parse(value) : value;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  }
+
+  save(): void {
+    this.saving = true;
+    const settings: { key: string; value: unknown }[] = [
+      { key: 'services.net.router.enable', value: this.ap.enable },
+      { key: 'wifi.ap.ip', value: this.ap.ip.trim() },
+      { key: 'wifi.ap.ssid', value: this.ap.ssid.trim() },
+    ];
+    if (this.ap.psk) settings.push({ key: 'wifi.ap.psk', value: this.ap.psk });
+    this.ds.write(settings).subscribe({
+      next: (r) => {
+        this.saving = false;
+        if (!r.ok) { this.toast.error(r.err || 'Save failed'); return; }
+        this.savedSsid = this.ap.ssid.trim();
+        this.ap.psk = '';
+        this.toast.success('LAN config saved');
+      },
+      error: () => { this.saving = false; this.toast.error('Save failed'); }
+    });
+  }
+}

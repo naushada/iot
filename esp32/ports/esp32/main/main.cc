@@ -318,6 +318,10 @@ void RunCore(Device* device) {
                         iot::esp32_port::RouterRunning()
                             ? iot::esp32_port::ClientFlowsJson()
                             : std::string("[]"));
+      device->store.Set("wifi.ap.clients",
+                        iot::esp32_port::RouterRunning()
+                            ? iot::esp32_port::AccessPointClientsJson()
+                            : std::string("[]"));
     }
     device->store.Set("iot.heap.free",
                       static_cast<int>(esp_get_free_heap_size()));

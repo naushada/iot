@@ -68,6 +68,11 @@ struct AccessPointConfig {
 /// @param config Name, key and address of the access point; used when on.
 void SetAccessPoint(bool on, const AccessPointConfig& config);
 
+/// @brief Lists the clients joined to the access point.
+/// @return A JSON array of {"mac","ip"} ("ip" empty until the DHCP lease), or
+/// "[]" when the access point is off.
+std::string AccessPointClientsJson();
+
 /// @brief Scans for networks; blocks for about two seconds.
 /// @param max_results Most networks to report, strongest first.
 /// @return A JSON array of {"ssid","bssid","signal","flags"}, or "[]" when the
