@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "lwip_hook.h"
+#include "netif_uplink.h"
 #include "wifi.h"
 
 namespace iot::esp32_port {
@@ -55,21 +56,23 @@ std::string Refuse(const std::string& text) {
   const std::uint32_t host = lwip_ntohl(ap.addr);
   if (!Private(host)) return "not a private address";
   if ((host & 0xFF) == 0 || (host & 0xFF) == 255) return "network or broadcast";
-  esp_netif_t* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
-  esp_netif_ip_info_t uplink = {};
-  if (sta != nullptr && esp_netif_get_ip_info(sta, &uplink) == ESP_OK &&
-      uplink.ip.addr != 0 &&
-      ((uplink.ip.addr ^ ap.addr) & uplink.netmask.addr & 0x00FFFFFF) == 0) {
+  const UplinkInfo active = ReadUplink();
+  ip4_addr_t address = {};
+  ip4_addr_t mask = {};
+  if (active.up() && ip4addr_aton(active.address.c_str(), &address) &&
+      ip4addr_aton(active.netmask.c_str(), &mask) &&
+      ((address.addr ^ ap.addr) & mask.addr & 0x00FFFFFF) == 0) {
     return "overlaps the uplink network";
   }
   return "";
 }
 
-std::uint32_t StationAddress() {
-  esp_netif_t* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
-  esp_netif_ip_info_t ip = {};
-  if (sta == nullptr || esp_netif_get_ip_info(sta, &ip) != ESP_OK) return 0;
-  return ip.ip.addr;
+// The uplink's address, which forwarded ports listen on; 0 while there is none.
+std::uint32_t UplinkAddress() {
+  const UplinkInfo active = ReadUplink();
+  ip4_addr_t address = {};
+  if (!active.up() || !ip4addr_aton(active.address.c_str(), &address)) return 0;
+  return address.addr;
 }
 
 void Remove(const std::vector<Map>& maps) {
@@ -137,7 +140,7 @@ void ApplyRouter(bool enabled, const AccessPointConfig& ap_config,
   if (!g_on) return;
 
   std::vector<Map> wanted;
-  const std::uint32_t station = StationAddress();
+  const std::uint32_t station = UplinkAddress();
   for (const auto& rule : forwards) {
     ip4_addr_t target = {};
     if (station == 0 || !ip4addr_aton(rule.to_ip.c_str(), &target) ||

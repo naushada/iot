@@ -32,6 +32,7 @@
 #include "log.h"
 #include "lwip_hook.h"
 #include "mbedtls_channel.h"
+#include "netif_uplink.h"
 #include "router.h"
 #include "runner_config.h"
 #include "server.h"
@@ -169,7 +170,7 @@ IfaceView ReadIface(const char* key) {
 
 // The Routes page: interfaces, routes and resolvers, the way net-router
 // publishes them on Linux (net.ifaces, net.routes, net.dns).
-void PublishRouting(Device* device, const iot::esp32_port::WifiInfo& info) {
+void PublishRouting(Device* device, const iot::esp32_port::UplinkInfo& uplink) {
   const IfaceView sta = ReadIface("WIFI_STA_DEF");
   const bool router = iot::esp32_port::RouterRunning();
   const IfaceView ap = router ? ReadIface("WIFI_AP_DEF") : IfaceView{};
@@ -182,16 +183,16 @@ void PublishRouting(Device* device, const iot::esp32_port::WifiInfo& info) {
   if (router) ifaces += "," + iface("ap0", ap);
   ifaces += "]";
   std::string routes = "[";
-  if (sta.up) {
-    routes += "{\"dst\":\"default\",\"gateway\":\"" + info.gateway +
-              "\",\"dev\":\"wlan0\",\"proto\":\"dhcp\"},";
-    routes += "{\"dst\":\"" + sta.network +
-              "\",\"dev\":\"wlan0\",\"proto\":\"kernel\","
-              "\"scope\":\"link\",\"prefsrc\":\"" +
-              sta.address + "\"}";
+  if (uplink.up()) {
+    const IfaceView active = ReadIface(esp_netif_get_ifkey(uplink.netif));
+    routes += "{\"dst\":\"default\",\"gateway\":\"" + uplink.gateway +
+              "\",\"dev\":\"" + uplink.name + "\",\"proto\":\"dhcp\"},";
+    routes += "{\"dst\":\"" + active.network + "\",\"dev\":\"" + uplink.name +
+              "\",\"proto\":\"kernel\",\"scope\":\"link\",\"prefsrc\":\"" +
+              active.address + "\"}";
   }
   if (ap.up) {
-    routes += std::string(sta.up ? "," : "") + "{\"dst\":\"" + ap.network +
+    routes += std::string(uplink.up() ? "," : "") + "{\"dst\":\"" + ap.network +
               "\",\"dev\":\"ap0\",\"proto\":\"kernel\","
               "\"scope\":\"link\",\"prefsrc\":\"" +
               ap.address + "\"}";
@@ -199,15 +200,15 @@ void PublishRouting(Device* device, const iot::esp32_port::WifiInfo& info) {
   routes += "]";
   device->store.Set("net.ifaces", ifaces);
   device->store.Set("net.routes", routes);
-  device->store.Set("net.dns", info.dns);
+  device->store.Set("net.dns", uplink.dns);
 }
 
 // Puts the Wi-Fi station state where the UI reads it (same keys as Linux).
-void PublishWifi(Device* device) {
+void PublishWifi(Device* device, const iot::esp32_port::UplinkInfo& uplink) {
   const auto info = iot::esp32_port::ReadWifi();
   auto& store = device->store;
-  store.Set("net.iface.active", info.connected ? "wlan0" : "");
-  store.Set("net.iface.active.ip", info.ip);
+  store.Set("net.iface.active", uplink.name);
+  store.Set("net.iface.active.ip", uplink.address);
   store.Set("wifi.assoc.state", info.connected ? "connected" : "disconnected");
   store.Set("wifi.assoc.ssid", info.ssid);
   store.Set("wifi.signal.rssi", info.rssi);
@@ -216,7 +217,7 @@ void PublishWifi(Device* device) {
   store.Set("wifi.dhcp.mask", info.mask);
   store.Set("wifi.dhcp.gateway", info.gateway);
   store.Set("wifi.dhcp.dns", info.dns);
-  PublishRouting(device, info);
+  PublishRouting(device, uplink);
   // The tasks that exist are the services; the Services page lists them.
   store.Set("services.ds.state", "running");
   store.Set("services.httpd.state", "running");
@@ -259,9 +260,15 @@ void RunCore(Device* device) {
     auto wanted =
         iot::RunnerConfigFrom(device->config, kVersion,
                               iot::posix_port::UdpSocket::LocalAddressTowards);
-    // Without an address the first bootstrap attempt only fails and waits out
-    // its retry delay, so keep the client idle until Wi-Fi is up.
-    if (!iot::esp32_port::ReadWifi().connected) wanted.device.bs_uri.clear();
+    // Nothing reaches the bootstrap server until some uplink is up, whatever
+    // the bearer, so keep the client idle until then. A change of uplink
+    // starts a new session.
+    const auto uplink = iot::esp32_port::ReadUplink();
+    if (uplink.up()) {
+      wanted.uplink = uplink.name + " " + uplink.address;
+    } else {
+      wanted.device.bs_uri.clear();
+    }
     runner.Configure(wanted);
     device->firewall.Refresh(std::chrono::system_clock::now());
     static std::string saved_text;
@@ -292,7 +299,7 @@ void RunCore(Device* device) {
     iot::esp32_port::ApplyRouter(
         device->config.Value("services.net.router.enable") == true,
         access_point, device->firewall.Forwards());
-    PublishWifi(device);
+    PublishWifi(device, uplink);
     // The flow list and the counters are built once a second.
     static auto flows_at = std::chrono::steady_clock::time_point{};
     const auto now = std::chrono::steady_clock::now();
