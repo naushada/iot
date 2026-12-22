@@ -9,6 +9,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "nlohmann/json.hpp"
@@ -21,6 +22,17 @@ struct Entry {
   std::string error;        ///< Why the value is not good; empty if it is.
   std::int64_t updated{0};  ///< Unix time of the last publish.
 };
+
+/// @brief A scalar to publish: the kinds Entry holds.
+struct Value : std::variant<bool, std::int64_t, double, std::string> {
+  using variant::variant;
+};
+
+/// @brief Converts a Value to the JSON scalar it holds (nlohmann hook).
+/// @param json Receives the scalar.
+/// @param value Value to convert.
+// NOLINTNEXTLINE(readability-identifier-naming): nlohmann finds this name.
+void to_json(nlohmann::json& json, const Value& value);
 
 /// @brief Thread-safe map of key to Entry with change notification.
 class DataStore {
@@ -41,12 +53,23 @@ class DataStore {
   void Set(const std::string& key, const nlohmann::json& value,
            const std::string& error = "", bool every = false);
 
+  /// @brief Publishes several values at once: readers see all of them or none,
+  /// and they share one timestamp. Subscribers hear of each changed key, in
+  /// key order, after all are written. Errors are cleared.
+  /// @param values New value for each key.
+  void Set(const std::map<std::string, Value>& values);
+
   /// @brief Reads one entry.
   /// @param key Key name.
   /// @return The entry, or nullopt if never published.
   std::optional<Entry> Get(const std::string& key) const;
 
  private:
+  // Stores one entry, mutex_ held; true if its value or error changed.
+  bool Write(const std::string& key, const nlohmann::json& value,
+             const std::string& error, std::int64_t now);
+  void Notify(const std::string& key) const;
+
   mutable std::mutex mutex_;
   std::map<std::string, Entry> entries_;
   std::vector<Subscriber> subscribers_;

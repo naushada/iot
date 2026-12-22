@@ -44,7 +44,7 @@ it without changes.
 
 | UI page | Data | lwIP mechanism |
 |---|---|---|
-| Routes | `net.routes`, `net.ifaces`, `net.iface.active`, `net.dns` (read only) | built from the netif list: address, mask, gateway, default flag; DNS from `esp_netif_get_dns_info` |
+| Routes | `net.routes`, `net.ifaces`, `net.iface.active`, `net.dns` (read only) | built from the netif list: address, mask, gateway, default flag; DNS from `esp_netif_get_dns_info`; rows are the structs in `core/net/routing_view.h` |
 | Interface priority (WAN page) | `net.iface.priority` | ESP-IDF default-netif selection by route priority, `esp_netif_set_default_netif` on link changes |
 | Port Forward | `net.forward.ports` | `ip_portmap_add` / `ip_portmap_remove` (`CONFIG_LWIP_IPV4_NAPT_PORTMAP`) |
 | DNAT Target | `net.lwm2m.target.ip`, `.port` | the destination of those mappings |
