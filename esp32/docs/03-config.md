@@ -89,3 +89,6 @@ emulation has no access point and ignores the key.
 
 `http.secure`, `http.port` and `https.port` set how the web server listens
 ([16](16-https.md)). They are read at start.
+
+`iot.hostname` (engineer) is the device's name on the local network
+([17](17-mdns.md)).

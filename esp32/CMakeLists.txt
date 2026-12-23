@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(iot_esp32 CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
 
@@ -40,12 +40,15 @@ add_library(core STATIC
     core/net/firewall.cc
     core/net/firewall_service.cc
     core/lwm2m/identity.cc
+    core/mdns/dns_message.cc
+    core/mdns/responder.cc
     core/net/mbedtls_channel.cc
     core/net/routing_view.cc
     core/net/uplink.cc
     ${SHARED_SOURCES})
 target_include_directories(core PUBLIC
-    core/app core/compat core/config core/lwm2m core/net core/protocol
+    core/app core/compat core/config core/lwm2m core/mdns core/net
+    core/protocol
     core/store hal web
     ${APPS}/inc ${APPS}/3rdparty/json/single_include)
 target_compile_options(core PUBLIC
@@ -65,7 +68,7 @@ add_executable(esp32-core
     ports/posix/tls_server.cc)
 add_executable(esp32-web
     ports/linux/web_main.cc ports/linux/line_pipe.cc ports/posix/http_server.cc
-    ports/posix/tls_server.cc)
+    ports/posix/mdns_server.cc ports/posix/tls_server.cc)
 foreach(program esp32-core esp32-web)
   target_include_directories(${program} PRIVATE ports/linux ports/posix)
   target_link_libraries(${program} PRIVATE core)
@@ -79,6 +82,7 @@ add_executable(core_test
     test/data_store_test.cc
     test/firewall_test.cc
     test/https_test.cc
+    test/mdns_test.cc
     test/routing_view_test.cc
     test/stats_test.cc
     test/ui_access_test.cc

@@ -338,20 +338,33 @@ void SetAccessPoint(bool on, const AccessPointConfig& setup) {
   const bool own_key = setup.psk.size() >= 8 && setup.psk.size() <= 63;
   StartAccessPoint(setup.ip, name, own_key ? setup.psk : AccessPointPassword());
 
+  OfferUplinkDns();
+  ESP_LOGW(kTag, "access point \"%s\" (router on)", name.c_str());
+}
+
+void OfferUplinkDns() {
   // Clients get the station's name server, or they could not resolve names.
   esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
   esp_netif_t* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
   esp_netif_dns_info_t dns = {};
-  if (ap != nullptr && sta != nullptr &&
-      esp_netif_get_dns_info(sta, ESP_NETIF_DNS_MAIN, &dns) == ESP_OK) {
-    std::uint8_t offer = kOfferDns;
-    esp_netif_dhcps_stop(ap);
-    esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER,
-                           &offer, sizeof offer);
-    esp_netif_set_dns_info(ap, ESP_NETIF_DNS_MAIN, &dns);
-    esp_netif_dhcps_start(ap);
+  esp_netif_dns_info_t offered = {};
+  if (ap == nullptr || sta == nullptr ||
+      esp_netif_get_dns_info(sta, ESP_NETIF_DNS_MAIN, &dns) != ESP_OK ||
+      dns.ip.u_addr.ip4.addr == 0) {  // Not joined yet: nothing to pass on.
+    return;
   }
-  ESP_LOGW(kTag, "access point \"%s\" (router on)", name.c_str());
+  if (esp_netif_get_dns_info(ap, ESP_NETIF_DNS_MAIN, &offered) == ESP_OK &&
+      offered.ip.u_addr.ip4.addr == dns.ip.u_addr.ip4.addr) {
+    return;
+  }
+  std::uint8_t offer = kOfferDns;
+  esp_netif_dhcps_stop(ap);
+  esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER,
+                         &offer, sizeof offer);
+  esp_netif_set_dns_info(ap, ESP_NETIF_DNS_MAIN, &dns);
+  esp_netif_dhcps_start(ap);
+  ESP_LOGI(kTag, "access point clients now get DNS %s",
+           Dotted(dns.ip.u_addr.ip4).c_str());
 }
 
 std::string AccessPointClientsJson() {

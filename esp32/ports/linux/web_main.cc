@@ -1,6 +1,9 @@
 // Web side of the emulation. Started by esp32-core with the line channel on
 // stdin and stdout.
 //   esp32-web --www <dir> --port <n>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -10,11 +13,13 @@
 #include <cstdlib>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #include "api.h"
 #include "core_link.h"
 #include "http_server.h"
 #include "line_pipe.h"
+#include "mdns_server.h"
 #include "tls_server.h"
 
 namespace {
@@ -32,11 +37,33 @@ std::string RandomToken() {
   return token;
 }
 
+// Every interface that can do multicast.
+std::vector<iot::posix_port::Interface> Interfaces() {
+  std::vector<iot::posix_port::Interface> out;
+  ifaddrs* list = nullptr;
+  if (::getifaddrs(&list) != 0) return out;
+  for (const ifaddrs* one = list; one != nullptr; one = one->ifa_next) {
+    if (one->ifa_addr == nullptr || one->ifa_netmask == nullptr ||
+        one->ifa_addr->sa_family != AF_INET || (one->ifa_flags & IFF_UP) == 0 ||
+        (one->ifa_flags & IFF_MULTICAST) == 0 ||
+        (one->ifa_flags & IFF_LOOPBACK) != 0) {
+      continue;
+    }
+    const auto address = [](const sockaddr* from) {
+      return reinterpret_cast<const sockaddr_in*>(from)->sin_addr.s_addr;
+    };
+    out.push_back({address(one->ifa_addr), address(one->ifa_netmask)});
+  }
+  ::freeifaddrs(list);
+  return out;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   std::string www = "www";
   std::string data = ".";
+  std::string host_label;  // Empty: no mDNS.
   int port = 80;
   int https_port = 0;  // 0: plain HTTP only.
   for (int i = 1; i + 1 < argc; i += 2) {
@@ -45,6 +72,7 @@ int main(int argc, char** argv) {
     if (option == "--port") port = std::atoi(argv[i + 1]);
     if (option == "--https-port") https_port = std::atoi(argv[i + 1]);
     if (option == "--data") data = argv[i + 1];
+    if (option == "--mdns-name") host_label = argv[i + 1];
   }
   static_cast<void>(std::signal(SIGPIPE, SIG_IGN));
 
@@ -70,7 +98,17 @@ int main(int argc, char** argv) {
     static_cast<void>(std::fprintf(stderr, "web: cannot listen on %d\n", port));
     return 1;
   }
-  server.Run(STDIN_FILENO, [&reader, &link] {
+  iot::mdns::Identity identity{
+      host_label, {{"_http._tcp", static_cast<std::uint16_t>(port)}}};
+  if (https_port != 0) {
+    identity.services.push_back(
+        {"_https._tcp", static_cast<std::uint16_t>(https_port)});
+  }
+  iot::posix_port::MdnsServer names;
+  server.Run(STDIN_FILENO, [&reader, &link, &names, &identity] {
+    const auto now = std::chrono::steady_clock::now();
+    names.Update(Interfaces(), identity, now);
+    names.Poll(now);
     while (const auto text = reader.Next(std::chrono::milliseconds(0))) {
       link.Receive(*text);
     }
