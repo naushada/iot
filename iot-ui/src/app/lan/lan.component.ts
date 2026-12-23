@@ -39,7 +39,7 @@ import { IfaceEntry, LanClient } from '../../common/app-globals';
         <clr-input-container>
           <label>Password</label>
           <input clrInput type="password" [disabled]="!isAdmin" [(ngModel)]="ap.psk" placeholder="unchanged" autocomplete="new-password" />
-          <clr-control-helper>8–63 characters; empty: unchanged</clr-control-helper>
+          <clr-control-helper>8–63 characters; empty: unchanged. Also protects the setup network iot-&lt;mac&gt;</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.psk"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
@@ -49,6 +49,13 @@ import { IfaceEntry, LanClient } from '../../common/app-globals';
           <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.ip"></app-ds-hint></clr-control-helper>
         </clr-input-container>
       </div>
+      <p class="note" *ngIf="isAdmin && loaded && !ap.enable">
+        Saving with Enabled unticked turns router mode off: this network
+        disappears. On a build with no Wi-Fi built in, the setup network
+        iot-&lt;mac&gt; at 192.168.4.1 takes its place, with your password, or the
+        generated one if you have set none. The name, password and address here
+        are kept for when you enable it again.
+      </p>
       <div *ngIf="isAdmin">
         <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="save()">{{ saving ? 'Saving…' : 'Save' }}</button>
       </div>

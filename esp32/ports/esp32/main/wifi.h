@@ -76,6 +76,13 @@ struct AccessPointConfig {
 /// @param config Name, key and address of the access point; used when on.
 void SetAccessPoint(bool on, const AccessPointConfig& config);
 
+/// @brief Gives the setup access point the operator's password (wifi.ap.psk).
+/// Empty, or not 8 to 63 characters, means the generated one. Call before
+/// StartWifi() and again periodically; a change restarts a running setup
+/// access point.
+/// @param psk The configured password.
+void SetSetupPassword(const std::string& psk);
+
 /// @brief Passes the station's name server to the access point's clients. Does
 /// nothing until the station has one, or when it is already passed on; call
 /// periodically while the access point shares the uplink.

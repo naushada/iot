@@ -164,6 +164,21 @@ void CopyText(const std::string& from, std::uint8_t* to, std::size_t size) {
   std::strncpy(reinterpret_cast<char*>(to), from.c_str(), size - 1);
 }
 
+bool UsableKey(const std::string& key) {
+  return key.size() >= 8 && key.size() <= 63;
+}
+
+// wifi.ap.psk, and whether the setup access point is the one running. Used by
+// app_main before the tasks start, then by the core task only.
+std::string g_own_key;
+bool g_setup_up = false;
+
+// The operator's password if there is a usable one, else the generated one,
+// which a factory reset therefore brings back.
+std::string SetupPassword() {
+  return UsableKey(g_own_key) ? g_own_key : AccessPointPassword();
+}
+
 // The name an access point gets when none is set.
 std::string DefaultName() {
   std::uint8_t mac[6] = {};
@@ -231,7 +246,8 @@ void StartWifi(const std::string& ssid, const std::string& password) {
     UseNetwork(g_builtin);
   } else {
     const std::string name = DefaultName();
-    const std::string key = AccessPointPassword();
+    const std::string key = SetupPassword();
+    g_setup_up = true;
     wifi_config_t config = ApConfig(name, key);
     esp_wifi_set_mode(WIFI_MODE_APSTA);
     esp_wifi_set_config(WIFI_IF_AP, &config);
@@ -342,19 +358,30 @@ WifiInfo ReadWifi() {
   return info;
 }
 
+void SetSetupPassword(const std::string& psk) {
+  if (psk == g_own_key) return;
+  g_own_key = psk;
+  if (g_setup_up) {  // Its clients have to join again.
+    StartAccessPoint(kSetupIp, DefaultName(), SetupPassword());
+    ESP_LOGW(kTag, "setup access point password changed");
+  }
+}
+
 void SetAccessPoint(bool on, const AccessPointConfig& setup) {
   if (!on) {
     esp_wifi_set_mode(WIFI_MODE_STA);
     // Without a built-in network the setup access point is the way back in.
     if (g_builtin.ssid.empty()) {
-      StartAccessPoint(kSetupIp, DefaultName(), AccessPointPassword());
+      g_setup_up = true;
+      StartAccessPoint(kSetupIp, DefaultName(), SetupPassword());
     }
     return;
   }
+  g_setup_up = false;
   const std::string name =
       setup.ssid.empty() || setup.ssid.size() > 32 ? DefaultName() : setup.ssid;
-  const bool own_key = setup.psk.size() >= 8 && setup.psk.size() <= 63;
-  StartAccessPoint(setup.ip, name, own_key ? setup.psk : AccessPointPassword());
+  StartAccessPoint(setup.ip, name,
+                   UsableKey(setup.psk) ? setup.psk : AccessPointPassword());
 
   OfferUplinkDns();
   ESP_LOGW(kTag, "access point \"%s\" (router on)", name.c_str());

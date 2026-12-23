@@ -308,6 +308,7 @@ void RunCore(Device* device) {
     if (const auto ip = text("wifi.ap.ip"); !ip.empty()) access_point.ip = ip;
     access_point.ssid = text("wifi.ap.ssid");
     access_point.psk = text("wifi.ap.psk");
+    iot::esp32_port::SetSetupPassword(access_point.psk);
     iot::esp32_port::ApplyRouter(
         device->config.Value("services.net.router.enable") == true,
         access_point, device->firewall.Forwards());
@@ -457,6 +458,9 @@ extern "C" void app_main() {
   device.firewall.Protect({iot::Proto::kTcp, device.http.port});
   if (device.http.secure) {
     device.firewall.Protect({iot::Proto::kTcp, device.http.https_port});
+  }
+  if (const auto psk = device.config.Value("wifi.ap.psk"); psk.is_string()) {
+    iot::esp32_port::SetSetupPassword(psk.get<std::string>());
   }
   iot::esp32_port::StartWifi(CONFIG_IOT_WIFI_SSID, CONFIG_IOT_WIFI_PASSWORD);
 
