@@ -24,7 +24,7 @@ flowchart LR
         toWeb[["to_web LineQueue"]]
 
         subgraph core["core task"]
-            proto["ProtocolServer"]
+            proto["ProtocolServer<br/>line dispatcher, no HTTP"]
             config["ConfigService"]
             store["DataStore"]
             publish["PublishUplink<br/>PublishServices"]
@@ -65,6 +65,27 @@ flowchart LR
 In the Linux emulation the two sides are two processes, `esp32-core` and
 `esp32-web`, and the two queues are pipes on the web process's stdin and stdout.
 `ProtocolServer`, `CoreLink`, `Api` and `HttpServer` are the same code in both.
+
+`HttpServer` is the only web server. `ProtocolServer` has no socket: it reads
+request lines from `to_core` and writes reply and event lines to `to_web`. Its
+paths, such as `/v1/session`, are names in that line protocol (02).
+
+## How a password travels
+
+| Hop | Form |
+|---|---|
+| Browser to `HttpServer` | plain text in the JSON body, over plain HTTP |
+| `web::Api` to `to_core` | plain text |
+| `ProtocolServer` to `users::Verify` | plain text |
+| `users::Verify` | SHA-256 of it, compared with the stored hash |
+
+After login the browser holds only a session cookie (`HttpOnly`,
+`SameSite=Strict`). `web::Api` keeps the role and puts it on each line.
+
+- Anyone who can capture the network traffic can read the password and the
+  cookie.
+- The stored hashes are one SHA-256 with no salt.
+- `schema.lua` ships the hash of `admin` as the admin password. Change it.
 
 ## One pass of the core loop
 

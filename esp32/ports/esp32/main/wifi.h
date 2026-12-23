@@ -1,6 +1,7 @@
 /// @file
-/// @brief Brings up Wi-Fi: joins a network, or starts an access point when none
-/// is configured (docs/05-hardware.md, "Reaching the device UI").
+/// @brief Brings up Wi-Fi: joins networks, and starts a setup access point on
+/// an image with no network built in (docs/05-hardware.md, "Reaching the device
+/// UI").
 #ifndef ESP32_PORTS_ESP32_MAIN_WIFI_H_
 #define ESP32_PORTS_ESP32_MAIN_WIFI_H_
 
@@ -12,7 +13,8 @@ namespace iot::esp32_port {
 /// @brief Starts Wi-Fi and returns at once; the connection is made in the
 /// background and retried if it drops. Call after nvs_flash_init(),
 /// esp_netif_init() and esp_event_loop_create_default().
-/// @param ssid Network to join; empty to start the access point instead.
+/// @param ssid Network to join; empty to run the setup access point next to the
+/// station, which then has only the saved networks.
 /// @param password Network password.
 void StartWifi(const std::string& ssid, const std::string& password);
 
@@ -64,7 +66,8 @@ struct AccessPointConfig {
 /// @brief Adds or removes the device's own access point next to the station,
 /// for sharing the uplink. The access point is "iot-<mac>" with a password made
 /// on first boot, kept in NVS and printed on the console (never in the UI log).
-/// @param on True for station plus access point, false for the station alone.
+/// @param on True for station plus access point. False for the station alone,
+/// or with the setup access point on an image with no network built in.
 /// @param config Name, key and address of the access point; used when on.
 void SetAccessPoint(bool on, const AccessPointConfig& config);
 
