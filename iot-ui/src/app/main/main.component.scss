@@ -156,3 +156,27 @@
   overflow-y: auto;
   background: #fff;
 }
+
+// ── Phones: the sidebar becomes a strip across the top ────────────
+// These live here, not in styles.scss: this file's own rules outrank global ones.
+
+@media (max-width: 600px) {
+  .sidebar {
+    flex-direction: row;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-bottom: 1px solid #e0e0e0;
+  }
+  .sidebar-brand, .nav-version { display: none; }
+  .nav-item {
+    flex-shrink: 0;
+    padding: 8px 12px;
+    border-left: none;
+    border-bottom: 2px solid transparent;
+  }
+  .nav-item.active { border-bottom-color: #2e7d32; }
+  .nav-logout { border-top: none; margin-top: 0; }
+  .main-area { min-height: 0; }
+}
