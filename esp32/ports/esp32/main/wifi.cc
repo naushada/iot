@@ -11,6 +11,7 @@
 #include <nvs.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -65,6 +66,13 @@ std::vector<StationNetwork> g_saved;  // The list last given.
 std::size_t g_index = 0;
 int g_failures = 0;
 constexpr int kAttemptsPerNetwork = 3;
+// A join is under way or has succeeded: the driver takes no second one, and
+// leaving it raises a disconnect event.
+std::atomic<bool> g_joining{false};
+
+void Connect() {
+  if (esp_wifi_connect() == ESP_OK) g_joining = true;
+}
 
 void UseNetwork(const StationNetwork& network) {
   wifi_config_t config = {};
@@ -81,8 +89,9 @@ void UseNetwork(const StationNetwork& network) {
 
 void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* data) {
   if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-    esp_wifi_connect();
+    if (!g_joining) Connect();
   } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+    g_joining = false;
     {
       const std::lock_guard<std::mutex> lock(g_mutex);
       if (g_networks.size() > 1 && ++g_failures >= kAttemptsPerNetwork) {
@@ -99,7 +108,7 @@ void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* data) {
     StatNote("wifi.last_reason", ReasonText(reason));
     ESP_LOGW(kTag, "disconnected (%s, code %d); retrying", ReasonText(reason),
              reason);
-    esp_wifi_connect();
+    Connect();
   } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
     const std::lock_guard<std::mutex> lock(g_mutex);
     g_failures = 0;
@@ -284,11 +293,13 @@ void SetStationNetworks(const std::vector<StationNetwork>& networks) {
   ESP_LOGI(kTag, "%u saved networks; joining \"%s\"",
            static_cast<unsigned>(g_networks.size()),
            g_networks[0].ssid.c_str());
-  // The driver refuses a new network while it is joining another. A station
-  // that had none raises no disconnect event, so connect from here as well.
-  esp_wifi_disconnect();
+  // The driver refuses a new network while it is joining another, so leave
+  // first: the disconnect event then connects, once this function has let go
+  // of the mutex. A station that was not joining raises no event.
+  const bool joining = g_joining;
+  if (joining) esp_wifi_disconnect();
   UseNetwork(g_networks[0]);
-  esp_wifi_connect();
+  if (!joining) Connect();
 }
 
 WifiInfo ReadWifi() {
