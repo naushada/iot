@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "responder.h"
@@ -53,7 +54,11 @@ class MdnsServer {
   void Multicast(const Interface& interface,
                  const std::vector<std::uint8_t>& packet) const;
 
+  // Puts a line in the device log, unless it repeats the last one.
+  void Note(const std::string& line);
+
   int fd_{-1};
+  std::string last_note_;
   std::vector<Interface> interfaces_;
   mdns::Identity identity_;
   int announces_left_{0};
