@@ -173,8 +173,7 @@ bool UsableKey(const std::string& key) {
 std::string g_own_key;
 bool g_setup_up = false;
 
-// The operator's password if there is a usable one, else the generated one,
-// which a factory reset therefore brings back.
+// The operator's password if there is a usable one, else the generated one.
 std::string SetupPassword() {
   return UsableKey(g_own_key) ? g_own_key : AccessPointPassword();
 }
@@ -221,6 +220,11 @@ void StartAccessPoint(const std::string& ip, const std::string& name,
   wifi_config_t config = ApConfig(name, key);
   esp_wifi_set_mode(WIFI_MODE_APSTA);
   esp_wifi_set_config(WIFI_IF_AP, &config);
+  // Stopped above to change the address, and it stays stopped unless asked:
+  // without it clients join and get no address.
+  if (esp_netif_t* ap_netif = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF")) {
+    esp_netif_dhcps_start(ap_netif);
+  }
 }
 
 }  // namespace

@@ -348,7 +348,10 @@ bool HttpServer::Serve(int fd, Connection* connection) {
                                  : Plain(405, "GET only"));
     return false;
   }
-  if (busy_ && busy_()) {
+  // Signing in and saving need little memory, and refusing them loses work.
+  const bool small = request.path == "/api/v1/db/set" ||
+                     request.path.rfind("/api/v1/auth/", 0) == 0;
+  if (!small && busy_ && busy_()) {
     Send(fd, *connection, Plain(503, "low memory, try again"));
     return false;
   }

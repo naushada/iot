@@ -44,8 +44,9 @@ class HttpServer {
   /// @param filter Asked once for each new connection.
   void SetPeerFilter(PeerFilter filter) { filter_ = std::move(filter); }
 
-  /// @brief While the check returns true, API calls are answered 503: building
-  /// a reply with too little memory would crash the device.
+  /// @brief While the check returns true, API calls other than signing in and
+  /// saving are answered 503: building a reply with too little memory would
+  /// crash the device.
   /// @param busy Asked before each API call.
   void SetBusyCheck(std::function<bool()> busy) { busy_ = std::move(busy); }
 

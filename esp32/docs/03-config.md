@@ -64,10 +64,33 @@ today (04), which are filled from `state`.
 ## Storage
 
 - Schema and defaults are built into the firmware.
-- Changed `config` values are stored in NVS; secrets use encrypted NVS.
+- Changed `config` values are stored in `/data/config.lua`, on the `config`
+  partition. Secrets are not encrypted.
 - `state` is kept in RAM and rebuilt at boot.
-- Factory reset erases the stored config.
-- NVS names are limited to 15 characters, so keys need a short-name mapping.
+- NVS holds the generated access point password (and the radio's calibration).
+- Factory reset erases all of it (below).
+
+## Factory reset
+
+Started by an admin on the Advanced page (`POST /v1/actions/factory-reset`).
+There is no marker file and one restart:
+
+1. The core task empties the saved config, so every key is its `schema.lua`
+   default.
+2. It formats the `config` partition (settings, users, certificate) and erases
+   NVS (the generated access point password).
+3. It restarts.
+4. The device starts as new: default login, no saved networks, a new access
+   point password on the USB console and, on the ESP32-S3, a new certificate.
+
+The firmware and the web UI are not touched, so a Wi-Fi network built into the
+firmware is still there. If power is lost during step 2, the settings are
+already empty, but the old access point password may survive; run the reset
+again.
+
+The Linux device differs: the UI creates `/run/iot/factory-reset.request`, a
+systemd path unit sees it at once, and `iot-factory-reset` wipes the state and
+reboots (also one restart).
 
 ## Keys
 
