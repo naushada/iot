@@ -43,8 +43,28 @@ Queries it has nothing for go to the console only.
 
 ```
 mdns: announce on 10.20.0.1: A iot-x.local 10.20.0.1, ...
+mdns: goodbye on 10.20.0.1: A iot-x.local 10.20.0.1, ...
 mdns: 10.20.0.2 asked A iot-x.local; sent to all: A iot-x.local 10.20.0.1, ...
 ```
+
+| In the line | Meaning |
+|---|---|
+| `announce` | the records, sent unasked at start and after a change |
+| `goodbye` | the old records withdrawn: the name, a port or an address changed |
+| `sent to all` | the usual multicast reply |
+| `sent to it` | a plain DNS lookup, answered to the asker alone |
+
+On the console only:
+
+```
+mdns: 10.20.0.2 asked PTR _ipp._tcp.local; nothing of ours
+mdns: 192.168.1.5 asked A iot-x.local; not from a network we serve
+```
+
+The second is what `http.access` = `lan` gives an asker on the home network.
+
+Because of the 200-character cut, a long line, such as an announcement or a
+service reply, does not show every record.
 
 ## Code
 
