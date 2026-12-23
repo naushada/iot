@@ -2,6 +2,7 @@
 // core (config, firewall, LwM2M client, line protocol) and the web side (device
 // UI) as two tasks joined by line queues (docs/01, docs/12).
 #include <esp_event.h>
+#include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_mac.h>
 #include <esp_netif.h>
@@ -58,6 +59,10 @@ namespace {
 constexpr const char* kTag = "iot";
 // Networks listed by one scan; each takes about 100 bytes of the reply.
 constexpr int kMaxScanResults = 20;
+// Below either of these the UI waits or is told to try again, and the client
+// lists are left empty. The block matters: router traffic fragments the heap.
+constexpr std::size_t kLowHeap = 48 * 1024;
+constexpr std::size_t kLowBlock = 24 * 1024;
 constexpr const char* kVersion = "0.2.0";
 
 // Everything the two tasks share. Lives for the life of the firmware.
@@ -122,6 +127,11 @@ std::vector<iot::posix_port::Interface> MdnsInterfaces(bool lan_only) {
     }
   }
   return out;
+}
+
+bool LowMemory() {
+  return esp_get_free_heap_size() < kLowHeap ||
+         heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < kLowBlock;
 }
 
 // The cause of the last reset, in words.
@@ -309,6 +319,7 @@ void RunCore(Device* device) {
       const std::lock_guard<std::mutex> lock(device->name_mutex);
       device->host_label = std::move(label);
     }
+    iot::esp32_port::RetryStalledJoin();
     PublishUplink(device, uplink);
     PublishServices(device);
     std::map<std::string, iot::Value> readings{
@@ -320,6 +331,7 @@ void RunCore(Device* device) {
     const auto now = std::chrono::steady_clock::now();
     if (now - flows_at >= std::chrono::seconds(1)) {
       flows_at = now;
+      const bool roomy = !LowMemory();
       iot::StatSet(
           "uptime.sec",
           std::chrono::duration_cast<std::chrono::seconds>(now - boot_at)
@@ -330,10 +342,10 @@ void RunCore(Device* device) {
                    static_cast<std::int64_t>(esp_get_minimum_free_heap_size()));
       readings.insert(
           {{"iot.stats", iot::StatsJson()},
-           {"net.nat.flows", iot::esp32_port::RouterRunning()
+           {"net.nat.flows", roomy && iot::esp32_port::RouterRunning()
                                  ? iot::esp32_port::ClientFlowsJson()
                                  : std::string("[]")},
-           {"wifi.ap.clients", iot::esp32_port::RouterRunning()
+           {"wifi.ap.clients", roomy && iot::esp32_port::RouterRunning()
                                    ? iot::esp32_port::AccessPointClientsJson()
                                    : std::string("[]")}});
     }
@@ -354,6 +366,7 @@ void RunWeb(Device* device) {
       });
   iot::web::Api api(&link, RandomToken);
   iot::posix_port::HttpServer server(&api, "/www");
+  server.SetBusyCheck(LowMemory);
   server.SetPeerFilter([device](std::uint32_t peer) {
     if (!device->ui_lan_only) return true;
     esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");

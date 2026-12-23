@@ -9,8 +9,8 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <mutex>
-#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
@@ -44,6 +44,10 @@ struct Flow {
   bool used{false};
 };
 constexpr std::size_t kMaxFlows = 64;
+// The list is rebuilt every second and copied on its way to the UI, so only the
+// newest flows are reported: all 64 ran the ESP32 out of memory.
+constexpr std::size_t kReportedFlows = 16;
+constexpr std::size_t kRowSize = 160;  // Longer than any row.
 constexpr auto kTcpKeep = std::chrono::minutes(30);
 constexpr auto kOtherKeep = std::chrono::seconds(30);
 
@@ -99,6 +103,7 @@ void TrackFlowsOn(const void* netif) {
 std::string ClientFlowsJson() {
   const auto now = std::chrono::steady_clock::now();
   std::vector<Flow> live;
+  live.reserve(kMaxFlows);
   {
     const std::lock_guard<std::mutex> lock(g_flow_mutex);
     for (auto& flow : g_flows) {
@@ -113,19 +118,28 @@ std::string ClientFlowsJson() {
   }
   std::sort(live.begin(), live.end(),
             [](const Flow& a, const Flow& b) { return a.last > b.last; });
-  nlohmann::json list = nlohmann::json::array();
+  live.resize(std::min(live.size(), kReportedFlows));
+  // Written as text: a JSON tree costs many times the size of its result.
+  std::string list = "[";
+  list.reserve(live.size() * kRowSize + 2);
   for (const auto& flow : live) {
-    list.push_back(
-        {{"proto", flow.proto == kTcp ? "tcp" : "udp"},
-         {"src", Dotted(flow.src) + ":" + std::to_string(flow.sport)},
-         {"dst", Dotted(flow.dst) + ":" + std::to_string(flow.dport)},
-         {"packets", flow.packets},
-         {"bytes", flow.bytes},
-         {"age",
-          std::chrono::duration_cast<std::chrono::seconds>(now - flow.last)
-              .count()}});
+    const auto age =
+        std::chrono::duration_cast<std::chrono::seconds>(now - flow.last);
+    char row[kRowSize];
+    std::snprintf(row, sizeof row,
+                  "%s{\"age\":%lld,\"bytes\":%lu,\"dst\":\"%s:%u\","
+                  "\"packets\":%lu,\"proto\":\"%s\",\"src\":\"%s:%u\"}",
+                  list.size() > 1 ? "," : "",
+                  static_cast<long long>(age.count()),
+                  static_cast<unsigned long>(flow.bytes),
+                  Dotted(flow.dst).c_str(), static_cast<unsigned>(flow.dport),
+                  static_cast<unsigned long>(flow.packets),
+                  flow.proto == kTcp ? "tcp" : "udp", Dotted(flow.src).c_str(),
+                  static_cast<unsigned>(flow.sport));
+    list += row;
   }
-  return list.dump();
+  list += "]";
+  return list;
 }
 
 void InstallFirewallHook(const FirewallService* firewall) {

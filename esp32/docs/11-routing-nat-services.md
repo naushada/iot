@@ -105,10 +105,16 @@ the reason is logged.
 **Seeing the connections.** lwIP keeps its NAT table in a `static` array with no
 accessor, so the firmware keeps its own table of client flows in the IPv4 input
 hook (64 entries; protocol, client, destination, packets, bytes, last packet).
-It lists what the clients sent, not lwIP's translated ports. Routing, NAT tab
+It lists what the clients sent, not lwIP's translated ports, and only the 16
+most recent: the list is rebuilt every second, and all 64 ran the ESP32 out of
+memory. Routing, NAT tab
 shows it, fed by the volatile key `net.nat.flows` through `/status`
 (`routing.nat_flows`). TCP flows stay 30 minutes without traffic, others 30
 seconds, as an approximation of lwIP's own timeouts.
+
+**Memory.** On the ESP32 DevKit, router mode with busy clients leaves little
+RAM. The UI is told to try again while memory is low, but **heavy traffic can
+still restart the board**: a status or log reply is assembled whole in RAM.
 
 **Limits** (lwIP defaults in ESP-IDF 5.4, from `lwip_napt.h`):
 

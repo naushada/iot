@@ -29,6 +29,11 @@ struct WifiInfo {
   std::string dns;        ///< Main name server.
 };
 
+/// @brief Starts a join again if one has neither succeeded nor failed in 20 s:
+/// switching the access point on can drop an attempt with no event. Call
+/// periodically.
+void RetryStalledJoin();
+
 /// @brief Reads the station state from the Wi-Fi stack.
 /// @return The current state.
 WifiInfo ReadWifi();

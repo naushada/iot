@@ -21,8 +21,8 @@ void TrackFlowsOn(const void* netif);
 
 /// @brief Lists the recent client flows.
 /// @return A JSON array of {"proto","src","dst","packets","bytes","age"} with
-/// the newest first; "age" is seconds since the last packet. TCP flows are kept
-/// for 30 minutes without traffic, others for 30 seconds.
+/// the 16 newest, newest first; "age" is seconds since the last packet. TCP
+/// flows are kept for 30 minutes without traffic, others for 30 seconds.
 std::string ClientFlowsJson();
 
 }  // namespace iot::esp32_port
