@@ -21,9 +21,7 @@ std::int64_t UnixNow() {
 }  // namespace
 
 void to_json(nlohmann::json& json, const Value& value) {
-  // The base is visited: C++17 does not promise visit() on a derived type.
-  std::visit([&json](const auto& held) { json = held; },
-             static_cast<const Value::variant&>(value));
+  std::visit([&json](const auto& held) { json = held; }, value);
 }
 
 void DataStore::Subscribe(Subscriber subscriber) {

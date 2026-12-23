@@ -39,6 +39,9 @@ idf_component_register(
         ${ESP32_DIR}/core/compat/coap_adapter.cc
         ${ESP32_DIR}/core/lwm2m/device_client.cc
         ${ESP32_DIR}/core/lwm2m/identity.cc
+        ${ESP32_DIR}/core/mdns/dns_message.cc
+        ${ESP32_DIR}/core/mdns/responder.cc
+        ${ESP32_DIR}/ports/posix/mdns_server.cc
         ${ESP32_DIR}/core/net/firewall.cc
         ${ESP32_DIR}/core/net/firewall_service.cc
         ${ESP32_DIR}/core/net/mbedtls_channel.cc
@@ -55,7 +58,8 @@ idf_component_register(
     INCLUDE_DIRS
         .
         ${ESP32_DIR}/core/app ${ESP32_DIR}/core/compat ${ESP32_DIR}/core/config
-        ${ESP32_DIR}/core/lwm2m ${ESP32_DIR}/core/net ${ESP32_DIR}/core/protocol
+        ${ESP32_DIR}/core/lwm2m ${ESP32_DIR}/core/mdns ${ESP32_DIR}/core/net
+        ${ESP32_DIR}/core/protocol
         ${ESP32_DIR}/core/store ${ESP32_DIR}/hal ${ESP32_DIR}/web
         ${ESP32_DIR}/ports/posix
         ${APPS_DIR}/inc ${APPS_DIR}/3rdparty/json/single_include

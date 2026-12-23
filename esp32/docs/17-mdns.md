@@ -1,0 +1,41 @@
+# 17. Reaching the device by name (mDNS)
+
+The device answers multicast DNS, so `http://<name>.local/` opens the UI with no
+setup on the computer or phone.
+
+## The name
+
+| `iot.hostname` | Name |
+|---|---|
+| empty (default) | `iot-<serial>.local`, such as `iot-esp32-devkit-01.local`; with no serial, `iot-<last 3 MAC bytes>.local` |
+| `kitchen` | `kitchen.local` |
+
+`iot.hostname` (engineer) is 1 to 63 of `a-z`, `0-9` and `-`, not starting or
+ending with `-`. A change applies within a few seconds: the old name is
+withdrawn and the new one announced. It does not change `iot.serial`, which is
+what the cloud knows the device by.
+
+**Two devices must not get the same name.** The device does not check whether a
+name is taken, so both would answer.
+
+## What is answered
+
+- `A` for the name, with the address of the interface the asker is on.
+- `AAAA`, and any other type, with a record saying only `A` exists, so the asker
+  does not wait.
+- `_http._tcp`, and `_https._tcp` when `http.secure` is on, with the configured
+  ports.
+- A plain DNS query (not from port 5353) with a plain reply to its sender.
+
+## Where
+
+`http.access` (03) applies. With `lan` and router mode on, only the access
+point's clients are answered; from the home network the name does not resolve.
+
+UDP 5353 cannot be dropped by a firewall rule.
+
+## Code
+
+`core/mdns` is the responder, adapted from naushada/esp-p2p-phone and tested on
+the host; `ports/posix/mdns_server` is its socket, run from the web task on the
+board. In the Linux emulation a name change needs a restart.

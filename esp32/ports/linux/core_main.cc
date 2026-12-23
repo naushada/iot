@@ -20,6 +20,7 @@
 #include "line_pipe.h"
 #include "log.h"
 #include "mbedtls_channel.h"
+#include "responder.h"
 #include "runner_config.h"
 #include "server.h"
 #include "tls_server.h"
@@ -45,7 +46,8 @@ struct Child {
   int from{-1};
 };
 
-Child StartWeb(const Options& options, const iot::HttpSettings& http) {
+Child StartWeb(const Options& options, const iot::HttpSettings& http,
+               const std::string& host_label) {
   const std::string port =
       options.port.empty() ? std::to_string(http.port) : options.port;
   const std::string https_port =
@@ -65,7 +67,8 @@ Child StartWeb(const Options& options, const iot::HttpSettings& http) {
     for (const int fd : {down[0], down[1], up[0], up[1]}) ::close(fd);
     ::execl(options.web.c_str(), "esp32-web", "--www", options.www.c_str(),
             "--port", port.c_str(), "--https-port", https_port.c_str(),
-            "--data", options.data.c_str(), static_cast<char*>(nullptr));
+            "--data", options.data.c_str(), "--mdns-name", host_label.c_str(),
+            static_cast<char*>(nullptr));
     ::_exit(127);
   }
   ::close(down[0]);
@@ -95,9 +98,17 @@ int main(int argc, char** argv) {
   iot::DataStore store;
   iot::ConfigService config(&store, options.data + "/config.lua");
   // The web port and the LwM2M ports can never be cut by a rule (docs/11).
-  iot::FirewallService firewall(
-      &config, &store, {{iot::Proto::kUdp, 5683}, {iot::Proto::kUdp, 5684}});
+  iot::FirewallService firewall(&config, &store,
+                                {{iot::Proto::kUdp, 5353},  // mDNS
+                                 {iot::Proto::kUdp, 5683},
+                                 {iot::Proto::kUdp, 5684}});
   iot::SetHttpValidators(&config, true);
+  config.SetValidator("iot.hostname", [](const nlohmann::json& value) {
+    return iot::mdns::HostNameError(value.get<std::string>());
+  });
+  config.SetValidator("iot.hostname", [](const nlohmann::json& value) {
+    return iot::mdns::HostNameError(value.get<std::string>());
+  });
   if (!config.Load(options.schema)) {
     iot::Log("core: cannot read schema " + options.schema);
     return 1;
@@ -131,7 +142,11 @@ int main(int argc, char** argv) {
       });
 
   while (g_stop == 0) {
-    web = StartWeb(options, http);
+    web = StartWeb(
+        options, http,
+        iot::mdns::HostLabel(config.Value("iot.hostname").get<std::string>(),
+                             config.Value("iot.serial").get<std::string>(),
+                             "emulation"));
     server.Reset();
     iot::linux_port::LineReader reader(web.from);
     while (g_stop == 0 && !reader.closed()) {

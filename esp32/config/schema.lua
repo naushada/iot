@@ -5,6 +5,8 @@ return {
 
   config = {
     ["iot.serial"] = { access = "engineer", type = "string", default = "" },
+    -- the mDNS name, <name>.local; empty = iot-<serial>
+    ["iot.hostname"] = { access = "engineer", type = "string", default = "" },
     ["iot.dev.mode"] = { access = "engineer", type = "boolean", default = true },
     ["iot.bs.uri"] = { access = "engineer", type = "string", default = "" },
     ["iot.bs.psk.key"] = { access = "engineer", type = "opaque", default = "", secret = true },
@@ -31,6 +33,7 @@ return {
   state = {
     -- mirrors of config
     ["iot.serial"] = { type = "string" },
+    ["iot.hostname"] = { type = "string" },
     ["iot.dev.mode"] = { type = "boolean" },
     ["iot.bs.uri"] = { type = "string" },
     ["iot.bs.psk.key"] = { type = "opaque", secret = true },

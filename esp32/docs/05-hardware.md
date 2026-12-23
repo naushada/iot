@@ -56,7 +56,7 @@ Wi-Fi first, cellular as fallback. The active address goes to
 
 The UI is reached with a browser over HTTP, or HTTPS on the ESP32-S3 (16). SSH is in development firmware only (10).
 
-- On the same Wi-Fi: `http://<device-ip>/`, or `http://<serial>.local/` (mDNS).
+- On the same Wi-Fi: `http://<device-ip>/`, or `http://iot-<serial>.local/` (mDNS, 17).
 - First setup: an image with no Wi-Fi name built in starts its own access point
   `iot-<mac>`, with a password unique to the device printed on the serial
   console; the UI is at `http://192.168.4.1/`. It joins the saved networks next

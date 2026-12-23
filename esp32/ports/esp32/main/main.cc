@@ -3,6 +3,7 @@
 // UI) as two tasks joined by line queues (docs/01, docs/12).
 #include <esp_event.h>
 #include <esp_log.h>
+#include <esp_mac.h>
 #include <esp_netif.h>
 #include <esp_pthread.h>
 #include <esp_random.h>
@@ -20,6 +21,7 @@
 #include <cstdio>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -36,7 +38,9 @@
 #include "log.h"
 #include "lwip_hook.h"
 #include "mbedtls_channel.h"
+#include "mdns_server.h"
 #include "netif_uplink.h"
+#include "responder.h"
 #include "router.h"
 #include "routing_view.h"
 #include "runner_config.h"
@@ -63,12 +67,18 @@ struct Device {
   std::atomic<bool> ui_lan_only{true};
   // Read once, before the tasks start.
   iot::HttpSettings http;
+  // The mDNS host label, set by the core task from iot.serial.
+  std::mutex name_mutex;
+  std::string host_label;
   iot::esp32_port::LineQueue to_core;
   iot::esp32_port::LineQueue to_web;
   iot::DataStore store;
   iot::ConfigService config{&store, "/data/config.lua"};
-  iot::FirewallService firewall{
-      &config, &store, {{iot::Proto::kUdp, 5683}, {iot::Proto::kUdp, 5684}}};
+  iot::FirewallService firewall{&config,
+                                &store,
+                                {{iot::Proto::kUdp, 5353},  // mDNS
+                                 {iot::Proto::kUdp, 5683},
+                                 {iot::Proto::kUdp, 5684}}};
 };
 
 bool Mount(const char* label, const char* path) {
@@ -88,6 +98,30 @@ std::string RandomToken() {
     std::snprintf(text + 2 * i, 3, "%02x", bytes[i]);
   }
   return text;
+}
+
+// The last three bytes of the station MAC address, in hex.
+std::string MacSuffix() {
+  std::uint8_t mac[6] = {};
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);
+  char text[8];
+  std::snprintf(text, sizeof text, "%02x%02x%02x", mac[3], mac[4], mac[5]);
+  return text;
+}
+
+// Where mDNS answers: the interfaces from which the UI can be reached.
+std::vector<iot::posix_port::Interface> MdnsInterfaces(bool lan_only) {
+  std::vector<iot::posix_port::Interface> out;
+  for (const char* key : {"WIFI_AP_DEF", "WIFI_STA_DEF"}) {
+    if (lan_only && std::string(key) != "WIFI_AP_DEF") continue;
+    esp_netif_t* netif = esp_netif_get_handle_from_ifkey(key);
+    esp_netif_ip_info_t ip = {};
+    if (netif != nullptr && esp_netif_is_netif_up(netif) &&
+        esp_netif_get_ip_info(netif, &ip) == ESP_OK && ip.ip.addr != 0) {
+      out.push_back({ip.ip.addr, ip.netmask.addr});
+    }
+  }
+  return out;
 }
 
 // The cause of the last reset, in words.
@@ -269,6 +303,12 @@ void RunCore(Device* device) {
         access_point, device->firewall.Forwards());
     device->ui_lan_only =
         iot::UiLanOnly(text("http.access"), iot::esp32_port::RouterRunning());
+    {
+      auto label = iot::mdns::HostLabel(text("iot.hostname"),
+                                        text("iot.serial"), MacSuffix());
+      const std::lock_guard<std::mutex> lock(device->name_mutex);
+      device->host_label = std::move(label);
+    }
     PublishUplink(device, uplink);
     PublishServices(device);
     std::map<std::string, iot::Value> readings{
@@ -339,7 +379,24 @@ void RunWeb(Device* device) {
              static_cast<unsigned>(device->http.port));
     return;
   }
-  server.Run(-1, [device, &link] {
+  iot::posix_port::MdnsServer names;
+  std::chrono::steady_clock::time_point names_at{};
+  server.Run(-1, [device, &link, &names, &names_at] {
+    const auto now = std::chrono::steady_clock::now();
+    if (now >= names_at) {
+      names_at = now + std::chrono::seconds(1);
+      iot::mdns::Identity identity;
+      {
+        const std::lock_guard<std::mutex> lock(device->name_mutex);
+        identity.host = device->host_label;
+      }
+      identity.services.push_back({"_http._tcp", device->http.port});
+      if (device->http.secure) {
+        identity.services.push_back({"_https._tcp", device->http.https_port});
+      }
+      names.Update(MdnsInterfaces(device->ui_lan_only), identity, now);
+    }
+    names.Poll(now);
     while (const auto line = device->to_web.Pop(std::chrono::milliseconds(0))) {
       link.Receive(*line);
     }
@@ -376,6 +433,9 @@ extern "C" void app_main() {
 #else
   iot::SetHttpValidators(&device.config, false);
 #endif
+  device.config.SetValidator("iot.hostname", [](const nlohmann::json& value) {
+    return iot::mdns::HostNameError(value.get<std::string>());
+  });
   if (!device.config.Load("/www/schema.lua")) {
     ESP_LOGE(kTag, "cannot read the schema");
   }
