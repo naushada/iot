@@ -138,6 +138,7 @@ void ApplyRouter(bool enabled, const AccessPointConfig& ap_config,
     ESP_LOGI(kTag, "NAT on");
   }
   if (!g_on) return;
+  OfferUplinkDns();  // The station may join, or move, after the access point.
 
   std::vector<Map> wanted;
   const std::uint32_t station = UplinkAddress();
