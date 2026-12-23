@@ -43,7 +43,7 @@
                [disabled]="!isAdmin"
                placeholder="enter device serial number" />
         <clr-control-helper *ngIf="serialAutoDetected">
-          Auto-detected (Raspberry Pi) — read-only. Used as endpoint + BS PSK identity.
+          Already set — read-only. Used as endpoint + BS PSK identity.
         </clr-control-helper>
         <clr-control-helper *ngIf="!serialAutoDetected && devMode">
           Printed on the device. Used as endpoint + BS PSK identity.

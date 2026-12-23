@@ -96,7 +96,7 @@ address are config keys with their defaults in `schema.lua`, editable on the
 LAN page (the access point is the device's LAN side; WAN holds the
 uplinks), with its clients (`wifi.ap.clients`, read only): `wifi.ap.ssid` (empty: `iot-<mac>`),
 `wifi.ap.psk` (write-only; empty or under 8 characters: the key made on first
-boot) and `wifi.ap.ip` (default `10.20.0.1`; the network is its /24 and the DHCP
+boot; it also protects the setup access point, 05) and `wifi.ap.ip` (default `10.20.0.1`; the network is its /24 and the DHCP
 pool follows the device). A change applies at once; clients rejoin. An address
 that is not private (10/8, 172.16/12, 192.168/16), is a network or broadcast
 address, or overlaps the uplink's /24 is refused: the access point stays down and
