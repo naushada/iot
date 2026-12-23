@@ -26,6 +26,8 @@ namespace {
 constexpr const char* kTag = "wifi";
 // DHCP server option "offer a name server" (ESP-IDF softap_sta example).
 constexpr std::uint8_t kOfferDns = 0x02;
+// The address of the setup access point, ESP-IDF's default.
+constexpr const char* kSetupIp = "192.168.4.1";
 
 // The usual reasons a station loses or fails to join an access point
 // (wifi_err_reason_t), in words an operator can act on.
@@ -70,7 +72,11 @@ void UseNetwork(const StationNetwork& network) {
                sizeof config.sta.ssid - 1);
   std::strncpy(reinterpret_cast<char*>(config.sta.password),
                network.psk.c_str(), sizeof config.sta.password - 1);
-  esp_wifi_set_config(WIFI_IF_STA, &config);
+  const esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &config);
+  if (err != ESP_OK) {
+    ESP_LOGE(kTag, "cannot use \"%s\": %s", network.ssid.c_str(),
+             esp_err_to_name(err));
+  }
 }
 
 void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* data) {
@@ -143,50 +149,85 @@ void CopyText(const std::string& from, std::uint8_t* to, std::size_t size) {
   std::strncpy(reinterpret_cast<char*>(to), from.c_str(), size - 1);
 }
 
+// The name an access point gets when none is set.
+std::string DefaultName() {
+  std::uint8_t mac[6] = {};
+  esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
+  char name[24];
+  std::snprintf(name, sizeof name, "iot-%02x%02x%02x", mac[3], mac[4], mac[5]);
+  return name;
+}
+
+wifi_config_t ApConfig(const std::string& name, const std::string& key) {
+  wifi_config_t config = {};
+  CopyText(name, config.ap.ssid, sizeof config.ap.ssid);
+  config.ap.ssid_len = static_cast<std::uint8_t>(name.size());
+  CopyText(key, config.ap.password, sizeof config.ap.password);
+  config.ap.max_connection = 4;
+  config.ap.authmode = WIFI_AUTH_WPA2_PSK;
+  return config;
+}
+
+// Runs the access point next to the station.
+void StartAccessPoint(const std::string& ip, const std::string& name,
+                      const std::string& key) {
+  // StartWifi creates the access point's interface only if it starts one.
+  // Without it the radio beacons but nobody gets an address and NAPT has
+  // nothing to attach to.
+  if (esp_netif_get_handle_from_ifkey("WIFI_AP_DEF") == nullptr) {
+    esp_netif_create_default_wifi_ap();
+  }
+  // The access point's own /24; the DHCP pool starts after the device.
+  if (esp_netif_t* ap_netif = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF")) {
+    esp_netif_ip_info_t address = {};
+    ip4_addr_t wanted = {};
+    ip4addr_aton(ip.c_str(), &wanted);
+    address.ip.addr = wanted.addr;
+    address.gw.addr = wanted.addr;
+    esp_netif_set_ip4_addr(&address.netmask, 255, 255, 255, 0);
+    esp_netif_dhcps_stop(ap_netif);
+    esp_netif_set_ip_info(ap_netif, &address);
+  }
+  wifi_config_t config = ApConfig(name, key);
+  esp_wifi_set_mode(WIFI_MODE_APSTA);
+  esp_wifi_set_config(WIFI_IF_AP, &config);
+}
+
 }  // namespace
 
 void StartWifi(const std::string& ssid, const std::string& password) {
-  const bool station = !ssid.empty();
-  if (station) {
-    esp_netif_create_default_wifi_sta();
-  } else {
-    esp_netif_create_default_wifi_ap();
-  }
+  const bool built_in = !ssid.empty();
+  // The station interface is needed either way: without a built-in network the
+  // saved ones are joined next to the setup access point.
+  esp_netif_create_default_wifi_sta();
+  if (!built_in) esp_netif_create_default_wifi_ap();
   wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
   esp_wifi_init(&init);
+  // Networks come from the image and the config file, never from what an
+  // earlier image left in NVS.
+  esp_wifi_set_storage(WIFI_STORAGE_RAM);
   esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &OnEvent, nullptr);
   esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &OnEvent, nullptr);
 
-  wifi_config_t config = {};
-  if (station) {
+  if (built_in) {
     g_builtin = {ssid, password, 0};
     g_networks = {g_builtin};
-    CopyText(ssid, config.sta.ssid, sizeof config.sta.ssid);
-    CopyText(password, config.sta.password, sizeof config.sta.password);
     esp_wifi_set_mode(WIFI_MODE_STA);
-    esp_wifi_set_config(WIFI_IF_STA, &config);
-    // The clock matters for logs and registration times; DTLS-PSK needs none.
-    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
-    esp_netif_sntp_init(&sntp);
+    UseNetwork(g_builtin);
   } else {
-    std::uint8_t mac[6] = {};
-    esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
-    char name[24];
-    std::snprintf(name, sizeof name, "iot-%02x%02x%02x", mac[3], mac[4],
-                  mac[5]);
+    const std::string name = DefaultName();
     const std::string key = AccessPointPassword();
-    CopyText(name, config.ap.ssid, sizeof config.ap.ssid);
-    config.ap.ssid_len = static_cast<std::uint8_t>(std::strlen(name));
-    CopyText(key, config.ap.password, sizeof config.ap.password);
-    config.ap.max_connection = 4;
-    config.ap.authmode = WIFI_AUTH_WPA2_PSK;
-    esp_wifi_set_mode(WIFI_MODE_AP);
+    wifi_config_t config = ApConfig(name, key);
+    esp_wifi_set_mode(WIFI_MODE_APSTA);
     esp_wifi_set_config(WIFI_IF_AP, &config);
     ESP_LOGW(kTag,
-             "no Wi-Fi configured: access point \"%s\", password \"%s\","
-             " UI at http://192.168.4.1/",
-             name, key.c_str());
+             "no Wi-Fi built in: access point \"%s\", password \"%s\","
+             " UI at http://%s/",
+             name.c_str(), key.c_str(), kSetupIp);
   }
+  // The clock matters for logs and registration times; DTLS-PSK needs none.
+  esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+  esp_netif_sntp_init(&sntp);
   esp_wifi_start();
 }
 
@@ -216,7 +257,13 @@ void SetStationNetworks(const std::vector<StationNetwork>& networks) {
       list.begin(), list.end(),
       [](const StationNetwork& n) { return n.ssid == g_builtin.ssid; });
   if (!g_builtin.ssid.empty() && !known) list.push_back(g_builtin);
-  if (list.empty()) return;
+  if (list.empty()) {
+    if (g_networks.empty()) return;
+    g_networks.clear();  // The last saved network was removed.
+    esp_wifi_disconnect();
+    UseNetwork({});
+    return;
+  }
   g_networks = list;
   g_index = 0;
   g_failures = 0;
@@ -234,11 +281,14 @@ void SetStationNetworks(const std::vector<StationNetwork>& networks) {
       }
     }
   }
-  UseNetwork(g_networks[0]);
   ESP_LOGI(kTag, "%u saved networks; joining \"%s\"",
            static_cast<unsigned>(g_networks.size()),
            g_networks[0].ssid.c_str());
-  esp_wifi_disconnect();  // The disconnect event connects to the new one.
+  // The driver refuses a new network while it is joining another. A station
+  // that had none raises no disconnect event, so connect from here as well.
+  esp_wifi_disconnect();
+  UseNetwork(g_networks[0]);
+  esp_wifi_connect();
 }
 
 WifiInfo ReadWifi() {
@@ -266,41 +316,16 @@ WifiInfo ReadWifi() {
 void SetAccessPoint(bool on, const AccessPointConfig& setup) {
   if (!on) {
     esp_wifi_set_mode(WIFI_MODE_STA);
+    // Without a built-in network the setup access point is the way back in.
+    if (g_builtin.ssid.empty()) {
+      StartAccessPoint(kSetupIp, DefaultName(), AccessPointPassword());
+    }
     return;
   }
-  std::uint8_t mac[6] = {};
-  esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
-  char made[24];
-  std::snprintf(made, sizeof made, "iot-%02x%02x%02x", mac[3], mac[4], mac[5]);
   const std::string name =
-      setup.ssid.empty() || setup.ssid.size() > 32 ? made : setup.ssid;
+      setup.ssid.empty() || setup.ssid.size() > 32 ? DefaultName() : setup.ssid;
   const bool own_key = setup.psk.size() >= 8 && setup.psk.size() <= 63;
-  const std::string key = own_key ? setup.psk : AccessPointPassword();
-  wifi_config_t config = {};
-  CopyText(name, config.ap.ssid, sizeof config.ap.ssid);
-  config.ap.ssid_len = static_cast<std::uint8_t>(name.size());
-  CopyText(key, config.ap.password, sizeof config.ap.password);
-  config.ap.max_connection = 4;
-  config.ap.authmode = WIFI_AUTH_WPA2_PSK;
-  // Station mode creates only the station's network interface. Without the
-  // access point's, the radio beacons but nobody gets an address and NAPT has
-  // nothing to attach to.
-  if (esp_netif_get_handle_from_ifkey("WIFI_AP_DEF") == nullptr) {
-    esp_netif_create_default_wifi_ap();
-  }
-  // The access point's own /24; the DHCP pool starts after the device.
-  if (esp_netif_t* ap_netif = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF")) {
-    esp_netif_ip_info_t address = {};
-    ip4_addr_t wanted = {};
-    ip4addr_aton(setup.ip.c_str(), &wanted);
-    address.ip.addr = wanted.addr;
-    address.gw.addr = wanted.addr;
-    esp_netif_set_ip4_addr(&address.netmask, 255, 255, 255, 0);
-    esp_netif_dhcps_stop(ap_netif);
-    esp_netif_set_ip_info(ap_netif, &address);
-  }
-  esp_wifi_set_mode(WIFI_MODE_APSTA);
-  esp_wifi_set_config(WIFI_IF_AP, &config);
+  StartAccessPoint(setup.ip, name, own_key ? setup.psk : AccessPointPassword());
 
   // Clients get the station's name server, or they could not resolve names.
   esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");

@@ -57,9 +57,12 @@ Wi-Fi first, cellular as fallback. The active address goes to
 The UI is reached with a browser over HTTP. SSH is in development firmware only (10).
 
 - On the same Wi-Fi: `http://<device-ip>/`, or `http://<serial>.local/` (mDNS).
-- First setup (proposed): with no Wi-Fi configured, or if it cannot join, the
-  device starts its own access point with a password unique to the device; the UI
-  is at `http://192.168.4.1/`.
+- First setup: an image with no Wi-Fi name built in starts its own access point
+  `iot-<mac>`, with a password unique to the device printed on the serial
+  console; the UI is at `http://192.168.4.1/`. It joins the saved networks next
+  to the access point, which stays up.
+- Not built yet: the same access point when an image with a built-in network
+  cannot join.
 - Over cellular the UI is not reachable until VPN is built.
 
 ## CAN
