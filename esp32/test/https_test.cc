@@ -1,0 +1,204 @@
+#include <arpa/inet.h>
+#include <gtest/gtest.h>
+#include <mbedtls/ctr_drbg.h>
+#include <mbedtls/entropy.h>
+#include <mbedtls/ssl.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <thread>
+
+#include "api.h"
+#include "config_service.h"
+#include "core_link.h"
+#include "http_server.h"
+#include "http_settings.h"
+#include "tls_server.h"
+
+namespace {
+
+using iot::posix_port::HttpsLocation;
+
+constexpr std::uint16_t kPlain = 18080;
+constexpr std::uint16_t kSecure = 18443;
+
+std::string FileText(const std::string& path) {
+  std::ifstream file(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()};
+}
+
+std::string Directory(const char* name) {
+  const auto path = std::filesystem::temp_directory_path() / name;
+  std::filesystem::remove_all(path);
+  std::filesystem::create_directories(path);
+  return path.string();
+}
+
+int Connect(std::uint16_t port) {
+  const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_port = htons(port);
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (::connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof address) !=
+      0) {
+    ::close(fd);
+    return -1;
+  }
+  return fd;
+}
+
+int Send(void* fd, const unsigned char* data, std::size_t size) {
+  return static_cast<int>(::send(*static_cast<int*>(fd), data, size, 0));
+}
+
+int Receive(void* fd, unsigned char* data, std::size_t size) {
+  return static_cast<int>(::recv(*static_cast<int*>(fd), data, size, 0));
+}
+
+// A TLS client that trusts anything, as a browser told to go on.
+std::string FetchSecure(const std::string& request) {
+  mbedtls_entropy_context entropy;
+  mbedtls_ctr_drbg_context random;
+  mbedtls_ssl_config config;
+  mbedtls_ssl_context ssl;
+  mbedtls_entropy_init(&entropy);
+  mbedtls_ctr_drbg_init(&random);
+  mbedtls_ssl_config_init(&config);
+  mbedtls_ssl_init(&ssl);
+  mbedtls_ctr_drbg_seed(&random, mbedtls_entropy_func, &entropy, nullptr, 0);
+  mbedtls_ssl_config_defaults(&config, MBEDTLS_SSL_IS_CLIENT,
+                              MBEDTLS_SSL_TRANSPORT_STREAM,
+                              MBEDTLS_SSL_PRESET_DEFAULT);
+  mbedtls_ssl_conf_authmode(&config, MBEDTLS_SSL_VERIFY_NONE);
+  mbedtls_ssl_conf_max_tls_version(&config, MBEDTLS_SSL_VERSION_TLS1_2);
+  mbedtls_ssl_conf_rng(&config, mbedtls_ctr_drbg_random, &random);
+  std::string reply;
+  int fd = Connect(kSecure);
+  if (fd >= 0 && mbedtls_ssl_setup(&ssl, &config) == 0) {
+    mbedtls_ssl_set_bio(&ssl, &fd, Send, Receive, nullptr);
+    if (mbedtls_ssl_handshake(&ssl) == 0 &&
+        mbedtls_ssl_write(
+            &ssl, reinterpret_cast<const unsigned char*>(request.data()),
+            request.size()) == static_cast<int>(request.size())) {
+      unsigned char chunk[1024];
+      int got = 0;
+      while ((got = mbedtls_ssl_read(&ssl, chunk, sizeof chunk)) > 0) {
+        reply.append(reinterpret_cast<char*>(chunk),
+                     static_cast<std::size_t>(got));
+      }
+    }
+  }
+  if (fd >= 0) ::close(fd);
+  mbedtls_ssl_free(&ssl);
+  mbedtls_ssl_config_free(&config);
+  mbedtls_ctr_drbg_free(&random);
+  mbedtls_entropy_free(&entropy);
+  return reply;
+}
+
+std::string FetchPlain(const std::string& request) {
+  const int fd = Connect(kPlain);
+  if (fd < 0) return {};
+  static_cast<void>(::send(fd, request.data(), request.size(), 0));
+  std::string reply;
+  char chunk[1024];
+  ssize_t got = 0;
+  while ((got = ::recv(fd, chunk, sizeof chunk, 0)) > 0) {
+    reply.append(chunk, static_cast<std::size_t>(got));
+  }
+  ::close(fd);
+  return reply;
+}
+
+TEST(Https, ServesAndRedirects) {
+  const std::string directory = Directory("iot-https-test");
+  std::ofstream(directory + "/index.html") << "<p>hello</p>";
+  iot::posix_port::TlsServer tls;
+  ASSERT_TRUE(tls.Init(directory));
+  // Static files and redirects never reach the core.
+  iot::web::CoreLink link(
+      [](const std::string&) {},
+      [](std::chrono::milliseconds) { return std::optional<std::string>(); });
+  iot::web::Api api(&link, [] { return std::string("token"); });
+  iot::posix_port::HttpServer server(&api, directory);
+  ASSERT_TRUE(
+      server.ListenSecure(kSecure, [&tls](int fd) { return tls.Accept(fd); }));
+  ASSERT_TRUE(server.Listen(kPlain));
+  std::atomic<bool> stop{false};
+  std::thread serving(
+      [&] { server.Run(-1, [&stop] { return !stop.load(); }); });
+
+  const std::string page = FetchSecure("GET / HTTP/1.1\r\nHost: d\r\n\r\n");
+  EXPECT_NE(page.find("200"), std::string::npos) << page;
+  EXPECT_NE(page.find("<p>hello</p>"), std::string::npos) << page;
+
+  const std::string moved =
+      FetchPlain("GET /a?b=1 HTTP/1.1\r\nHost: 10.20.0.1:80\r\n\r\n");
+  EXPECT_NE(moved.find("307"), std::string::npos) << moved;
+  EXPECT_NE(moved.find("Location: https://10.20.0.1:18443/a?b=1\r\n"),
+            std::string::npos)
+      << moved;
+
+  const std::string refused = FetchPlain(
+      "POST /api/v1/auth/login HTTP/1.1\r\nHost: d\r\n"
+      "Content-Length: 2\r\n\r\n{}");
+  EXPECT_NE(refused.find("403"), std::string::npos) << refused;
+
+  stop = true;
+  serving.join();
+}
+
+TEST(Https, KeepsItsCertificateUntilRemoved) {
+  const std::string directory = Directory("iot-cert-test");
+  {
+    iot::posix_port::TlsServer tls;
+    ASSERT_TRUE(tls.Init(directory));
+  }
+  const std::string first = FileText(directory + "/tls_cert.der");
+  ASSERT_FALSE(first.empty());
+  {
+    iot::posix_port::TlsServer tls;
+    ASSERT_TRUE(tls.Init(directory));
+  }
+  EXPECT_EQ(FileText(directory + "/tls_cert.der"), first);
+  iot::posix_port::RemoveCertificate(directory);
+  iot::posix_port::TlsServer tls;
+  ASSERT_TRUE(tls.Init(directory));
+  EXPECT_NE(FileText(directory + "/tls_cert.der"), first);
+}
+
+TEST(Https, LocationRefusesOddInput) {
+  EXPECT_EQ(HttpsLocation("d.local", 443, "/"), "https://d.local/");
+  EXPECT_EQ(HttpsLocation("[fe80::1]:80", 443, "/x"), "https://[fe80::1]/x");
+  EXPECT_EQ(HttpsLocation("", 443, "/"), "");
+  EXPECT_EQ(HttpsLocation("a/b", 443, "/"), "");
+  EXPECT_EQ(HttpsLocation("d", 443, "/\r\nX: 1"), "");
+  EXPECT_EQ(HttpsLocation("d", 443, "http://e/"), "");
+}
+
+TEST(Https, Settings) {
+  iot::DataStore store;
+  const std::string directory = Directory("iot-settings-test");
+  iot::ConfigService config(&store, directory + "/config.lua");
+  iot::SetHttpValidators(&config, false);
+  ASSERT_TRUE(config.Load(SCHEMA_PATH));
+  EXPECT_FALSE(iot::ReadHttpSettings(config).secure);
+  EXPECT_EQ(iot::ReadHttpSettings(config).port, 80);
+  EXPECT_EQ(iot::ReadHttpSettings(config).https_port, 443);
+  EXPECT_EQ(config.Set({{"http.secure", true}}, iot::Role::kAdmin).status, 400);
+  EXPECT_EQ(config.Set({{"http.port", 0}}, iot::Role::kAdmin).status, 400);
+  EXPECT_EQ(config.Set({{"http.port", 8080}}, iot::Role::kAdmin).status, 202);
+  EXPECT_EQ(iot::ReadHttpSettings(config).port, 8080);
+}
+
+}  // namespace

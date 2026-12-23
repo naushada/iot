@@ -54,7 +54,7 @@ Wi-Fi first, cellular as fallback. The active address goes to
 
 ## Reaching the device UI
 
-The UI is reached with a browser over HTTP. SSH is in development firmware only (10).
+The UI is reached with a browser over HTTP, or HTTPS on the ESP32-S3 (16). SSH is in development firmware only (10).
 
 - On the same Wi-Fi: `http://<device-ip>/`, or `http://<serial>.local/` (mDNS).
 - First setup: an image with no Wi-Fi name built in starts its own access point

@@ -31,6 +31,7 @@
 #include "device_runner.h"
 #include "firewall_service.h"
 #include "http_server.h"
+#include "http_settings.h"
 #include "line_queue.h"
 #include "log.h"
 #include "lwip_hook.h"
@@ -42,6 +43,9 @@
 #include "server.h"
 #include "stats.h"
 #include "udp_socket.h"
+#if CONFIG_IDF_TARGET_ESP32S3
+#include "tls_server.h"
+#endif
 #include "ui_access.h"
 #include "wifi.h"
 
@@ -57,16 +61,14 @@ struct Device {
   // Set by the core task from http.access, read by the web task. Closed to
   // the WAN side until the core has looked.
   std::atomic<bool> ui_lan_only{true};
+  // Read once, before the tasks start.
+  iot::HttpSettings http;
   iot::esp32_port::LineQueue to_core;
   iot::esp32_port::LineQueue to_web;
   iot::DataStore store;
   iot::ConfigService config{&store, "/data/config.lua"};
   iot::FirewallService firewall{
-      &config,
-      &store,
-      {{iot::Proto::kTcp, static_cast<std::uint16_t>(CONFIG_IOT_HTTP_PORT)},
-       {iot::Proto::kUdp, 5683},
-       {iot::Proto::kUdp, 5684}}};
+      &config, &store, {{iot::Proto::kUdp, 5683}, {iot::Proto::kUdp, 5684}}};
 };
 
 bool Mount(const char* label, const char* path) {
@@ -210,7 +212,12 @@ void RunCore(Device* device) {
           device->store.Set("wifi.scan.results", found);
           return;
         }
-        if (action == "factory-reset") device->config.FactoryReset();
+        if (action == "factory-reset") {
+          device->config.FactoryReset();
+#if CONFIG_IDF_TARGET_ESP32S3
+          iot::posix_port::RemoveCertificate("/data");
+#endif
+        }
         if (action == "reboot" || action == "factory-reset") {
           std::this_thread::sleep_for(std::chrono::milliseconds(500));
           esp_restart();
@@ -314,8 +321,22 @@ void RunWeb(Device* device) {
     return ap != nullptr && esp_netif_get_ip_info(ap, &lan) == ESP_OK &&
            iot::SameNetwork(peer, lan.ip.addr, lan.netmask.addr);
   });
-  if (!server.Listen(static_cast<std::uint16_t>(CONFIG_IOT_HTTP_PORT))) {
-    ESP_LOGE(kTag, "cannot listen on port %d", CONFIG_IOT_HTTP_PORT);
+#if CONFIG_IDF_TARGET_ESP32S3
+  static iot::posix_port::TlsServer tls;  // Outlives every session.
+  if (device->http.secure) {
+    // No fallback to plain HTTP: that would hand passwords to the network
+    // the owner asked to keep them from (docs/16).
+    if (!tls.Init("/data") ||
+        !server.ListenSecure(device->http.https_port,
+                             [](int fd) { return tls.Accept(fd); })) {
+      iot::Log("web: HTTPS cannot start");
+      return;
+    }
+  }
+#endif
+  if (!server.Listen(device->http.port)) {
+    ESP_LOGE(kTag, "cannot listen on port %u",
+             static_cast<unsigned>(device->http.port));
     return;
   }
   server.Run(-1, [device, &link] {
@@ -350,13 +371,20 @@ extern "C" void app_main() {
   iot::StatNote("boot.reset_reason", ResetReasonText());
 
   static Device device;
-  device.config.SetValidator("http.access", [](const nlohmann::json& value) {
-    return iot::UiAccessError(value.get<std::string>());
-  });
+#if CONFIG_IDF_TARGET_ESP32S3
+  iot::SetHttpValidators(&device.config, true);
+#else
+  iot::SetHttpValidators(&device.config, false);
+#endif
   if (!device.config.Load("/www/schema.lua")) {
     ESP_LOGE(kTag, "cannot read the schema");
   }
   device.store.Set("iot.version", kVersion);
+  device.http = iot::ReadHttpSettings(device.config);
+  device.firewall.Protect({iot::Proto::kTcp, device.http.port});
+  if (device.http.secure) {
+    device.firewall.Protect({iot::Proto::kTcp, device.http.https_port});
+  }
   iot::esp32_port::StartWifi(CONFIG_IOT_WIFI_SSID, CONFIG_IOT_WIFI_PASSWORD);
 
   iot::esp32_port::InstallFirewallHook(&device.firewall);

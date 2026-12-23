@@ -29,6 +29,11 @@ class FirewallService {
   FirewallService(ConfigService* config, DataStore* store,
                   std::vector<ProtectedPort> protected_ports);
 
+  /// @brief Adds a flow no rule may touch, for a port known only once the
+  /// configuration is loaded. Call before the first Refresh().
+  /// @param port The flow.
+  void Protect(ProtectedPort port);
+
   /// @brief Applies the stored list if it changed since the last call.
   /// @param now Time to publish as the last apply.
   void Refresh(std::chrono::system_clock::time_point now);

@@ -11,8 +11,4 @@ config IOT_WIFI_PASSWORD
     string "Wi-Fi password (bring-up only)"
     default ""
 
-config IOT_HTTP_PORT
-    int "Device UI port"
-    default 80
-
 endmenu

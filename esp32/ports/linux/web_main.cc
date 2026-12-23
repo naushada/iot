@@ -15,6 +15,7 @@
 #include "core_link.h"
 #include "http_server.h"
 #include "line_pipe.h"
+#include "tls_server.h"
 
 namespace {
 
@@ -35,11 +36,15 @@ std::string RandomToken() {
 
 int main(int argc, char** argv) {
   std::string www = "www";
+  std::string data = ".";
   int port = 80;
+  int https_port = 0;  // 0: plain HTTP only.
   for (int i = 1; i + 1 < argc; i += 2) {
     const std::string option = argv[i];
     if (option == "--www") www = argv[i + 1];
     if (option == "--port") port = std::atoi(argv[i + 1]);
+    if (option == "--https-port") https_port = std::atoi(argv[i + 1]);
+    if (option == "--data") data = argv[i + 1];
   }
   static_cast<void>(std::signal(SIGPIPE, SIG_IGN));
 
@@ -52,7 +57,15 @@ int main(int argc, char** argv) {
         return reader.Next(timeout);
       });
   iot::web::Api api(&link, RandomToken);
+  iot::posix_port::TlsServer tls;  // Outlives the server's sessions.
   iot::posix_port::HttpServer server(&api, www);
+  if (https_port != 0 &&
+      (!tls.Init(data) ||
+       !server.ListenSecure(static_cast<std::uint16_t>(https_port),
+                            [&tls](int fd) { return tls.Accept(fd); }))) {
+    static_cast<void>(std::fprintf(stderr, "web: HTTPS cannot start\n"));
+    return 1;
+  }
   if (!server.Listen(static_cast<std::uint16_t>(port))) {
     static_cast<void>(std::fprintf(stderr, "web: cannot listen on %d\n", port));
     return 1;
