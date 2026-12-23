@@ -135,9 +135,12 @@ bool HttpServer::Listen(std::uint16_t port) {
 }
 
 void HttpServer::Accept() {
-  const int fd = ::accept(listener_, nullptr, nullptr);
+  sockaddr_in peer{};
+  socklen_t size = sizeof peer;
+  const int fd = ::accept(listener_, reinterpret_cast<sockaddr*>(&peer), &size);
   if (fd < 0) return;
-  if (connections_.size() >= kMaxConnections) {
+  if (connections_.size() >= kMaxConnections ||
+      (filter_ && !filter_(peer.sin_addr.s_addr))) {
     ::close(fd);
     return;
   }

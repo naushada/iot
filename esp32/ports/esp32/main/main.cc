@@ -14,6 +14,7 @@
 #include <sdkconfig.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -41,6 +42,7 @@
 #include "server.h"
 #include "stats.h"
 #include "udp_socket.h"
+#include "ui_access.h"
 #include "wifi.h"
 
 namespace {
@@ -52,6 +54,9 @@ constexpr const char* kVersion = "0.2.0";
 
 // Everything the two tasks share. Lives for the life of the firmware.
 struct Device {
+  // Set by the core task from http.access, read by the web task. Closed to
+  // the WAN side until the core has looked.
+  std::atomic<bool> ui_lan_only{true};
   iot::esp32_port::LineQueue to_core;
   iot::esp32_port::LineQueue to_web;
   iot::DataStore store;
@@ -255,6 +260,8 @@ void RunCore(Device* device) {
     iot::esp32_port::ApplyRouter(
         device->config.Value("services.net.router.enable") == true,
         access_point, device->firewall.Forwards());
+    device->ui_lan_only =
+        iot::UiLanOnly(text("http.access"), iot::esp32_port::RouterRunning());
     PublishUplink(device, uplink);
     PublishServices(device);
     std::map<std::string, iot::Value> readings{
@@ -300,6 +307,13 @@ void RunWeb(Device* device) {
       });
   iot::web::Api api(&link, RandomToken);
   iot::posix_port::HttpServer server(&api, "/www");
+  server.SetPeerFilter([device](std::uint32_t peer) {
+    if (!device->ui_lan_only) return true;
+    esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+    esp_netif_ip_info_t lan = {};
+    return ap != nullptr && esp_netif_get_ip_info(ap, &lan) == ESP_OK &&
+           iot::SameNetwork(peer, lan.ip.addr, lan.netmask.addr);
+  });
   if (!server.Listen(static_cast<std::uint16_t>(CONFIG_IOT_HTTP_PORT))) {
     ESP_LOGE(kTag, "cannot listen on port %d", CONFIG_IOT_HTTP_PORT);
     return;
@@ -336,6 +350,9 @@ extern "C" void app_main() {
   iot::StatNote("boot.reset_reason", ResetReasonText());
 
   static Device device;
+  device.config.SetValidator("http.access", [](const nlohmann::json& value) {
+    return iot::UiAccessError(value.get<std::string>());
+  });
   if (!device.config.Load("/www/schema.lua")) {
     ESP_LOGE(kTag, "cannot read the schema");
   }

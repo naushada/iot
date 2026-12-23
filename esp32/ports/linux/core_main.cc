@@ -34,7 +34,7 @@ struct Options {
   std::string data = ".";
   std::string web = "esp32-web";
   std::string www = "www";
-  std::string port = "8080";
+  std::string port = "80";
 };
 
 struct Child {

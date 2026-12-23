@@ -74,3 +74,15 @@ today (04), which are filled from `state`.
 Reused from `modules/*/schemas`: `iot.*`, `wifi.*`, `cell.*`, `gps.*`,
 `vehicle.*`, `net.iface.active.ip`, `log.level`. Pin numbers and the modem
 profile are build settings.
+
+`http.access` (admin) says who reaches the web UI. It applies to new connections,
+without a restart.
+
+| Value | Router mode on | Router mode off |
+|---|---|---|
+| `lan` (default) | the access point's clients only | every address |
+| `all` | every address | every address |
+
+With `lan`, join the access point and open `http://10.20.0.1/` (`wifi.ap.ip`).
+The client's address is checked, not the address it connected to. The Linux
+emulation has no access point and ignores the key.

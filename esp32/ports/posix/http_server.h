@@ -1,6 +1,6 @@
 /// @file
 /// @brief A small single-threaded HTTP/1.1 server for the emulation; the ESP32
-/// port uses esp_http_server instead.
+/// firmware uses it too.
 #ifndef ESP32_PORTS_POSIX_HTTP_SERVER_H_
 #define ESP32_PORTS_POSIX_HTTP_SERVER_H_
 
@@ -10,6 +10,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "api.h"
 
@@ -25,6 +26,13 @@ class HttpServer {
   ~HttpServer();
   HttpServer(const HttpServer&) = delete;
   HttpServer& operator=(const HttpServer&) = delete;
+
+  /// Decides from a client's IPv4 address, in network byte order.
+  using PeerFilter = std::function<bool(std::uint32_t)>;
+
+  /// @brief Refuses connections the filter rejects; without one all are taken.
+  /// @param filter Asked once for each new connection.
+  void SetPeerFilter(PeerFilter filter) { filter_ = std::move(filter); }
 
   /// @brief Starts listening on all interfaces.
   /// @param port TCP port.
@@ -51,6 +59,7 @@ class HttpServer {
 
   web::Api* api_;
   std::string www_root_;
+  PeerFilter filter_;
   int listener_{-1};
   std::map<int, Connection> connections_;
 };

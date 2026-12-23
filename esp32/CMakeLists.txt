@@ -77,6 +77,7 @@ add_executable(core_test
     test/firewall_test.cc
     test/routing_view_test.cc
     test/stats_test.cc
+    test/ui_access_test.cc
     test/uplink_test.cc
     test/web_test.cc
     ${APPS}/src/lwm2m_bootstrap_server.cpp

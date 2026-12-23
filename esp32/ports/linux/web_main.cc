@@ -35,7 +35,7 @@ std::string RandomToken() {
 
 int main(int argc, char** argv) {
   std::string www = "www";
-  int port = 8080;
+  int port = 80;
   for (int i = 1; i + 1 < argc; i += 2) {
     const std::string option = argv[i];
     if (option == "--www") www = argv[i + 1];
