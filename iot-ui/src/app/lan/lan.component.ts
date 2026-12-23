@@ -58,7 +58,24 @@ import { IfaceEntry, LanClient } from '../../common/app-globals';
       </p>
       <div *ngIf="isAdmin">
         <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="save()">{{ saving ? 'Saving…' : 'Save' }}</button>
+        <button type="button" class="btn btn-outline" [disabled]="saving || !loaded" (click)="confirmReset = true">Reset to defaults</button>
       </div>
+
+      <clr-modal [(clrModalOpen)]="confirmReset">
+        <h3 class="modal-title">Reset the access point?</h3>
+        <div class="modal-body">
+          <p>The name goes back to iot-&lt;mac&gt; and your password is removed, so
+          the device's generated password applies again. It is shown only on the
+          USB serial console when the device starts. The setup network uses it
+          too.</p>
+          <p>Everyone on the access point, including you if you are on it, is
+          disconnected. Router mode and the address do not change.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" (click)="confirmReset = false">Cancel</button>
+          <button type="button" class="btn btn-danger" (click)="reset()">Reset</button>
+        </div>
+      </clr-modal>
 
       <h4>Networks</h4>
       <clr-datagrid>
@@ -102,6 +119,7 @@ export class LanComponent implements OnInit, OnDestroy {
   ap = { enable: false, ip: '10.20.0.1', ssid: '', psk: '' };
   loaded = false;   // Saving before the values are read would overwrite them.
   saving = false;
+  confirmReset = false;
   clients: LanClient[] = [];
   up = false;
   address = '—';
@@ -147,6 +165,28 @@ export class LanComponent implements OnInit, OnDestroy {
       const parsed = typeof value === 'string' ? JSON.parse(value) : value;
       return Array.isArray(parsed) ? parsed : [];
     } catch { return []; }
+  }
+
+  /// Clears the name and password; an empty password means the generated one.
+  reset(): void {
+    this.confirmReset = false;
+    this.saving = true;
+    this.ds.write([
+      { key: 'wifi.ap.ssid', value: '' },
+      { key: 'wifi.ap.psk', value: '' },
+    ]).subscribe({
+      next: (r) => {
+        this.saving = false;
+        if (!r.ok) { this.toast.error(r.err || 'Reset failed'); return; }
+        this.ap.ssid = this.savedSsid = '';
+        this.ap.psk = '';
+        this.toast.success('Access point reset to defaults');
+      },
+      error: () => {
+        this.saving = false;
+        this.toast.error('No answer. If you were on this network it may have changed; join it again.');
+      }
+    });
   }
 
   save(): void {

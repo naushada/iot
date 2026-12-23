@@ -59,8 +59,8 @@ The UI is reached with a browser over HTTP, or HTTPS on the ESP32-S3 (16). SSH i
 - On the same Wi-Fi: `http://<device-ip>/`, or `http://iot-<serial>.local/` (mDNS, 17).
 - First setup: an image with no Wi-Fi name built in starts its own access point
   `iot-<mac>`, with a password unique to the device printed on the serial
-  console; a `wifi.ap.psk` set on the LAN page replaces it, and a factory reset
-  brings it back. The UI is at `http://192.168.4.1/`. It joins the saved networks next
+  console; a `wifi.ap.psk` set on the LAN page replaces it. A factory reset
+  erases everything the device saved, so a new one is generated. The UI is at `http://192.168.4.1/`. It joins the saved networks next
   to the access point, which stays up.
 - Not built yet: the same access point when an image with a built-in network
   cannot join.

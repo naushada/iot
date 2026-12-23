@@ -258,9 +258,12 @@ void RunCore(Device* device) {
         }
         if (action == "factory-reset") {
           device->config.FactoryReset();
-#if CONFIG_IDF_TARGET_ESP32S3
-          iot::posix_port::RemoveCertificate("/data");
-#endif
+          // Nothing the device wrote survives: the whole data partition
+          // (settings, certificate) and NVS (the generated password).
+          if (esp_spiffs_format("config") != ESP_OK ||
+              nvs_flash_erase() != ESP_OK) {
+            ESP_LOGE(kTag, "factory reset: flash not fully erased");
+          }
         }
         if (action == "reboot" || action == "factory-reset") {
           std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -367,7 +370,17 @@ void RunWeb(Device* device) {
       });
   iot::web::Api api(&link, RandomToken);
   iot::posix_port::HttpServer server(&api, "/www");
-  server.SetBusyCheck(LowMemory);
+  server.SetBusyCheck([] {
+    const bool low = LowMemory();
+    if (low) {
+      ESP_LOGW(kTag,
+               "low memory: UI request held or refused (free %u, block %u)",
+               static_cast<unsigned>(esp_get_free_heap_size()),
+               static_cast<unsigned>(
+                   heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
+    }
+    return low;
+  });
   server.SetPeerFilter([device](std::uint32_t peer) {
     if (!device->ui_lan_only) return true;
     esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
