@@ -15,12 +15,14 @@
 #include "data_store.h"
 #include "device_runner.h"
 #include "firewall_service.h"
+#include "http_settings.h"
 #include "identity.h"
 #include "line_pipe.h"
 #include "log.h"
 #include "mbedtls_channel.h"
 #include "runner_config.h"
 #include "server.h"
+#include "tls_server.h"
 #include "udp_socket.h"
 
 namespace {
@@ -34,7 +36,7 @@ struct Options {
   std::string data = ".";
   std::string web = "esp32-web";
   std::string www = "www";
-  std::string port = "80";
+  std::string port;  // Empty: http.port from the configuration.
 };
 
 struct Child {
@@ -43,7 +45,11 @@ struct Child {
   int from{-1};
 };
 
-Child StartWeb(const Options& options) {
+Child StartWeb(const Options& options, const iot::HttpSettings& http) {
+  const std::string port =
+      options.port.empty() ? std::to_string(http.port) : options.port;
+  const std::string https_port =
+      http.secure ? std::to_string(http.https_port) : "0";
   int down[2];
   int up[2];
   if (::pipe(down) != 0) return {};
@@ -58,7 +64,8 @@ Child StartWeb(const Options& options) {
     ::dup2(up[1], STDOUT_FILENO);
     for (const int fd : {down[0], down[1], up[0], up[1]}) ::close(fd);
     ::execl(options.web.c_str(), "esp32-web", "--www", options.www.c_str(),
-            "--port", options.port.c_str(), static_cast<char*>(nullptr));
+            "--port", port.c_str(), "--https-port", https_port.c_str(),
+            "--data", options.data.c_str(), static_cast<char*>(nullptr));
     ::_exit(127);
   }
   ::close(down[0]);
@@ -89,15 +96,20 @@ int main(int argc, char** argv) {
   iot::ConfigService config(&store, options.data + "/config.lua");
   // The web port and the LwM2M ports can never be cut by a rule (docs/11).
   iot::FirewallService firewall(
-      &config, &store,
-      {{iot::Proto::kTcp, static_cast<std::uint16_t>(std::stoi(options.port))},
-       {iot::Proto::kUdp, 5683},
-       {iot::Proto::kUdp, 5684}});
+      &config, &store, {{iot::Proto::kUdp, 5683}, {iot::Proto::kUdp, 5684}});
+  iot::SetHttpValidators(&config, true);
   if (!config.Load(options.schema)) {
     iot::Log("core: cannot read schema " + options.schema);
     return 1;
   }
   store.Set("iot.version", version);
+  // Read once: a change takes effect at the next start, as on the board.
+  const iot::HttpSettings http = iot::ReadHttpSettings(config);
+  firewall.Protect({iot::Proto::kTcp,
+                    options.port.empty()
+                        ? http.port
+                        : static_cast<std::uint16_t>(std::stoi(options.port))});
+  if (http.secure) firewall.Protect({iot::Proto::kTcp, http.https_port});
 
   iot::DeviceRunner runner(&store, [] {
     return std::make_unique<iot::MbedtlsChannel>(
@@ -109,14 +121,17 @@ int main(int argc, char** argv) {
       [&web](const std::string& text) {
         iot::linux_port::WriteLine(web.to, text);
       },
-      [&config, &runner](const std::string& action) {
+      [&config, &runner, &options](const std::string& action) {
         if (action == "wifi-scan") return;  // No radio here.
-        if (action == "factory-reset") config.FactoryReset();
+        if (action == "factory-reset") {
+          config.FactoryReset();
+          iot::posix_port::RemoveCertificate(options.data);
+        }
         runner.Restart();
       });
 
   while (g_stop == 0) {
-    web = StartWeb(options);
+    web = StartWeb(options, http);
     server.Reset();
     iot::linux_port::LineReader reader(web.from);
     while (g_stop == 0 && !reader.closed()) {

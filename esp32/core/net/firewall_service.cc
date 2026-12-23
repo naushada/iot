@@ -20,10 +20,13 @@ FirewallService::FirewallService(ConfigService* config, DataStore* store,
     : config_(config),
       store_(store),
       protected_ports_(std::move(protected_ports)) {
-  const auto ports = protected_ports_;
-  config_->SetValidator(kKey, [ports](const nlohmann::json& value) {
-    return ParseRules(value.get<std::string>(), ports).error;
+  config_->SetValidator(kKey, [this](const nlohmann::json& value) {
+    return ParseRules(value.get<std::string>(), protected_ports_).error;
   });
+}
+
+void FirewallService::Protect(ProtectedPort port) {
+  protected_ports_.push_back(port);
 }
 
 void FirewallService::Refresh(std::chrono::system_clock::time_point now) {

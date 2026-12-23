@@ -82,8 +82,8 @@ paths, such as `/v1/session`, are names in that line protocol (02).
 After login the browser holds only a session cookie (`HttpOnly`,
 `SameSite=Strict`). `web::Api` keeps the role and puts it on each line.
 
-- Anyone who can capture the network traffic can read the password and the
-  cookie.
+- Over plain HTTP, anyone who can capture the network traffic can read the
+  password and the cookie. HTTPS (16, ESP32-S3 only) closes this.
 - The stored hashes are one SHA-256 with no salt.
 - `schema.lua` ships the hash of `admin` as the admin password. Change it.
 

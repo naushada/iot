@@ -21,6 +21,7 @@ GPS and CAN are not built yet. Change these until we agree.
 | [13-flashing-and-verification.md](13-flashing-and-verification.md) | flashing commands (full, app, www) and where the verification logs are |
 | [14-diagnostics.md](14-diagnostics.md) | what production logs and counters must tell, and the debug build |
 | [15-design.md](15-design.md) | diagrams: components, web to core, startup and cloud connection |
+| [16-https.md](16-https.md) | HTTPS on the ESP32-S3, the certificate, and its memory use |
 
 ## Decided
 

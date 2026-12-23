@@ -13,6 +13,10 @@ return {
     ["net.custom.rules"] = { access = "engineer", type = "string", default = "[]" },
     -- "lan": with router mode on, the UI answers its access point only; "all": every side
     ["http.access"] = { access = "admin", type = "string", default = "lan" },
+    -- read at start: reboot after a change. secure = HTTPS (ESP32-S3 only), http.port then redirects
+    ["http.secure"] = { access = "admin", type = "boolean", default = false },
+    ["http.port"] = { access = "admin", type = "integer", default = 80 },
+    ["https.port"] = { access = "admin", type = "integer", default = 443 },
     ["services.net.router.enable"] = { access = "admin", type = "boolean", default = false },
     -- the router's own access point; empty name/key = "iot-<mac>" and the key made on first boot
     -- the uplinks to join: JSON [{"ssid","psk","priority","key_mgmt"}], highest priority first
@@ -36,6 +40,9 @@ return {
     ["auth.users.accounts"] = { type = "string", secret = true },
     ["net.custom.rules"] = { type = "string" },
     ["http.access"] = { type = "string" },
+    ["http.secure"] = { type = "boolean" },
+    ["http.port"] = { type = "integer" },
+    ["https.port"] = { type = "integer" },
     ["services.net.router.enable"] = { type = "boolean" },
     ["wifi.networks"] = { type = "string" },
     ["wifi.ap.ip"] = { type = "string" },

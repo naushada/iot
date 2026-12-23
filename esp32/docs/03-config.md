@@ -86,3 +86,6 @@ without a restart.
 With `lan`, join the access point and open `http://10.20.0.1/` (`wifi.ap.ip`).
 The client's address is checked, not the address it connected to. The Linux
 emulation has no access point and ignores the key.
+
+`http.secure`, `http.port` and `https.port` set how the web server listens
+([16](16-https.md)). They are read at start.

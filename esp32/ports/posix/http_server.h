@@ -8,13 +8,23 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "api.h"
+#include "stream.h"
 
 namespace iot::posix_port {
+
+/// @brief Builds the address a plain request is redirected to.
+/// @param host The request's Host header.
+/// @param https_port The HTTPS port.
+/// @param target Path and query.
+/// @return The https URL, or empty if host or target cannot be used.
+std::string HttpsLocation(const std::string& host, std::uint16_t https_port,
+                          const std::string& target);
 
 /// @brief Serves the API and the UI's static files.
 class HttpServer {
@@ -39,6 +49,13 @@ class HttpServer {
   /// @return True on success.
   bool Listen(std::uint16_t port);
 
+  /// @brief Also serves HTTPS, and turns the plain port into a redirect: pages
+  /// get a 307 to HTTPS, API calls are refused.
+  /// @param port TCP port.
+  /// @param wrap Starts TLS on an accepted socket.
+  /// @return True on success.
+  bool ListenSecure(std::uint16_t port, StreamFactory wrap);
+
   /// @brief Serves until `pump` returns false.
   /// @param wake_fd A descriptor that becomes readable when the core has
   /// something to say, so the loop wakes at once; -1 to wake every 200 ms.
@@ -47,20 +64,28 @@ class HttpServer {
 
  private:
   struct Connection {
+    std::unique_ptr<Stream> stream;  // Null for plain HTTP.
     std::string input;
     std::optional<web::Held> held;
     std::chrono::steady_clock::time_point since;
   };
 
-  void Accept();
+  static int Bind(std::uint16_t port);
+  void Accept(int listener, bool secure);
   bool Serve(int fd, Connection* connection);
+  void Redirect(int fd, Connection* connection, const std::string& head,
+                const std::string& method, const std::string& target) const;
   web::Response File(const std::string& path) const;
-  static void Send(int fd, const web::Response& response);
+  static void Send(int fd, const Connection& connection,
+                   const web::Response& response);
 
   web::Api* api_;
   std::string www_root_;
   PeerFilter filter_;
   int listener_{-1};
+  int secure_listener_{-1};
+  std::uint16_t https_port_{0};
+  StreamFactory wrap_;
   std::map<int, Connection> connections_;
 };
 

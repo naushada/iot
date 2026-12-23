@@ -25,6 +25,7 @@ add_library(core STATIC
     core/app/device_runner.cc
     core/app/runner_config.cc
     core/config/config_service.cc
+    core/config/http_settings.cc
     core/config/lua_file.cc
     core/config/users.cc
     core/protocol/line.cc
@@ -60,9 +61,11 @@ target_include_directories(core PUBLIC ${LUA_INCLUDE_DIR})
 target_link_libraries(core PUBLIC ${LUA_LIBRARIES} Threads::Threads)
 
 add_executable(esp32-core
-    ports/linux/core_main.cc ports/linux/line_pipe.cc ports/posix/udp_socket.cc)
+    ports/linux/core_main.cc ports/linux/line_pipe.cc ports/posix/udp_socket.cc
+    ports/posix/tls_server.cc)
 add_executable(esp32-web
-    ports/linux/web_main.cc ports/linux/line_pipe.cc ports/posix/http_server.cc)
+    ports/linux/web_main.cc ports/linux/line_pipe.cc ports/posix/http_server.cc
+    ports/posix/tls_server.cc)
 foreach(program esp32-core esp32-web)
   target_include_directories(${program} PRIVATE ports/linux ports/posix)
   target_link_libraries(${program} PRIVATE core)
@@ -75,13 +78,17 @@ add_executable(core_test
     test/core_test.cc
     test/data_store_test.cc
     test/firewall_test.cc
+    test/https_test.cc
     test/routing_view_test.cc
     test/stats_test.cc
     test/ui_access_test.cc
     test/uplink_test.cc
     test/web_test.cc
     ${APPS}/src/lwm2m_bootstrap_server.cpp
-    ${APPS}/src/lwm2m_registration_server.cpp)
+    ${APPS}/src/lwm2m_registration_server.cpp
+    ports/posix/http_server.cc
+    ports/posix/tls_server.cc)
+target_include_directories(core_test PRIVATE ports/posix)
 target_link_libraries(core_test PRIVATE core GTest::gtest_main)
 target_compile_definitions(core_test PRIVATE
     SCHEMA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/config/schema.lua")

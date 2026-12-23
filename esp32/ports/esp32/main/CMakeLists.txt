@@ -16,12 +16,19 @@ set(SHARED_SOURCES
     ${APPS_DIR}/src/lwm2m_registration.cpp
     ${APPS_DIR}/src/lwm2m_registration_client.cpp)
 
+# HTTPS needs the PSRAM of the ESP32-S3 (docs/16-https.md).
+set(TLS_SOURCES)
+if(IDF_TARGET STREQUAL "esp32s3")
+    set(TLS_SOURCES ${ESP32_DIR}/ports/posix/tls_server.cc)
+endif()
+
 idf_component_register(
     SRCS
         main.cc line_queue.cc netif_uplink.cc wifi.cc
         ${ESP32_DIR}/core/app/device_runner.cc
         ${ESP32_DIR}/core/app/runner_config.cc
         ${ESP32_DIR}/core/config/config_service.cc
+        ${ESP32_DIR}/core/config/http_settings.cc
         ${ESP32_DIR}/core/config/lua_file.cc
         ${ESP32_DIR}/core/config/users.cc
         ${ESP32_DIR}/core/protocol/line.cc
@@ -44,6 +51,7 @@ idf_component_register(
         lwip_hook.cc
         router.cc
         ${SHARED_SOURCES}
+        ${TLS_SOURCES}
     INCLUDE_DIRS
         .
         ${ESP32_DIR}/core/app ${ESP32_DIR}/core/compat ${ESP32_DIR}/core/config

@@ -5,6 +5,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
@@ -27,6 +28,8 @@ using Clock = std::chrono::steady_clock;
 constexpr std::size_t kMaxHeader = std::size_t{8} * 1024;
 constexpr std::size_t kMaxBody = std::size_t{16} * 1024;
 constexpr std::size_t kMaxConnections = 32;
+// More wait in the listen queue until one ends.
+constexpr std::size_t kMaxSecure = 8;
 constexpr std::chrono::seconds kRequestLimit{10};
 
 std::string Decode(const std::string& text) {
@@ -93,7 +96,8 @@ std::string ContentType(const std::string& path) {
 }
 
 // Writes all of the data; false if the peer went away.
-bool SendAll(int fd, const char* data, std::size_t size) {
+bool SendAll(int fd, Stream* stream, const char* data, std::size_t size) {
+  if (stream != nullptr) return stream->Write(data, size);
   std::size_t done = 0;
   while (done < size) {
     const auto sent = ::send(fd, data + done, size - done, MSG_NOSIGNAL);
@@ -113,31 +117,74 @@ web::Response Plain(int status, const std::string& text) {
 
 }  // namespace
 
+std::string HttpsLocation(const std::string& host, std::uint16_t https_port,
+                          const std::string& target) {
+  // Drop the port; the colons of a bracketed IPv6 address stay.
+  std::string name = host;
+  const auto colon = name.rfind(':');
+  const auto bracket = name.rfind(']');
+  if (colon != std::string::npos &&
+      (bracket == std::string::npos || colon > bracket)) {
+    name.erase(colon);
+  }
+  const auto plain = [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+           (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '[' ||
+           c == ']' || c == ':';
+  };
+  if (name.empty() || !std::all_of(name.begin(), name.end(), plain) ||
+      target.empty() || target[0] != '/' ||
+      target.find_first_of("\r\n") != std::string::npos) {
+    return {};
+  }
+  if (https_port != 443) name += ":" + std::to_string(https_port);
+  return "https://" + name + target;
+}
+
 HttpServer::HttpServer(web::Api* api, std::string www_root)
     : api_(api), www_root_(std::move(www_root)) {}
 
 HttpServer::~HttpServer() {
-  for (const auto& [fd, connection] : connections_) ::close(fd);
+  std::vector<int> open;
+  for (const auto& [fd, connection] : connections_) open.push_back(fd);
+  connections_.clear();  // Streams say goodbye while their sockets are open.
+  for (const int fd : open) ::close(fd);
   if (listener_ >= 0) ::close(listener_);
+  if (secure_listener_ >= 0) ::close(secure_listener_);
 }
 
-bool HttpServer::Listen(std::uint16_t port) {
-  listener_ = ::socket(AF_INET, SOCK_STREAM, 0);
-  if (listener_ < 0) return false;
+int HttpServer::Bind(std::uint16_t port) {
+  const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+  if (fd < 0) return -1;
   const int on = 1;
-  ::setsockopt(listener_, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+  ::setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
   sockaddr_in address{};
   address.sin_family = AF_INET;
   address.sin_port = htons(port);
-  return ::bind(listener_, reinterpret_cast<sockaddr*>(&address),
-                sizeof address) == 0 &&
-         ::listen(listener_, 8) == 0;
+  if (::bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof address) != 0 ||
+      ::listen(fd, 8) != 0) {
+    ::close(fd);
+    return -1;
+  }
+  return fd;
 }
 
-void HttpServer::Accept() {
+bool HttpServer::Listen(std::uint16_t port) {
+  listener_ = Bind(port);
+  return listener_ >= 0;
+}
+
+bool HttpServer::ListenSecure(std::uint16_t port, StreamFactory wrap) {
+  wrap_ = std::move(wrap);
+  https_port_ = port;
+  secure_listener_ = Bind(port);
+  return secure_listener_ >= 0;
+}
+
+void HttpServer::Accept(int listener, bool secure) {
   sockaddr_in peer{};
   socklen_t size = sizeof peer;
-  const int fd = ::accept(listener_, reinterpret_cast<sockaddr*>(&peer), &size);
+  const int fd = ::accept(listener, reinterpret_cast<sockaddr*>(&peer), &size);
   if (fd < 0) return;
   if (connections_.size() >= kMaxConnections ||
       (filter_ && !filter_(peer.sin_addr.s_addr))) {
@@ -146,16 +193,26 @@ void HttpServer::Accept() {
   }
   const timeval limit{5, 0};  // A stuck reader must not stall the server.
   ::setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof limit);
-  connections_[fd] = {"", std::nullopt, Clock::now()};
+  std::unique_ptr<Stream> stream;
+  if (secure) {
+    stream = wrap_(fd);
+    if (!stream) {
+      ::close(fd);
+      return;
+    }
+  }
+  connections_[fd] = {std::move(stream), "", std::nullopt, Clock::now()};
 }
 
-void HttpServer::Send(int fd, const web::Response& response) {
+void HttpServer::Send(int fd, const Connection& connection,
+                      const web::Response& response) {
+  Stream* stream = connection.stream.get();
   std::ifstream file;
   std::size_t length = response.body.size();
   if (!response.file.empty()) {
     file.open(response.file, std::ios::binary | std::ios::ate);
     if (!file.good()) {
-      Send(fd, Plain(404, "not found"));
+      Send(fd, connection, Plain(404, "not found"));
       return;
     }
     length = static_cast<std::size_t>(file.tellg());
@@ -168,17 +225,24 @@ void HttpServer::Send(int fd, const web::Response& response) {
                     "X-Content-Type-Options: nosniff\r\n"
                     "X-Frame-Options: SAMEORIGIN\r\n";
   if (!response.set_cookie.empty()) {
-    out += "Set-Cookie: " + response.set_cookie + "\r\n";
+    out += "Set-Cookie: " + response.set_cookie;
+    out += stream != nullptr ? "; Secure\r\n" : "\r\n";
+  }
+  if (!response.location.empty()) {
+    out += "Location: " + response.location + "\r\n";
   }
   if (!response.encoding.empty()) {
     out += "Content-Encoding: " + response.encoding + "\r\n";
   }
   out += "\r\n";
   if (response.file.empty()) out += response.body;
-  if (!SendAll(fd, out.data(), out.size()) || response.file.empty()) return;
+  if (!SendAll(fd, stream, out.data(), out.size()) || response.file.empty()) {
+    return;
+  }
   char chunk[2048];  // Small, so a large file never needs much RAM.
   while (file.read(chunk, sizeof chunk) || file.gcount() > 0) {
-    if (!SendAll(fd, chunk, static_cast<std::size_t>(file.gcount()))) return;
+    const auto part = static_cast<std::size_t>(file.gcount());
+    if (!SendAll(fd, stream, chunk, part)) return;
   }
 }
 
@@ -208,14 +272,40 @@ web::Response HttpServer::File(const std::string& path) const {
   return response;
 }
 
+void HttpServer::Redirect(int fd, Connection* connection,
+                          const std::string& head, const std::string& method,
+                          const std::string& target) const {
+  if (method != "GET" || target.rfind("/api/", 0) == 0) {
+    Send(fd, *connection, Plain(403, "use https"));
+    return;
+  }
+  web::Response response = Plain(307, "");
+  response.location = HttpsLocation(Header(head, "host"), https_port_, target);
+  if (response.location.empty()) response = Plain(400, "bad request");
+  Send(fd, *connection, response);
+}
+
 // Reads what has arrived; false once the connection is finished with.
 bool HttpServer::Serve(int fd, Connection* connection) {
   char chunk[4096];
-  const auto got = ::recv(fd, chunk, sizeof chunk, 0);
-  if (got <= 0) return false;
+  std::string got;
+  if (connection->stream) {
+    // Everything, as TLS may hold bytes that poll() no longer sees.
+    int count = 0;
+    while (got.size() <= kMaxBody + kMaxHeader &&
+           (count = connection->stream->Read(chunk, sizeof chunk)) > 0) {
+      got.append(chunk, static_cast<std::size_t>(count));
+    }
+    if (count < 0 && got.empty()) return false;
+    if (got.empty()) return true;
+  } else {
+    const auto count = ::recv(fd, chunk, sizeof chunk, 0);
+    if (count <= 0) return false;
+    got.assign(chunk, static_cast<std::size_t>(count));
+  }
   if (connection->held) return true;  // Nothing more is expected.
   std::string& input = connection->input;
-  input.append(chunk, static_cast<std::size_t>(got));
+  input += got;
 
   const auto end = input.find("\r\n\r\n");
   if (end == std::string::npos) return input.size() <= kMaxHeader;
@@ -223,7 +313,7 @@ bool HttpServer::Serve(int fd, Connection* connection) {
   const auto length = static_cast<std::size_t>(
       std::strtoul(Header(head, "content-length").c_str(), nullptr, 10));
   if (length > kMaxBody) {
-    Send(fd, Plain(413, "too large"));
+    Send(fd, *connection, Plain(413, "too large"));
     return false;
   }
   if (input.size() < end + 4 + length) return true;
@@ -234,6 +324,10 @@ bool HttpServer::Serve(int fd, Connection* connection) {
   if (first == std::string::npos || second == std::string::npos) return false;
   request.method = head.substr(0, first);
   std::string target = head.substr(first + 1, second - first - 1);
+  if (!connection->stream && secure_listener_ >= 0) {
+    Redirect(fd, connection, head, request.method, target);
+    return false;
+  }
   const auto mark = target.find('?');
   if (mark != std::string::npos) {
     ParseQuery(target.substr(mark + 1), &request);
@@ -244,13 +338,14 @@ bool HttpServer::Serve(int fd, Connection* connection) {
   request.body = input.substr(end + 4, length);
 
   if (request.path.rfind("/api/", 0) != 0) {
-    Send(fd, request.method == "GET" ? File(Decode(request.path))
-                                     : Plain(405, "GET only"));
+    Send(fd, *connection,
+         request.method == "GET" ? File(Decode(request.path))
+                                 : Plain(405, "GET only"));
     return false;
   }
   auto outcome = api_->Handle(request, Clock::now());
   if (outcome.response) {
-    Send(fd, *outcome.response);
+    Send(fd, *connection, *outcome.response);
     return false;
   }
   connection->held = outcome.held;
@@ -261,14 +356,26 @@ void HttpServer::Run(int wake_fd, const std::function<bool()>& pump) {
   while (pump()) {
     // A negative descriptor must stay out of the set: lwIP's poll() reports it
     // as invalid and returns at once, which turns the loop into a busy wait.
-    std::vector<pollfd> waiters = {{listener_, POLLIN, 0}};
+    std::vector<pollfd> waiters;
+    if (listener_ >= 0) waiters.push_back({listener_, POLLIN, 0});
+    const auto secure = static_cast<std::size_t>(std::count_if(
+        connections_.begin(), connections_.end(),
+        [](const auto& entry) { return entry.second.stream != nullptr; }));
+    if (secure_listener_ >= 0 && secure < kMaxSecure) {
+      waiters.push_back({secure_listener_, POLLIN, 0});
+    }
+    const std::size_t listeners = waiters.size();
     if (wake_fd >= 0) waiters.push_back({wake_fd, POLLIN, 0});
     const std::size_t first_connection = waiters.size();
     for (const auto& [fd, connection] : connections_) {
       waiters.push_back({fd, POLLIN, 0});
     }
     ::poll(waiters.data(), waiters.size(), 200);
-    if ((waiters[0].revents & POLLIN) != 0) Accept();
+    for (std::size_t i = 0; i < listeners; ++i) {
+      if ((waiters[i].revents & POLLIN) != 0) {
+        Accept(waiters[i].fd, waiters[i].fd == secure_listener_);
+      }
+    }
 
     std::vector<int> finished;
     const auto now = Clock::now();
@@ -282,7 +389,7 @@ void HttpServer::Run(int wake_fd, const std::function<bool()>& pump) {
       bool done = false;
       if (connection.held) {
         if (const auto response = api_->Resume(*connection.held, now)) {
-          Send(fd, *response);
+          Send(fd, connection, *response);
           done = true;
         }
       } else {
