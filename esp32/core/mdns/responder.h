@@ -54,25 +54,34 @@ std::string HostNameError(const std::string& hostname);
 std::string HostLabel(const std::string& hostname, const std::string& serial,
                       const std::string& fallback);
 
+/// @brief Words for the questions of a query, for the log.
+/// @param data The datagram received.
+/// @return Such as "A iot-x.local, PTR _http._tcp.local"; empty if it is not a
+/// query.
+std::string Questions(std::span<const std::uint8_t> data);
+
 /// @brief Answers a query.
 /// @param identity Who is asked about.
 /// @param address IPv4 address on the asking interface, first octet highest.
 /// @param data The datagram received.
 /// @param legacy True if it did not come from port 5353: the asker expects a
 /// plain DNS reply to its own port.
+/// @param sent If not null, receives the records of the reply in words.
 /// @return The reply, or empty if nothing is for us.
 std::vector<std::uint8_t> Answer(const Identity& identity,
                                  std::uint32_t address,
                                  std::span<const std::uint8_t> data,
-                                 bool legacy);
+                                 bool legacy, std::string* sent = nullptr);
 
 /// @brief Builds the unasked announcement of every record.
 /// @param identity Who announces.
 /// @param address IPv4 address on the interface, first octet highest.
 /// @param goodbye True to withdraw the records instead.
+/// @param sent If not null, receives the records in words.
 /// @return The datagram.
 std::vector<std::uint8_t> Announcement(const Identity& identity,
-                                       std::uint32_t address, bool goodbye);
+                                       std::uint32_t address, bool goodbye,
+                                       std::string* sent = nullptr);
 
 }  // namespace iot::mdns
 

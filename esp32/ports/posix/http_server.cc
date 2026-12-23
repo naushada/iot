@@ -235,8 +235,13 @@ void HttpServer::Send(int fd, const Connection& connection,
     out += "Content-Encoding: " + response.encoding + "\r\n";
   }
   out += "\r\n";
-  if (response.file.empty()) out += response.body;
-  if (!SendAll(fd, stream, out.data(), out.size()) || response.file.empty()) {
+  if (!SendAll(fd, stream, out.data(), out.size())) return;
+  if (response.file.empty()) {
+    // On its own: joining it to the headers would copy a large reply, which the
+    // ESP32 may not have the memory for.
+    if (!response.body.empty()) {
+      SendAll(fd, stream, response.body.data(), response.body.size());
+    }
     return;
   }
   char chunk[2048];  // Small, so a large file never needs much RAM.
@@ -343,6 +348,10 @@ bool HttpServer::Serve(int fd, Connection* connection) {
                                  : Plain(405, "GET only"));
     return false;
   }
+  if (busy_ && busy_()) {
+    Send(fd, *connection, Plain(503, "low memory, try again"));
+    return false;
+  }
   auto outcome = api_->Handle(request, Clock::now());
   if (outcome.response) {
     Send(fd, *connection, *outcome.response);
@@ -387,7 +396,13 @@ void HttpServer::Run(int wake_fd, const std::function<bool()>& pump) {
     }
     for (auto& [fd, connection] : connections_) {
       bool done = false;
-      if (connection.held) {
+      if (connection.held && busy_ && busy_()) {
+        // Waits for memory; told to try again if that outlasts the request.
+        if (now >= connection.held->deadline) {
+          Send(fd, connection, Plain(503, "low memory, try again"));
+          done = true;
+        }
+      } else if (connection.held) {
         if (const auto response = api_->Resume(*connection.held, now)) {
           Send(fd, connection, *response);
           done = true;

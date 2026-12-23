@@ -78,6 +78,63 @@ void Add(std::vector<Record>* list, const Record& record) {
 
 bool Is(Type asked, Type type) { return asked == type || asked == Type::kAny; }
 
+std::string TypeText(Type type) {
+  switch (type) {
+    case Type::kA:
+      return "A";
+    case Type::kPtr:
+      return "PTR";
+    case Type::kTxt:
+      return "TXT";
+    case Type::kAaaa:
+      return "AAAA";
+    case Type::kSrv:
+      return "SRV";
+    case Type::kNsec:
+      return "NSEC";
+    case Type::kAny:
+      return "ANY";
+  }
+  return "type " + std::to_string(static_cast<int>(type));
+}
+
+// A name as this file writes one: labels, no compression.
+std::string Dotted(const std::vector<std::uint8_t>& name) {
+  std::string out;
+  for (std::size_t at = 0; at < name.size() && name[at] != 0;
+       at += name[at] + 1U) {
+    if (!out.empty()) out.push_back('.');
+    out.append(name.begin() + static_cast<std::ptrdiff_t>(at + 1),
+               name.begin() + static_cast<std::ptrdiff_t>(at + 1 + name[at]));
+  }
+  return out;
+}
+
+// One of our own records, such as "A iot-x.local 10.0.0.1".
+std::string Words(const Record& record) {
+  std::string out = TypeText(record.type) + " " + record.name;
+  if (record.type == Type::kA) {
+    out += " " + std::to_string(record.rdata[0]);
+    for (int i = 1; i < 4; ++i) out += "." + std::to_string(record.rdata[i]);
+  } else if (record.type == Type::kPtr) {
+    out += " " + Dotted(record.rdata);
+  } else if (record.type == Type::kSrv) {
+    out += " port " + std::to_string((record.rdata[4] << 8) | record.rdata[5]);
+  } else if (record.type == Type::kNsec) {
+    out += " (only A)";
+  }
+  return out;
+}
+
+void Tell(const std::vector<Record>& records, std::string* out) {
+  if (out == nullptr) return;
+  out->clear();
+  for (const auto& record : records) {
+    if (!out->empty()) *out += ", ";
+    *out += Words(record);
+  }
+}
+
 }  // namespace
 
 std::string HostNameError(const std::string& hostname) {
@@ -111,10 +168,21 @@ std::string HostLabel(const std::string& hostname, const std::string& serial,
   return label;
 }
 
+std::string Questions(std::span<const std::uint8_t> data) {
+  std::string out;
+  const auto query = DecodeQuery(data);
+  if (!query) return out;
+  for (const auto& question : query->questions) {
+    if (!out.empty()) out += ", ";
+    out += TypeText(question.type) + " " + question.name;
+  }
+  return out;
+}
+
 std::vector<std::uint8_t> Answer(const Identity& identity,
                                  std::uint32_t address,
                                  std::span<const std::uint8_t> data,
-                                 bool legacy) {
+                                 bool legacy, std::string* sent) {
   const auto query = DecodeQuery(data);
   if (!query) return {};
   std::vector<Record> answers;
@@ -152,6 +220,9 @@ std::vector<std::uint8_t> Answer(const Identity& identity,
     }
   }
   if (answers.empty()) return {};
+  auto all = answers;
+  all.insert(all.end(), additional.begin(), additional.end());
+  Tell(all, sent);
   if (!legacy) return EncodeResponse(0, {}, answers, additional);
   // A plain resolver: its id and question back, short lives, no mDNS bits.
   for (auto* list : {&answers, &additional}) {
@@ -164,7 +235,8 @@ std::vector<std::uint8_t> Answer(const Identity& identity,
 }
 
 std::vector<std::uint8_t> Announcement(const Identity& identity,
-                                       std::uint32_t address, bool goodbye) {
+                                       std::uint32_t address, bool goodbye,
+                                       std::string* sent) {
   std::vector<Record> records = {Address(identity, address),
                                  OnlyAddress(identity)};
   for (const auto& service : identity.services) {
@@ -176,6 +248,7 @@ std::vector<std::uint8_t> Announcement(const Identity& identity,
   if (goodbye) {
     for (auto& record : records) record.ttl = 0;
   }
+  Tell(records, sent);
   return EncodeResponse(0, {}, records, {});
 }
 

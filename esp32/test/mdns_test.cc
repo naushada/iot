@@ -125,6 +125,18 @@ TEST(Mdns, SilentOnOthersAndOnRubbish) {
   EXPECT_FALSE(DecodeQuery(cut));
 }
 
+TEST(Mdns, DescribesWhatItGetsAndSends) {
+  const auto query = Ask("iot-dev1.local", Type::kA);
+  EXPECT_EQ(iot::mdns::Questions(query), "A iot-dev1.local");
+  std::string sent;
+  Answer(device_identity, kAddress, query, false, &sent);
+  EXPECT_EQ(sent, "A iot-dev1.local 10.20.0.1, NSEC iot-dev1.local (only A)");
+  iot::mdns::Announcement(device_identity, kAddress, false, &sent);
+  EXPECT_NE(sent.find("PTR _http._tcp.local iot-dev1._http._tcp.local"),
+            std::string::npos);
+  EXPECT_NE(sent.find("port 80"), std::string::npos);
+}
+
 TEST(Mdns, GoodbyeHasNoLife) {
   const auto bye = iot::mdns::Announcement(device_identity, kAddress, true);
   EXPECT_EQ(Count(bye, 1), 5);

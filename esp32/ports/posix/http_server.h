@@ -44,6 +44,11 @@ class HttpServer {
   /// @param filter Asked once for each new connection.
   void SetPeerFilter(PeerFilter filter) { filter_ = std::move(filter); }
 
+  /// @brief While the check returns true, API calls are answered 503: building
+  /// a reply with too little memory would crash the device.
+  /// @param busy Asked before each API call.
+  void SetBusyCheck(std::function<bool()> busy) { busy_ = std::move(busy); }
+
   /// @brief Starts listening on all interfaces.
   /// @param port TCP port.
   /// @return True on success.
@@ -82,6 +87,7 @@ class HttpServer {
   web::Api* api_;
   std::string www_root_;
   PeerFilter filter_;
+  std::function<bool()> busy_;
   int listener_{-1};
   int secure_listener_{-1};
   std::uint16_t https_port_{0};

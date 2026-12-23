@@ -34,6 +34,18 @@ point's clients are answered; from the home network the name does not resolve.
 
 UDP 5353 cannot be dropped by a firewall rule.
 
+## Checking it
+
+The device log (the Logs page, and the serial console) shows each announcement
+and each query answered, with the records sent; an identical repeat is left out,
+and a line is cut at 200 characters.
+Queries it has nothing for go to the console only.
+
+```
+mdns: announce on 10.20.0.1: A iot-x.local 10.20.0.1, ...
+mdns: 10.20.0.2 asked A iot-x.local; sent to all: A iot-x.local 10.20.0.1, ...
+```
+
 ## Code
 
 `core/mdns` is the responder, adapted from naushada/esp-p2p-phone and tested on

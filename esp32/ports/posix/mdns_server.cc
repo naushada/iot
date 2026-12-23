@@ -8,8 +8,12 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdio>
+#include <span>  // NOLINT(build/include_order): cpplint predates <span>.
+#include <string>
 #include <vector>
 
+#include "log.h"
 #include "ui_access.h"
 
 namespace iot::posix_port {
@@ -20,6 +24,8 @@ constexpr char kGroup[] = "224.0.0.251";
 constexpr std::chrono::seconds kRetry{5};
 constexpr std::chrono::seconds kAnnounceGap{1};
 constexpr int kAnnouncements = 2;
+// A log line is copied several times on its way to the UI, so it is kept short.
+constexpr std::size_t kMaxNote = 200;
 constexpr int kPerPoll = 8;  // A busy network must not hold up the web server.
 
 sockaddr_in Endpoint(std::uint32_t address, std::uint16_t port) {
@@ -30,7 +36,21 @@ sockaddr_in Endpoint(std::uint32_t address, std::uint16_t port) {
   return out;
 }
 
+std::string Dotted(std::uint32_t address) {
+  char text[INET_ADDRSTRLEN] = {};
+  in_addr in{};
+  in.s_addr = address;
+  ::inet_ntop(AF_INET, &in, text, sizeof text);
+  return text;
+}
+
 }  // namespace
+
+void MdnsServer::Note(const std::string& line) {
+  if (line == last_note_) return;
+  last_note_ = line;
+  Log(line.size() <= kMaxNote ? line : line.substr(0, kMaxNote) + "...");
+}
 
 MdnsServer::~MdnsServer() {
   Announce(true);
@@ -83,8 +103,11 @@ void MdnsServer::Multicast(const Interface& interface,
 void MdnsServer::Announce(bool goodbye) {
   if (fd_ < 0) return;
   for (const auto& interface : interfaces_) {
-    Multicast(interface,
-              mdns::Announcement(identity_, ntohl(interface.address), goodbye));
+    std::string sent;
+    Multicast(interface, mdns::Announcement(identity_, ntohl(interface.address),
+                                            goodbye, &sent));
+    Note("mdns: " + std::string(goodbye ? "goodbye" : "announce") + " on " +
+         Dotted(interface.address) + ": " + sent);
   }
 }
 
@@ -120,6 +143,12 @@ void MdnsServer::Poll(std::chrono::steady_clock::time_point now) {
     const auto got = ::recvfrom(fd_, data, sizeof data, 0,
                                 reinterpret_cast<sockaddr*>(&peer), &size);
     if (got <= 0) return;
+    const std::span<const std::uint8_t> packet(data,
+                                               static_cast<std::size_t>(got));
+    const std::string asked = mdns::Questions(packet);
+    const std::string from = Dotted(peer.sin_addr.s_addr);
+    bool near = false;
+    bool answered = false;
     // The interface is the one whose network the asker is on; others, such as
     // the home network while the UI is closed to it, get no answer.
     for (const auto& interface : interfaces_) {
@@ -127,10 +156,11 @@ void MdnsServer::Poll(std::chrono::steady_clock::time_point now) {
                        interface.mask)) {
         continue;
       }
+      near = true;
       const bool legacy = ntohs(peer.sin_port) != kPort;
-      const auto reply =
-          mdns::Answer(identity_, ntohl(interface.address),
-                       {data, static_cast<std::size_t>(got)}, legacy);
+      std::string sent;
+      const auto reply = mdns::Answer(identity_, ntohl(interface.address),
+                                      packet, legacy, &sent);
       if (reply.empty()) break;
       if (legacy) {
         static_cast<void>(::sendto(fd_, reply.data(), reply.size(), 0,
@@ -139,7 +169,16 @@ void MdnsServer::Poll(std::chrono::steady_clock::time_point now) {
       } else {
         Multicast(interface, reply);
       }
+      Note("mdns: " + from + " asked " + asked + "; sent " +
+           (legacy ? "to it: " : "to all: ") + sent);
+      answered = true;
       break;
+    }
+    // Console only: a busy network would push everything else out of the log.
+    if (!answered && !asked.empty()) {
+      static_cast<void>(std::fprintf(
+          stderr, "mdns: %s asked %s; %s\n", from.c_str(), asked.c_str(),
+          near ? "nothing of ours" : "not from a network we serve"));
     }
   }
 }

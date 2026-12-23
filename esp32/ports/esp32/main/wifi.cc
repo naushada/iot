@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -69,9 +70,14 @@ constexpr int kAttemptsPerNetwork = 3;
 // A join is under way or has succeeded: the driver takes no second one, and
 // leaving it raises a disconnect event.
 std::atomic<bool> g_joining{false};
+// When the join under way began, and how long it may take.
+std::atomic<std::chrono::steady_clock::time_point> g_join_began{};
+constexpr std::chrono::seconds kJoinLimit{20};
 
 void Connect() {
-  if (esp_wifi_connect() == ESP_OK) g_joining = true;
+  if (esp_wifi_connect() != ESP_OK) return;
+  g_join_began = std::chrono::steady_clock::now();
+  g_joining = true;
 }
 
 void UseNetwork(const StationNetwork& network) {
@@ -300,6 +306,18 @@ void SetStationNetworks(const std::vector<StationNetwork>& networks) {
   if (joining) esp_wifi_disconnect();
   UseNetwork(g_networks[0]);
   if (!joining) Connect();
+}
+
+void RetryStalledJoin() {
+  wifi_ap_record_t ap = {};
+  if (!g_joining || esp_wifi_sta_get_ap_info(&ap) == ESP_OK ||
+      std::chrono::steady_clock::now() - g_join_began.load() < kJoinLimit) {
+    return;
+  }
+  ESP_LOGW(kTag, "join did not finish; retrying");
+  g_joining = false;
+  esp_wifi_disconnect();
+  Connect();
 }
 
 WifiInfo ReadWifi() {
