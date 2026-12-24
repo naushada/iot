@@ -17,6 +17,7 @@
 #include <cstring>
 #include <mutex>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -172,6 +173,11 @@ bool UsableKey(const std::string& key) {
 // app_main before the tasks start, then by the core task only.
 std::string g_own_key;
 bool g_setup_up = false;
+// The router's access point is running. Core task only.
+bool g_router_up = false;
+// When the station was last seen to lose its network; empty while it has one.
+std::optional<std::chrono::steady_clock::time_point> g_offline_since;
+constexpr std::chrono::seconds kOfflineLimit{60};
 
 // The operator's password if there is a usable one, else the generated one.
 std::string SetupPassword() {
@@ -371,8 +377,43 @@ void SetSetupPassword(const std::string& psk) {
   }
 }
 
+void OfferSetupWhenOffline() {
+  // Without a built-in network the setup access point is always up, and in
+  // router mode the router's own is there to sign in on.
+  if (g_builtin.ssid.empty() || g_router_up) {
+    g_offline_since.reset();
+    return;
+  }
+  wifi_ap_record_t uplink = {};
+  if (esp_wifi_sta_get_ap_info(&uplink) == ESP_OK) {
+    g_offline_since.reset();
+    wifi_sta_list_t clients = {};
+    // Whoever is on it, typically the one who just saved a network, keeps it.
+    if (g_setup_up && esp_wifi_ap_get_sta_list(&clients) == ESP_OK &&
+        clients.num == 0) {
+      g_setup_up = false;
+      esp_wifi_set_mode(WIFI_MODE_STA);
+      ESP_LOGI(kTag, "connected: setup access point stopped");
+    }
+    return;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  if (!g_offline_since) g_offline_since = now;
+  if (g_setup_up || now - *g_offline_since < kOfflineLimit) return;
+  g_setup_up = true;
+  const std::string name = DefaultName();
+  const std::string key = SetupPassword();
+  StartAccessPoint(kSetupIp, name, key);
+  ESP_LOGW(kTag,
+           "no network: access point \"%s\", password \"%s\", UI at "
+           "http://%s/",
+           name.c_str(), key.c_str(), kSetupIp);
+}
+
 void SetAccessPoint(bool on, const AccessPointConfig& setup) {
+  g_router_up = on;
   if (!on) {
+    g_setup_up = false;
     esp_wifi_set_mode(WIFI_MODE_STA);
     // Without a built-in network the setup access point is the way back in.
     if (g_builtin.ssid.empty()) {

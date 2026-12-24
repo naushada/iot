@@ -324,6 +324,7 @@ void RunCore(Device* device) {
       device->host_label = std::move(label);
     }
     iot::esp32_port::RetryStalledJoin();
+    iot::esp32_port::OfferSetupWhenOffline();
     PublishUplink(device, uplink);
     PublishServices(device);
     std::map<std::string, iot::Value> readings{
