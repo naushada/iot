@@ -205,11 +205,32 @@ export class LanComponent implements OnInit, OnDestroy {
       next: (r) => {
         this.saving = false;
         if (!r.ok) { this.toast.error(r.err || 'Save failed'); return; }
+        const before = this.savedHostname || this.defaultHostname;
         this.hostname = this.savedHostname = name;
         this.toast.success('Device name saved');
+        this.follow(before, name || this.defaultHostname);
       },
       error: () => { this.saving = false; this.toast.error('Save failed'); }
     });
+  }
+
+  /// The old .local name stops working, so a page opened by it moves to the new
+  /// one. A page opened by address stays: it still works, and not every client
+  /// resolves .local.
+  private follow(before: string, after: string): void {
+    const at = window.location;
+    if (before === after || after.includes('<')) return;
+    if (at.hostname.toLowerCase() !== `${before}.local`) return;
+    const port = at.port ? `:${at.port}` : '';
+    const base = `${at.protocol}//${after}.local${port}`;
+    this.toast.success(`Moving to ${base}; sign in again there`);
+    // The device takes a few seconds to announce the new name.
+    const go = (triesLeft: number) => setTimeout(() => {
+      fetch(base, { mode: 'no-cors', cache: 'no-store' }).then(
+        () => at.assign(base + at.pathname),
+        () => triesLeft > 0 ? go(triesLeft - 1) : at.assign(base + at.pathname));
+    }, 2000);
+    go(10);
   }
 
   /// Clears the name and password; an empty password means the generated one.

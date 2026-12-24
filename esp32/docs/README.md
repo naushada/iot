@@ -24,7 +24,8 @@ these specs until we agree.
 |---|---|---|
 | Setup access point, LAN page | DevKit | password from the LAN page, and joining after a router mode switch: not tried |
 | Setup access point when the built-in network is gone | DevKit (#604) | |
-| Reset to defaults button, host name field | build only | try in a browser |
+| Host name field | DevKit | |
+| Reset to defaults button | build only | try in a browser |
 | Factory reset (03) | DevKit | |
 | mDNS (17) | DevKit, from macOS and iPhone | Android, Windows, home network (#597) |
 | HTTPS (16) | build and tests only | a real ESP32-S3 (#596) |

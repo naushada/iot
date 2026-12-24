@@ -14,10 +14,33 @@ setup on the computer or phone.
 ending with `-`. A change applies within a few seconds: the old name is
 withdrawn and the new one announced. It does not change `iot.serial`, which is
 what the cloud knows the device by.
-An admin sets it on the LAN page, under Device Name.
+An admin sets it on the LAN page, under Device Name. A page opened by the old
+`.local` name then moves to the new one, where you sign in again.
 
 **Two devices must not get the same name.** The device does not check whether a
 name is taken, so both would answer.
+
+## How it travels
+
+There is no server. `224.0.0.251`, UDP port 5353, is a multicast group: the
+device and whoever asks both send to it, every listener on the network gets the
+packet, and each keeps its own short-lived copy. Routers do not forward it, so a
+name resolves only on the device's own network.
+
+## Records
+
+For a device named `kitchen`:
+
+| Name | Type | Value | Lifetime |
+|---|---|---|---|
+| `kitchen.local` | A | the address on the asker's interface | 120 s |
+| `kitchen.local` | NSEC | only an A record exists | 120 s |
+| `_http._tcp.local` | PTR | `kitchen._http._tcp.local` | 4500 s |
+| `kitchen._http._tcp.local` | SRV | the web port, on `kitchen.local` | 120 s |
+| `kitchen._http._tcp.local` | TXT | `path=/` | 4500 s |
+
+With `http.secure` on there are the same PTR, SRV and TXT for `_https._tcp`.
+A plain DNS query gets lifetimes of at most 10 s. A goodbye has a lifetime of 0.
 
 ## What is answered
 
@@ -66,6 +89,19 @@ The second is what `http.access` = `lan` gives an asker on the home network.
 
 Because of the 200-character cut, a long line, such as an announcement or a
 service reply, does not show every record.
+
+To see the records in full, from a Mac or Linux machine on the same network:
+
+```
+dig +noall +answer +additional -p 5353 @224.0.0.251 kitchen.local A
+dig +noall +answer +additional -p 5353 @224.0.0.251 _http._tcp.local PTR
+dns-sd -B _http._tcp                      # macOS; Ctrl-C to stop
+avahi-browse -rt _http._tcp               # Linux, with avahi-utils
+sudo tcpdump -i en0 -n -vvv -s0 udp port 5353 and host <device-ip>
+```
+
+`dig` shows the shortened lifetime of a plain DNS query; `tcpdump` shows what is
+sent to the group.
 
 ## Code
 
