@@ -76,6 +76,11 @@ struct AccessPointConfig {
 /// @param config Name, key and address of the access point; used when on.
 void SetAccessPoint(bool on, const AccessPointConfig& config);
 
+/// @brief For an image with a built-in network: starts the setup access point
+/// after 60 s without any network, and stops it once connected and unused.
+/// Call periodically; does nothing in router mode.
+void OfferSetupWhenOffline();
+
 /// @brief Gives the setup access point the operator's password (wifi.ap.psk).
 /// Empty, or not 8 to 63 characters, means the generated one. Call before
 /// StartWifi() and again periodically; a change restarts a running setup
