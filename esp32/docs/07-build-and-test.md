@@ -30,7 +30,9 @@ esp32/build.sh esp32 [chip]  build firmware for esp32 (DevKit, default) or esp32
 | M6 | CAN, LwM2M Send | OBD-II changes reach the cloud map without waiting for a poll, with no device UI open |
 | later | VPN | separate spec |
 
-## What exists today (milestones M1, M2 and M2c)
+## Commands
+
+Milestone status is in the [index](README.md#status).
 
 | Command | What it does |
 |---|---|
