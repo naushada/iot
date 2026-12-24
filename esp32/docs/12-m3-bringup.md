@@ -54,6 +54,36 @@ Linux emulation keeps serving the plain files.
 M3a needs no board. M3b to M3d need one; they are run by hand on the board and
 the results are written here.
 
+## Backing up a board
+
+Take a copy before anything that erases it (a factory reset, a new partition
+table, a test build). `esptool` restarts the board on each command. Use the
+board's own port and `--chip esp32s3` for an S3.
+
+```
+esp() { esptool --chip esp32 --port /dev/cu.usbserial-0001 --baud 115200 "$@"; }
+
+# Settings only (the config partition: users, Wi-Fi, LwM2M keys)
+esp read-flash 0x290000 0x20000 config-backup.bin
+esp verify-flash 0x290000 config-backup.bin
+
+# NVS (the generated access point password)
+esp read-flash 0x9000 0x6000 nvs-backup.bin
+
+# Everything, firmware included (4 MB, several minutes)
+esp read-flash 0x0 0x400000 flash-backup.bin
+```
+
+Restore by writing the file back to the same address:
+
+```
+esp write-flash 0x290000 config-backup.bin
+```
+
+The addresses are those of `ports/esp32/partitions.csv`. **The files hold
+passwords and keys in clear text**: keep them outside the repository and delete
+them when done.
+
 ## Results
 
 ### M3a: builds for both chips (2026-12-21)

@@ -23,7 +23,7 @@ these specs until we agree.
 | Built beyond the milestones | Verified | Left to do |
 |---|---|---|
 | Setup access point, LAN page | DevKit | password from the LAN page, and joining after a router mode switch: not tried |
-| Setup access point when the built-in network is gone | build only | try on a board (#604) |
+| Setup access point when the built-in network is gone | DevKit (#604) | |
 | Reset to defaults button, host name field | build only | try in a browser |
 | Factory reset (03) | DevKit | |
 | mDNS (17) | DevKit, from macOS and iPhone | Android, Windows, home network (#597) |
