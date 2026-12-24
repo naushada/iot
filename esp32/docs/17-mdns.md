@@ -27,6 +27,32 @@ device and whoever asks both send to it, every listener on the network gets the
 packet, and each keeps its own short-lived copy. Routers do not forward it, so a
 name resolves only on the device's own network.
 
+## Who knows a name
+
+`.local` is reserved for mDNS (RFC 6762): a Mac or phone asks the multicast
+group for any name ending in it, and uses ordinary DNS for every other name.
+
+Nothing holds a central table. The device runs a small mDNS responder: it has
+joined the group and answers for its own name only, neither relaying nor storing
+anyone else's records.
+
+```
+Mac  --> group:  who is kitchen.local?      (every listener hears it)
+device --> :     kitchen.local is <address>  (only the owner answers)
+Mac keeps the answer for the record's lifetime, then asks again when needed
+```
+
+So if the device is off, nobody answers for it. A listener learns a name by:
+
+1. asking for it, as when `http://kitchen.local/` is typed;
+2. hearing the announcement the device sends at start and after a change;
+3. asking who offers `_http._tcp`, which finds a device whose name is unknown.
+
+A goodbye (lifetime 0) tells listeners to forget a name the device is dropping.
+
+Only name to address is supported. The device publishes no reverse record, so
+asking for the name of its address gets no answer.
+
 ## Records
 
 For a device named `kitchen`:
