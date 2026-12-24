@@ -14,6 +14,7 @@ setup on the computer or phone.
 ending with `-`. A change applies within a few seconds: the old name is
 withdrawn and the new one announced. It does not change `iot.serial`, which is
 what the cloud knows the device by.
+An admin sets it on the LAN page, under Device Name.
 
 **Two devices must not get the same name.** The device does not check whether a
 name is taken, so both would answer.

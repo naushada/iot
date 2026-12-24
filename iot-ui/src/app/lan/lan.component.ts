@@ -15,6 +15,23 @@ import { IfaceEntry, LanClient } from '../../common/app-globals';
     <div class="page">
       <h3>LAN</h3>
 
+      <h4>Device Name</h4>
+      <p class="note">
+        Opens this page by name, without knowing the device's address:
+        <strong>http://{{ savedHostname || defaultHostname }}.local/</strong>
+      </p>
+      <div class="form-grid">
+        <clr-input-container>
+          <label>Host name</label>
+          <input clrInput [disabled]="!isAdmin" [(ngModel)]="hostname" [placeholder]="defaultHostname" />
+          <clr-control-helper>a-z, 0-9 and -, up to 63; empty: {{ defaultHostname }}</clr-control-helper>
+          <clr-control-helper *dsDebug><app-ds-hint key="iot.hostname"></app-ds-hint></clr-control-helper>
+        </clr-input-container>
+      </div>
+      <div *ngIf="isAdmin">
+        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="saveHostname()">Save name</button>
+      </div>
+
       <h4>Access Point</h4>
       <p class="note">
         The network the device hosts. Clients get addresses from its /24 and
@@ -123,6 +140,9 @@ export class LanComponent implements OnInit, OnDestroy {
   clients: LanClient[] = [];
   up = false;
   address = '—';
+  hostname = '';
+  savedHostname = '';
+  private serial = '';
   private apMac = '';
   private savedSsid = '';
   private sub = new Subscription();
@@ -135,17 +155,27 @@ export class LanComponent implements OnInit, OnDestroy {
     return this.apMac ? 'iot-' + this.apMac.split(':').slice(3).join('') : 'iot-<mac>';
   }
 
+  /// The device's rule for an empty host name (core/mdns HostLabel).
+  get defaultHostname(): string {
+    if (!this.serial) return 'iot-<mac>';
+    const label = this.serial.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return ('iot-' + label.replace(/^-/, '')).slice(0, 63).replace(/-+$/, '');
+  }
+
   constructor(private http: HttpsvcService, private ds: DataStoreService,
               private session: SessionService, private toast: ToastService) {}
 
   ngOnInit(): void {
-    this.http.dbGet(['services.net.router.enable', 'wifi.ap.ip', 'wifi.ap.ssid']).subscribe({
+    this.http.dbGet(['services.net.router.enable', 'wifi.ap.ip', 'wifi.ap.ssid',
+                     'iot.hostname', 'iot.serial']).subscribe({
       next: (r) => {
         if (!r.ok || !r.data) return;
         const d = r.data as Record<string, unknown>;
         this.ap.enable = d['services.net.router.enable'] === true;
         this.ap.ip = (d['wifi.ap.ip'] as string) || this.ap.ip;
         this.ap.ssid = this.savedSsid = (d['wifi.ap.ssid'] as string) || '';
+        this.hostname = this.savedHostname = (d['iot.hostname'] as string) || '';
+        this.serial = (d['iot.serial'] as string) || '';
         this.loaded = true;
       }
     });
@@ -165,6 +195,21 @@ export class LanComponent implements OnInit, OnDestroy {
       const parsed = typeof value === 'string' ? JSON.parse(value) : value;
       return Array.isArray(parsed) ? parsed : [];
     } catch { return []; }
+  }
+
+  /// Saved apart from the access point, so naming the device disconnects nobody.
+  saveHostname(): void {
+    const name = this.hostname.trim();
+    this.saving = true;
+    this.ds.write([{ key: 'iot.hostname', value: name }]).subscribe({
+      next: (r) => {
+        this.saving = false;
+        if (!r.ok) { this.toast.error(r.err || 'Save failed'); return; }
+        this.hostname = this.savedHostname = name;
+        this.toast.success('Device name saved');
+      },
+      error: () => { this.saving = false; this.toast.error('Save failed'); }
+    });
   }
 
   /// Clears the name and password; an empty password means the generated one.
