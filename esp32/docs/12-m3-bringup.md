@@ -1,6 +1,7 @@
 # 12. M3 bring-up on ESP32 boards
 
-Status: **draft**; M3a is done (see Results). Written when the ESP32-S3 board was ordered and the ESP32
+Status: M3a to M3c are done; M3d is missing only the port forward test (see
+Results). Written when the ESP32-S3 board was ordered and the ESP32
 DevKit V1 (WROOM-32) from `esp-p2p-phone` was the only board at hand.
 
 ## Boards

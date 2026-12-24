@@ -5,9 +5,8 @@ driven by keys (`net.*`, `services.*`), so the core fills the same keys from
 lwIP and FreeRTOS and the Angular pages are reused. There is no nftables: lwIP
 has no netfilter, so only what lwIP offers is exposed.
 
-Status: **draft**. The firewall rule parser, matcher and apply service are built
-and tested on Linux (M2c). Everything else here, and the ESP-IDF names below,
-is to be built and checked against v5.4 when M3 starts.
+Status: **built** (M2c, M3d): the drop rules and NAT are verified on the DevKit,
+the port forward is not yet. Current status is in the [index](README.md#status).
 
 ## Services (FreeRTOS tasks)
 

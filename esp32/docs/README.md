@@ -1,8 +1,57 @@
 # ESP32-S3 support: specifications
 
-Status: **draft for review**, with milestones M1 (Linux core) and M2 (web UI)
-built and passing on Linux emulation (see 07). The ESP32 firmware, OTA, cellular,
-GPS and CAN are not built yet. Change these until we agree.
+Status on 2026-12-24: the firmware runs on the ESP32 DevKit over Wi-Fi (M1 to
+M3, port forward untested). OTA, cellular, GPS and CAN are not built. Change
+these specs until we agree.
+
+## Status
+
+| Milestone | State | Left to do |
+|---|---|---|
+| M1 Linux core | done | |
+| M2 Web UI | done | |
+| M2b Cloud VPN tab | done | |
+| M2c Firewall engine | done | |
+| M3a builds for esp32 and esp32s3 | done | |
+| M3b DevKit runs the UI | done | |
+| M3c bootstrap and registration | done | the first attempt after a boot fails, the retry works |
+| M3d drop rules, NAT, port forward | partly | port forward not tested on a board |
+| M4 OTA (06) | not started | needs the 16 MB ESP32-S3; 4 MB cannot hold two images |
+| M5 cellular, GPS (05) | not started | needs a modem (Q1) |
+| M6 CAN, LwM2M Send (05) | not started | needs a CAN transceiver for CAN; Send does not |
+
+| Built beyond the milestones | Verified | Left to do |
+|---|---|---|
+| Setup access point, LAN page | DevKit | password from the LAN page, and joining after a router mode switch: not tried |
+| Setup access point when the built-in network is gone | build only | try on a board (#604) |
+| Reset to defaults button, host name field | build only | try in a browser |
+| Factory reset (03) | DevKit | |
+| mDNS (17) | DevKit, from macOS and iPhone | Android, Windows, home network (#597) |
+| HTTPS (16) | build and tests only | a real ESP32-S3 (#596) |
+| Diagnostics counters (14) | | report them to the cloud; keep them across a reboot |
+| SSH and logs to the cloud (10) | not built | |
+
+## Known problems
+
+| Problem | Effect |
+|---|---|
+| Router mode can run out of memory under heavy traffic (DevKit) | the board restarts |
+| Line queue drops the oldest lines when full (#589) | values lost or corrupted, silently |
+| `wifi.networks` is not marked secret | any signed-in user can read Wi-Fi passwords |
+| Default login `admin` / `admin` is not forced to change | anyone who reaches the UI is admin |
+| The UI keeps showing "LIVE" after the device is gone | looks connected when it is not |
+| Factory Reset reports "Request sent" on any error | a refused reset looks accepted |
+| No CI builds or tests `esp32/` | breakage is found by hand |
+| The DevKit app partition has about 4% free | little room for new features |
+
+## Next, in this order
+
+1. Try what is merged but untried (rows above), and the port forward: closes M3.
+2. Router-mode memory, then #589: stability.
+3. The two login and secret problems, then the two UI messages.
+4. CI for `esp32/`.
+5. With the ESP32-S3: #596, then M4 OTA.
+6. With hardware: M5, M6.
 
 | Spec | Covers |
 |---|---|
