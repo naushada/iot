@@ -101,6 +101,9 @@ that is not private (10/8, 172.16/12, 192.168/16), is a network or broadcast
 address, or overlaps the uplink's /24 is refused: the access point stays down and
 the reason is logged.
 
+**UI access.** The LAN page sets `http.access` (03) as Web UI access, and asks
+for confirmation before a save limits the UI to the access point's clients.
+
 **Radio.** `wifi.country` (admin, default `01`, world safe mode) is passed to
 the driver, which applies that country's limits; channels 1 to 13 are offered
 except for `01`, `CA`, `MX`, `TW` and `US` (1 to 11). The driver also follows
