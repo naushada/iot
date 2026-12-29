@@ -29,6 +29,7 @@ idf_component_register(
         ${ESP32_DIR}/core/app/runner_config.cc
         ${ESP32_DIR}/core/config/config_service.cc
         ${ESP32_DIR}/core/config/http_settings.cc
+        ${ESP32_DIR}/core/config/radio_settings.cc
         ${ESP32_DIR}/core/config/lua_file.cc
         ${ESP32_DIR}/core/config/users.cc
         ${ESP32_DIR}/core/protocol/line.cc

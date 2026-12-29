@@ -26,6 +26,7 @@ add_library(core STATIC
     core/app/runner_config.cc
     core/config/config_service.cc
     core/config/http_settings.cc
+    core/config/radio_settings.cc
     core/config/lua_file.cc
     core/config/users.cc
     core/protocol/line.cc
@@ -83,6 +84,7 @@ add_executable(core_test
     test/firewall_test.cc
     test/https_test.cc
     test/mdns_test.cc
+    test/radio_settings_test.cc
     test/routing_view_test.cc
     test/stats_test.cc
     test/ui_access_test.cc

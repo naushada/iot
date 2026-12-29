@@ -24,6 +24,12 @@ return {
     -- the uplinks to join: JSON [{"ssid","psk","priority","key_mgmt"}], highest priority first
     ["wifi.networks"] = { access = "admin", type = "string", default = "[]" },
     ["wifi.ap.ip"] = { access = "admin", type = "string", default = "10.20.0.1" },
+    -- the driver's country code; "01" = world safe mode. Limits channels and power.
+    ["wifi.country"] = { access = "admin", type = "string", default = "01" },
+    -- one radio: the power covers the station and the access point, in dBm (2 to 20)
+    ["wifi.tx.power"] = { access = "admin", type = "integer", default = 20 },
+    -- 0 = automatic; a joined station's channel takes precedence
+    ["wifi.ap.channel"] = { access = "admin", type = "integer", default = 0 },
     ["wifi.ap.ssid"] = { access = "admin", type = "string", default = "" },
     ["wifi.ap.psk"] = { access = "admin", type = "opaque", default = "", secret = true },
     ["auth.users.admin.password.hash"] = { access = "admin", type = "string", default = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918", secret = true },
@@ -49,6 +55,9 @@ return {
     ["services.net.router.enable"] = { type = "boolean" },
     ["wifi.networks"] = { type = "string" },
     ["wifi.ap.ip"] = { type = "string" },
+    ["wifi.country"] = { type = "string" },
+    ["wifi.tx.power"] = { type = "integer" },
+    ["wifi.ap.channel"] = { type = "integer" },
     ["wifi.ap.ssid"] = { type = "string" },
     ["wifi.ap.psk"] = { type = "opaque", secret = true },
     -- readings only

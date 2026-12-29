@@ -6,6 +6,24 @@ import { SessionService } from '../../common/session.service';
 import { ToastService } from '../../common/toast.service';
 import { IfaceEntry, LanClient } from '../../common/app-globals';
 
+/// The codes the device's Wi-Fi driver takes (core/config/radio_settings.cc).
+const COUNTRY_CODES = ('AT AU BE BG BR CA CH CN CY CZ DE DK EE ES FI FR GB GR HK HR HU ' +
+  'IE IN IS IT JP KR LI LT LU LV MT MX NL NO NZ PL PT RO SE SI SK TW US').split(' ');
+
+function countryList(): { code: string; name: string }[] {
+  const names = (Intl as any).DisplayNames
+    ? new (Intl as any).DisplayNames(['en'], { type: 'region' }) : null;
+  const list = COUNTRY_CODES.map(code => ({ code, name: (names?.of(code) as string) || code }));
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  return [{ code: '01', name: 'Not set (world safe)' }, ...list];
+}
+
+/// 0 (automatic), then 1 to 11 or 13 (the device's MaxApChannel).
+function channelList(country: string): number[] {
+  const top = ['01', 'CA', 'MX', 'TW', 'US'].includes(country) ? 11 : 13;
+  return Array.from({ length: top + 1 }, (_, i) => i);
+}
+
 /// LAN (ESP32 only): the device's own access point, its settings and the
 /// clients that have joined it. The uplinks are on the WAN pages.
 /// Clarity clr-datagrid (Project Rule 4), 4-column form grid (Rule 5).
@@ -78,6 +96,42 @@ import { IfaceEntry, LanClient } from '../../common/app-globals';
         <button type="button" class="btn btn-outline" [disabled]="saving || !loaded" (click)="confirmReset = true">Reset to defaults</button>
       </div>
 
+      <h4>Radio</h4>
+      <p class="note">
+        One radio serves this network and the uplink: less power also weakens
+        the link to your router. While the device is joined to a network, the
+        access point uses that network's channel.
+      </p>
+      <div class="form-grid">
+        <clr-select-container>
+          <label>Country</label>
+          <select clrSelect [disabled]="!isAdmin" [(ngModel)]="radio.country" (ngModelChange)="countryChanged()">
+            <option *ngFor="let c of countries" [ngValue]="c.code">{{ c.name }}</option>
+          </select>
+          <clr-control-helper>Sets the legal channels and power limit</clr-control-helper>
+          <clr-control-helper *dsDebug><app-ds-hint key="wifi.country"></app-ds-hint></clr-control-helper>
+        </clr-select-container>
+        <clr-select-container>
+          <label>Transmit power</label>
+          <select clrSelect [disabled]="!isAdmin" [(ngModel)]="radio.power">
+            <option *ngFor="let p of powers" [ngValue]="p">{{ p }} dBm{{ p === 20 ? ' (maximum)' : '' }}</option>
+          </select>
+          <clr-control-helper *dsDebug><app-ds-hint key="wifi.tx.power"></app-ds-hint></clr-control-helper>
+        </clr-select-container>
+        <clr-select-container>
+          <label>Channel</label>
+          <select clrSelect [disabled]="!isAdmin" [(ngModel)]="radio.channel">
+            <option *ngFor="let c of channels" [ngValue]="c">{{ c || 'Automatic' }}</option>
+          </select>
+          <clr-control-helper>Clients rejoin after a change</clr-control-helper>
+          <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.channel"></app-ds-hint></clr-control-helper>
+        </clr-select-container>
+        <div></div>
+      </div>
+      <div *ngIf="isAdmin">
+        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="saveRadio()">Save radio</button>
+      </div>
+
       <clr-modal [(clrModalOpen)]="confirmReset">
         <h3 class="modal-title">Reset the access point?</h3>
         <div class="modal-body">
@@ -134,6 +188,10 @@ import { IfaceEntry, LanClient } from '../../common/app-globals';
 export class LanComponent implements OnInit, OnDestroy {
   // The key is write-only, so a blank password means unchanged.
   ap = { enable: false, ip: '10.20.0.1', ssid: '', psk: '' };
+  radio = { country: '01', power: 20, channel: 0 };
+  powers = [20, 17, 14, 11, 8, 5, 2];
+  channels = channelList('01');
+  readonly countries = countryList();
   loaded = false;   // Saving before the values are read would overwrite them.
   saving = false;
   confirmReset = false;
@@ -167,7 +225,7 @@ export class LanComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.http.dbGet(['services.net.router.enable', 'wifi.ap.ip', 'wifi.ap.ssid',
-                     'iot.hostname', 'iot.serial']).subscribe({
+                     'iot.hostname', 'iot.serial', 'wifi.country', 'wifi.tx.power', 'wifi.ap.channel']).subscribe({
       next: (r) => {
         if (!r.ok || !r.data) return;
         const d = r.data as Record<string, unknown>;
@@ -176,6 +234,14 @@ export class LanComponent implements OnInit, OnDestroy {
         this.ap.ssid = this.savedSsid = (d['wifi.ap.ssid'] as string) || '';
         this.hostname = this.savedHostname = (d['iot.hostname'] as string) || '';
         this.serial = (d['iot.serial'] as string) || '';
+        this.radio.power = Number(d['wifi.tx.power'] ?? 20);
+        this.radio.channel = Number(d['wifi.ap.channel'] ?? 0);
+        this.radio.country = (d['wifi.country'] as string) || '01';
+        this.countryChanged();
+        // A value set through the API still has to show in the list.
+        if (!this.powers.includes(this.radio.power)) {
+          this.powers = [...this.powers, this.radio.power].sort((a, b) => b - a);
+        }
         this.loaded = true;
       }
     });
@@ -247,6 +313,30 @@ export class LanComponent implements OnInit, OnDestroy {
         this.ap.ssid = this.savedSsid = '';
         this.ap.psk = '';
         this.toast.success('Access point reset to defaults');
+      },
+      error: () => {
+        this.saving = false;
+        this.toast.error('No answer. If you were on this network it may have changed; join it again.');
+      }
+    });
+  }
+
+  countryChanged(): void {
+    this.channels = channelList(this.radio.country);
+    if (!this.channels.includes(this.radio.channel)) this.radio.channel = 0;
+  }
+
+  saveRadio(): void {
+    this.saving = true;
+    this.ds.write([
+      { key: 'wifi.country', value: this.radio.country },
+      { key: 'wifi.tx.power', value: this.radio.power },
+      { key: 'wifi.ap.channel', value: this.radio.channel },
+    ]).subscribe({
+      next: (r) => {
+        this.saving = false;
+        if (!r.ok) { this.toast.error(r.err || 'Save failed'); return; }
+        this.toast.success('Radio settings saved');
       },
       error: () => {
         this.saving = false;
