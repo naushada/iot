@@ -54,6 +54,16 @@ std::string HostNameError(const std::string& hostname);
 std::string HostLabel(const std::string& hostname, const std::string& serial,
                       const std::string& fallback);
 
+/// @brief The names the device's HTTPS certificate carries: "iot-" and the
+/// serial, that name in .local, and the host name in .local if it differs.
+/// @param hostname iot.hostname; may be empty.
+/// @param serial The device serial; may be empty.
+/// @param fallback Used in place of an empty serial.
+/// @return Two or three names; the first is the common name.
+std::vector<std::string> CertificateNames(const std::string& hostname,
+                                          const std::string& serial,
+                                          const std::string& fallback);
+
 /// @brief Words for the questions of a query, for the log.
 /// @param data The datagram received.
 /// @return Such as "A iot-x.local, PTR _http._tcp.local"; empty if it is not a

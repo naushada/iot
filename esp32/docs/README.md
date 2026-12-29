@@ -28,7 +28,7 @@ these specs until we agree.
 | Reset to defaults button | build only | try in a browser |
 | Factory reset (03) | DevKit | |
 | mDNS (17) | DevKit, from macOS and iPhone | Android, Windows, home network (#597) |
-| HTTPS (16) | build and tests only | a real ESP32-S3 (#596) |
+| HTTPS (16) | ESP32-S3 (18) | internal RAM low-water mark; intermittent failures on a weak signal (#596) |
 | Diagnostics counters (14) | | report them to the cloud; keep them across a reboot |
 | SSH and logs to the cloud (10) | not built | |
 
@@ -73,6 +73,7 @@ these specs until we agree.
 | [15-design.md](15-design.md) | diagrams: components, web to core, startup and cloud connection |
 | [16-https.md](16-https.md) | HTTPS on the ESP32-S3, the certificate, and its memory use |
 | [17-mdns.md](17-mdns.md) | reaching the device by name, iot.hostname |
+| [18-s3-bringup.md](18-s3-bringup.md) | first run on an ESP32-S3: steps, boot log, HTTPS measurements |
 
 ## Decided
 

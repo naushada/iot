@@ -33,14 +33,27 @@ curl -b jar -d '{"pairs":[{"key":"http.secure","value":true}]}' \
 
 ## Certificate
 
-The device makes its own ECDSA P-256 key and self-signed certificate
-(`CN=iot-device`) at the first start with HTTPS on, and keeps them in the
-`config` partition. Browsers warn about it; the owner accepts it once.
+The device makes its own ECDSA P-256 key and self-signed certificate at the
+first start with HTTPS on, and keeps them in the `config` partition. Browsers
+warn about it; the owner accepts it once.
+
+| Field | Value |
+|---|---|
+| Common name | `iot-<serial>`; with no serial, `iot-<last 3 MAC bytes>` |
+| Alternative names | `iot-<serial>`, `iot-<serial>.local`, and `<iot.hostname>.local` if set |
+
+A new `iot.hostname` gives a new certificate at the next start, with the same
+key. An IP address is not among the names, so a browser also reports a name
+mismatch there. The certificate is self-signed: the names identify the device
+but prove nothing until its key is pinned or a trusted authority signs it.
 
 - Valid from 2026-01-01 to 9999-12-31, so it needs no clock and no renewal.
   Apple devices will not *trust* a server certificate valid for over 825 days
   if it is installed as trusted; clicking through the warning is unaffected.
 - A factory reset removes it, and a new one is made.
+- One made before the fix for #611 has an empty extensions field, which Chrome
+  refuses with no way past. The device replaces it at the next start; the
+  browser then warns once more.
 - The key is stored unencrypted: whoever reads the flash has it.
 
 ## If HTTPS cannot start
@@ -91,15 +104,16 @@ The S3 has little room left until the 16 MB layout arrives.
 The whole path was run in the Linux emulation: the UI over HTTPS, the redirect,
 the refused plain login, the `Secure` cookie and 20 parallel requests.
 
-### ESP32-S3: not yet measured
+### ESP32-S3: measured 2026-12-29
 
 The firmware enables PSRAM and lets mbedTLS allocate from it
 (`sdkconfig.defaults.esp32s3`). The setting is for **octal** PSRAM, as on the
 ESP32-S3-WROOM-1-N16R8; a quad (R2) module needs `CONFIG_SPIRAM_MODE_QUAD`. A
 board whose PSRAM does not start still boots, with far less room for sessions.
 
-To do on the board: confirm PSRAM starts, then record free heap with 0 to 8
-sessions, internal RAM low-water mark, and handshake times.
+On an N16R8 board PSRAM starts, and each open session takes about 24 KB of a
+heap of over 8 MB; all 8 sessions fit. The figures, and what was not measured,
+are in [18](18-s3-bringup.md).
 
 The hardware for a prototype needs PSRAM. External flash does not help here:
 the shortage is RAM.

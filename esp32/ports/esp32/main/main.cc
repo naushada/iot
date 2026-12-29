@@ -72,6 +72,7 @@ struct Device {
   std::atomic<bool> ui_lan_only{true};
   // Read once, before the tasks start.
   iot::HttpSettings http;
+  std::vector<std::string> certificate_names;  // Set before the tasks.
   // The mDNS host label, set by the core task from iot.serial.
   std::mutex name_mutex;
   std::string host_label;
@@ -394,7 +395,7 @@ void RunWeb(Device* device) {
   if (device->http.secure) {
     // No fallback to plain HTTP: that would hand passwords to the network
     // the owner asked to keep them from (docs/16).
-    if (!tls.Init("/data") ||
+    if (!tls.Init("/data", device->certificate_names) ||
         !server.ListenSecure(device->http.https_port,
                              [](int fd) { return tls.Accept(fd); })) {
       iot::Log("web: HTTPS cannot start");
@@ -469,6 +470,15 @@ extern "C" void app_main() {
   }
   device.store.Set("iot.version", kVersion);
   device.http = iot::ReadHttpSettings(device.config);
+  {
+    const auto text = [](const char* key) {
+      const auto value = device.config.Value(key);
+      return value.is_string() ? value.get<std::string>() : std::string();
+    };
+    // Read once, as the certificate is: a rename counts after a reboot.
+    device.certificate_names = iot::mdns::CertificateNames(
+        text("iot.hostname"), text("iot.serial"), MacSuffix());
+  }
   device.firewall.Protect({iot::Proto::kTcp, device.http.port});
   if (device.http.secure) {
     device.firewall.Protect({iot::Proto::kTcp, device.http.https_port});

@@ -137,6 +137,16 @@ void Tell(const std::vector<Record>& records, std::string* out) {
 
 }  // namespace
 
+std::vector<std::string> CertificateNames(const std::string& hostname,
+                                          const std::string& serial,
+                                          const std::string& fallback) {
+  const std::string id = HostLabel("", serial, fallback);
+  std::vector<std::string> names{id, id + ".local"};
+  const std::string host = HostLabel(hostname, serial, fallback);
+  if (host != id) names.push_back(host + ".local");
+  return names;
+}
+
 std::string HostNameError(const std::string& hostname) {
   const auto allowed = [](char c) {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';

@@ -13,6 +13,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "stream.h"
 
@@ -27,10 +28,14 @@ class TlsServer {
   TlsServer(const TlsServer&) = delete;
   TlsServer& operator=(const TlsServer&) = delete;
 
-  /// @brief Loads the certificate, or makes and saves one if there is none.
+  /// @brief Loads the certificate, or makes and saves one if there is none or
+  /// the saved one does not carry these names. The key is kept.
   /// @param directory Holds tls_key.der and tls_cert.der.
+  /// @param names DNS names for the certificate; the first is also its common
+  /// name. Not empty.
   /// @return False if TLS cannot be set up.
-  bool Init(const std::string& directory);
+  bool Init(const std::string& directory,
+            const std::vector<std::string>& names = {"iot-device"});
 
   /// @brief Starts a session on a socket, which becomes non-blocking. The
   /// handshake runs inside the first calls of Read().
@@ -39,8 +44,12 @@ class TlsServer {
   std::unique_ptr<Stream> Accept(int fd);
 
  private:
-  bool Load(const std::string& directory);
-  bool Generate(const std::string& directory);
+  bool Load(const std::string& directory,
+            const std::vector<std::string>& names);
+  bool Generate(const std::string& directory,
+                const std::vector<std::string>& names);
+  bool LoadKey(const std::string& directory);
+  bool HasNames(const std::vector<std::string>& names) const;
 
   mbedtls_entropy_context entropy_;
   mbedtls_ctr_drbg_context random_;
