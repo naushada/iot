@@ -2,7 +2,9 @@
 #include <gtest/gtest.h>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
+#include <mbedtls/oid.h>
 #include <mbedtls/ssl.h>
+#include <mbedtls/x509_crt.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -15,12 +17,14 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "api.h"
 #include "config_service.h"
 #include "core_link.h"
 #include "http_server.h"
 #include "http_settings.h"
+#include "responder.h"
 #include "tls_server.h"
 
 namespace {
@@ -175,6 +179,51 @@ TEST(Https, KeepsItsCertificateUntilRemoved) {
   iot::posix_port::TlsServer tls;
   ASSERT_TRUE(tls.Init(directory));
   EXPECT_NE(FileText(directory + "/tls_cert.der"), first);
+}
+
+// Browsers refuse a certificate whose extensions field is empty.
+TEST(Https, CertificateHasExtensions) {
+  const std::string directory = Directory("iot-extensions-test");
+  iot::posix_port::TlsServer tls;
+  ASSERT_TRUE(tls.Init(directory));
+  const std::string der = FileText(directory + "/tls_cert.der");
+  mbedtls_x509_crt cert;
+  mbedtls_x509_crt_init(&cert);
+  ASSERT_EQ(mbedtls_x509_crt_parse_der(
+                &cert, reinterpret_cast<const unsigned char*>(der.data()),
+                der.size()),
+            0);
+  EXPECT_NE(
+      mbedtls_x509_crt_has_ext_type(&cert, MBEDTLS_X509_EXT_BASIC_CONSTRAINTS),
+      0);
+  mbedtls_x509_crt_free(&cert);
+}
+
+TEST(Https, NewNamesMakeANewCertificateWithTheSameKey) {
+  const std::string directory = Directory("iot-names-test");
+  const auto make = [&directory](const std::string& hostname) {
+    iot::posix_port::TlsServer tls;
+    EXPECT_TRUE(tls.Init(
+        directory, iot::mdns::CertificateNames(hostname, "sn1", "aabbcc")));
+    return FileText(directory + "/tls_cert.der");
+  };
+  const std::string first = make("");
+  const std::string key = FileText(directory + "/tls_key.der");
+  EXPECT_NE(first.find("iot-sn1.local"), std::string::npos);
+  EXPECT_EQ(make(""), first);
+  const std::string renamed = make("kitchen");
+  EXPECT_NE(renamed, first);
+  EXPECT_NE(renamed.find("kitchen.local"), std::string::npos);
+  EXPECT_EQ(FileText(directory + "/tls_key.der"), key);
+}
+
+TEST(Https, CertificateNames) {
+  using iot::mdns::CertificateNames;
+  using Names = std::vector<std::string>;
+  EXPECT_EQ(CertificateNames("", "sn1", "aabbcc"),
+            (Names{"iot-sn1", "iot-sn1.local"}));
+  EXPECT_EQ(CertificateNames("kitchen", "", "aabbcc"),
+            (Names{"iot-aabbcc", "iot-aabbcc.local", "kitchen.local"}));
 }
 
 TEST(Https, LocationRefusesOddInput) {

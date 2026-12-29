@@ -33,14 +33,27 @@ curl -b jar -d '{"pairs":[{"key":"http.secure","value":true}]}' \
 
 ## Certificate
 
-The device makes its own ECDSA P-256 key and self-signed certificate
-(`CN=iot-device`) at the first start with HTTPS on, and keeps them in the
-`config` partition. Browsers warn about it; the owner accepts it once.
+The device makes its own ECDSA P-256 key and self-signed certificate at the
+first start with HTTPS on, and keeps them in the `config` partition. Browsers
+warn about it; the owner accepts it once.
+
+| Field | Value |
+|---|---|
+| Common name | `iot-<serial>`; with no serial, `iot-<last 3 MAC bytes>` |
+| Alternative names | `iot-<serial>`, `iot-<serial>.local`, and `<iot.hostname>.local` if set |
+
+A new `iot.hostname` gives a new certificate at the next start, with the same
+key. An IP address is not among the names, so a browser also reports a name
+mismatch there. The certificate is self-signed: the names identify the device
+but prove nothing until its key is pinned or a trusted authority signs it.
 
 - Valid from 2026-01-01 to 9999-12-31, so it needs no clock and no renewal.
   Apple devices will not *trust* a server certificate valid for over 825 days
   if it is installed as trusted; clicking through the warning is unaffected.
 - A factory reset removes it, and a new one is made.
+- One made before the fix for #611 has an empty extensions field, which Chrome
+  refuses with no way past. The device replaces it at the next start; the
+  browser then warns once more.
 - The key is stored unencrypted: whoever reads the flash has it.
 
 ## If HTTPS cannot start

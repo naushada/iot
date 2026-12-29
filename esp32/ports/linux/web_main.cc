@@ -87,8 +87,12 @@ int main(int argc, char** argv) {
   iot::web::Api api(&link, RandomToken);
   iot::posix_port::TlsServer tls;  // Outlives the server's sessions.
   iot::posix_port::HttpServer server(&api, www);
+  const std::vector<std::string> certificate_names =
+      host_label.empty()
+          ? std::vector<std::string>{"iot-device"}
+          : std::vector<std::string>{host_label, host_label + ".local"};
   if (https_port != 0 &&
-      (!tls.Init(data) ||
+      (!tls.Init(data, certificate_names) ||
        !server.ListenSecure(static_cast<std::uint16_t>(https_port),
                             [&tls](int fd) { return tls.Accept(fd); }))) {
     static_cast<void>(std::fprintf(stderr, "web: HTTPS cannot start\n"));

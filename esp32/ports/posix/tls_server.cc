@@ -2,9 +2,11 @@
 
 #include <fcntl.h>
 #include <mbedtls/ecp.h>
+#include <mbedtls/oid.h>
 #include <sys/poll.h>
 #include <sys/socket.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstddef>
 #include <cstdio>
@@ -23,7 +25,6 @@ namespace {
 
 constexpr char kKeyFile[] = "/tls_key.der";
 constexpr char kCertFile[] = "/tls_cert.der";
-constexpr char kName[] = "CN=iot-device";
 // Fixed: the clock may not be set when the certificate is made.
 constexpr char kNotBefore[] = "20260101000000";
 constexpr char kNotAfter[] = "99991231235959";  // RFC 5280: no expiry.
@@ -139,28 +140,61 @@ TlsServer::~TlsServer() {
   mbedtls_entropy_free(&entropy_);
 }
 
-bool TlsServer::Load(const std::string& directory) {
+bool TlsServer::LoadKey(const std::string& directory) {
   const auto key = ReadFile(directory + kKeyFile);
-  const auto cert = ReadFile(directory + kCertFile);
-  return !key.empty() && !cert.empty() &&
+  return !key.empty() &&
          mbedtls_pk_parse_key(&key_, key.data(), key.size(), nullptr, 0,
-                              mbedtls_ctr_drbg_random, &random_) == 0 &&
+                              mbedtls_ctr_drbg_random, &random_) == 0;
+}
+
+bool TlsServer::HasNames(const std::vector<std::string>& names) const {
+  char subject[128] = {};
+  if (mbedtls_x509_dn_gets(subject, sizeof subject, &cert_.subject) < 0 ||
+      "CN=" + names.front() != subject) {
+    return false;
+  }
+  std::vector<std::string> found;
+  for (const mbedtls_x509_sequence* entry = &cert_.subject_alt_names;
+       entry != nullptr && entry->buf.p != nullptr; entry = entry->next) {
+    found.emplace_back(reinterpret_cast<const char*>(entry->buf.p),
+                       entry->buf.len);
+  }
+  // The writer stores the list in reverse order.
+  return std::is_permutation(found.begin(), found.end(), names.begin(),
+                             names.end());
+}
+
+bool TlsServer::Load(const std::string& directory,
+                     const std::vector<std::string>& names) {
+  const auto cert = ReadFile(directory + kCertFile);
+  // Earlier firmware made a certificate with an empty extensions field, which
+  // Chrome refuses outright: one without the constraints is made again.
+  return !cert.empty() && LoadKey(directory) &&
          mbedtls_x509_crt_parse_der(&cert_, cert.data(), cert.size()) == 0 &&
+         mbedtls_x509_crt_has_ext_type(
+             &cert_, MBEDTLS_X509_EXT_BASIC_CONSTRAINTS) != 0 &&
+         HasNames(names) &&
          mbedtls_pk_check_pair(&cert_.pk, &key_, mbedtls_ctr_drbg_random,
                                &random_) == 0;
 }
 
-bool TlsServer::Generate(const std::string& directory) {
+bool TlsServer::Generate(const std::string& directory,
+                         const std::vector<std::string>& names) {
   // Whatever a failed load left behind goes first.
   mbedtls_pk_free(&key_);
   mbedtls_pk_init(&key_);
   mbedtls_x509_crt_free(&cert_);
   mbedtls_x509_crt_init(&cert_);
-  if (mbedtls_pk_setup(&key_, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY)) !=
-          0 ||
-      mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(key_),
-                          mbedtls_ctr_drbg_random, &random_) != 0) {
-    return false;
+  // A saved key is kept, so that a rename does not change the device's key.
+  if (!LoadKey(directory)) {
+    mbedtls_pk_free(&key_);
+    mbedtls_pk_init(&key_);
+    if (mbedtls_pk_setup(&key_, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY)) !=
+            0 ||
+        mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(key_),
+                            mbedtls_ctr_drbg_random, &random_) != 0) {
+      return false;
+    }
   }
   unsigned char serial[8];
   if (mbedtls_ctr_drbg_random(&random_, serial, sizeof serial) != 0) {
@@ -176,11 +210,27 @@ bool TlsServer::Generate(const std::string& directory) {
   mbedtls_x509write_crt_set_issuer_key(&writer, &key_);
   std::vector<unsigned char> buffer(1024);
   int size = -1;
-  if (mbedtls_x509write_crt_set_subject_name(&writer, kName) == 0 &&
-      mbedtls_x509write_crt_set_issuer_name(&writer, kName) == 0 &&
+  const std::string subject = "CN=" + names.front();
+  std::vector<mbedtls_x509_san_list> alternatives(names.size());
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    auto& node = alternatives[i].node;
+    node.type = MBEDTLS_X509_SAN_DNS_NAME;
+    node.san.unstructured_name.p = reinterpret_cast<unsigned char*>(
+        const_cast<char*>(names[i].data()));  // Only read by the writer.
+    node.san.unstructured_name.len = names[i].size();
+    alternatives[i].next =
+        i + 1 < names.size() ? &alternatives[i + 1] : nullptr;
+  }
+  // At least one extension: RFC 5280 does not allow an empty list, and the
+  // writer emits the list either way.
+  if (mbedtls_x509write_crt_set_subject_name(&writer, subject.c_str()) == 0 &&
+      mbedtls_x509write_crt_set_issuer_name(&writer, subject.c_str()) == 0 &&
       mbedtls_x509write_crt_set_serial_raw(&writer, serial, sizeof serial) ==
           0 &&
-      mbedtls_x509write_crt_set_validity(&writer, kNotBefore, kNotAfter) == 0) {
+      mbedtls_x509write_crt_set_validity(&writer, kNotBefore, kNotAfter) == 0 &&
+      mbedtls_x509write_crt_set_basic_constraints(&writer, 0, -1) == 0 &&
+      mbedtls_x509write_crt_set_subject_alternative_name(
+          &writer, alternatives.data()) == 0) {
     size = mbedtls_x509write_crt_der(&writer, buffer.data(), buffer.size(),
                                      mbedtls_ctr_drbg_random, &random_);
   }
@@ -195,12 +245,14 @@ bool TlsServer::Generate(const std::string& directory) {
   return size > 0 && WriteFile(directory + kKeyFile, end - size, size);
 }
 
-bool TlsServer::Init(const std::string& directory) {
+bool TlsServer::Init(const std::string& directory,
+                     const std::vector<std::string>& names) {
+  if (names.empty()) return false;
   if (mbedtls_ctr_drbg_seed(&random_, mbedtls_entropy_func, &entropy_, nullptr,
                             0) != 0) {
     return false;
   }
-  if (!Load(directory) && !Generate(directory)) return false;
+  if (!Load(directory, names) && !Generate(directory, names)) return false;
   if (mbedtls_ssl_config_defaults(&config_, MBEDTLS_SSL_IS_SERVER,
                                   MBEDTLS_SSL_TRANSPORT_STREAM,
                                   MBEDTLS_SSL_PRESET_DEFAULT) != 0) {
