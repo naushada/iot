@@ -10,6 +10,11 @@ The existing path is used: upload in the cloud UI, push by LwM2M Object 5.
 2. `firmware.bin`
 3. `www.bin`, the web UI and the schema, written to the slot's own partition.
 
+`esp32/build.sh esp32 esp32s3` writes the package to `dist/esp32s3/`. The
+board is `esp32s3-n16r8`. `core/ota/update_package.h` reads it: the manifest
+must come first, so that nothing is written for another board, and the new slot
+is selected only after the whole package has checked out.
+
 ## Flow
 
 1. The cloud writes `/5/0/1` with
