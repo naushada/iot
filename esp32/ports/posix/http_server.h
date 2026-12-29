@@ -50,6 +50,10 @@ class HttpServer {
   /// @param busy Asked before each API call.
   void SetBusyCheck(std::function<bool()> busy) { busy_ = std::move(busy); }
 
+  /// @brief Whether anything has been served successfully since the start.
+  /// @return True once a page or a reply has gone out with status 200.
+  bool Served() const { return served_; }
+
   /// @brief Starts listening on all interfaces.
   /// @param port TCP port.
   /// @return True on success.
@@ -86,6 +90,7 @@ class HttpServer {
                    const web::Response& response);
 
   web::Api* api_;
+  bool served_{false};
   std::string www_root_;
   PeerFilter filter_;
   std::function<bool()> busy_;

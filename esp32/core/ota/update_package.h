@@ -97,6 +97,9 @@ class PackageInstaller {
   /// @return The version the manifest names; empty until it has been read.
   const std::string& Version() const { return version_; }
 
+  /// @return Image bytes written to the slot so far.
+  std::size_t Written() const { return written_; }
+
  private:
   enum class State { kHeader, kData, kPadding, kEnd };
   enum class Entry { kManifest, kFirmware, kWeb };
@@ -115,6 +118,7 @@ class PackageInstaller {
   Entry entry_{Entry::kManifest};
   std::string buffer_;  // The header, or the manifest, being collected.
   std::size_t remaining_{0};
+  std::size_t written_{0};
   std::size_t padding_{0};
   std::string version_;
   bool have_manifest_{false};

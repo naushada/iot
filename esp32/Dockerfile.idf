@@ -11,7 +11,8 @@ RUN npx ng build --configuration esp32
 
 FROM docker.io/espressif/idf:v5.4 AS firmware
 ARG CHIP=esp32
-ARG IOT_BUILD_ID=0.2.0
+# The firmware version; build.sh gets it from scripts/version.sh.
+ARG IOT_BUILD_ID=0.0-dev
 # Bring-up Wi-Fi, written into the image. Empty: the device starts an access point.
 ARG IOT_WIFI_SSID=
 ARG IOT_WIFI_PASSWORD=

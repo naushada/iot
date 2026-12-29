@@ -74,6 +74,7 @@ these specs until we agree.
 | [16-https.md](16-https.md) | HTTPS on the ESP32-S3, the certificate, and its memory use |
 | [17-mdns.md](17-mdns.md) | reaching the device by name, iot.hostname |
 | [18-s3-bringup.md](18-s3-bringup.md) | first run on an ESP32-S3: steps, boot log, HTTPS measurements |
+| [19-release.md](19-release.md) | version numbers, building and releasing a firmware |
 
 ## Decided
 

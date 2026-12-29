@@ -27,6 +27,8 @@ using Clock = std::chrono::steady_clock;
 
 constexpr std::size_t kMaxHeader = std::size_t{8} * 1024;
 constexpr std::size_t kMaxBody = std::size_t{16} * 1024;
+// One piece of a firmware upload; other requests keep the smaller limit.
+constexpr std::size_t kMaxUpload = std::size_t{32} * 1024;
 constexpr std::size_t kMaxConnections = 32;
 // More wait in the listen queue until one ends.
 constexpr std::size_t kMaxSecure = 8;
@@ -297,7 +299,7 @@ bool HttpServer::Serve(int fd, Connection* connection) {
   if (connection->stream) {
     // Everything, as TLS may hold bytes that poll() no longer sees.
     int count = 0;
-    while (got.size() <= kMaxBody + kMaxHeader &&
+    while (got.size() <= kMaxUpload + kMaxHeader &&
            (count = connection->stream->Read(chunk, sizeof chunk)) > 0) {
       got.append(chunk, static_cast<std::size_t>(count));
     }
@@ -317,7 +319,8 @@ bool HttpServer::Serve(int fd, Connection* connection) {
   const std::string head = input.substr(0, end + 2);
   const auto length = static_cast<std::size_t>(
       std::strtoul(Header(head, "content-length").c_str(), nullptr, 10));
-  if (length > kMaxBody) {
+  const bool upload = head.rfind("POST /api/v1/update?", 0) == 0;
+  if (length > (upload ? kMaxUpload : kMaxBody)) {
     Send(fd, *connection, Plain(413, "too large"));
     return false;
   }
@@ -341,11 +344,14 @@ bool HttpServer::Serve(int fd, Connection* connection) {
   request.path = target;
   request.cookie = Header(head, "cookie");
   request.body = input.substr(end + 4, length);
+  request.secure = connection->stream != nullptr;
 
   if (request.path.rfind("/api/", 0) != 0) {
-    Send(fd, *connection,
-         request.method == "GET" ? File(Decode(request.path))
-                                 : Plain(405, "GET only"));
+    const web::Response response = request.method == "GET"
+                                       ? File(Decode(request.path))
+                                       : Plain(405, "GET only");
+    served_ = served_ || response.status == 200;
+    Send(fd, *connection, response);
     return false;
   }
   // Signing in and saving need little memory, and refusing them loses work.
@@ -357,6 +363,7 @@ bool HttpServer::Serve(int fd, Connection* connection) {
   }
   auto outcome = api_->Handle(request, Clock::now());
   if (outcome.response) {
+    served_ = served_ || outcome.response->status == 200;
     Send(fd, *connection, *outcome.response);
     return false;
   }

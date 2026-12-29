@@ -11,6 +11,7 @@
 #include "config_service.h"
 #include "data_store.h"
 #include "nlohmann/json.hpp"
+#include "update_service.h"
 
 namespace iot {
 
@@ -39,6 +40,10 @@ class ProtocolServer {
   /// Several publishes of one key become one event.
   void Flush();
 
+  /// @brief Offers firmware update; without this /v1/update is not there.
+  /// @param updater Must outlive this object.
+  void SetUpdater(ota::UpdateService* updater) { updater_ = updater; }
+
   /// @brief Forgets all watches; call when the web side restarts.
   void Reset() { watched_.clear(); }
 
@@ -56,6 +61,7 @@ class ProtocolServer {
   void Watch(const Request& request);
   void Unwatch(const Request& request);
   void Users(const Request& request, const std::string& id);
+  void Update(const Request& request);
   void Reply(const Request& request, int status, const nlohmann::json& body);
   void Reply(const Request& request, const Result& result);
   bool Event(bool state, const std::string& key);
@@ -65,6 +71,7 @@ class ProtocolServer {
   DataStore* store_;
   Writer writer_;
   Action action_;
+  ota::UpdateService* updater_{nullptr};
   std::set<std::string> watched_;
   std::mutex mutex_;
   std::set<std::string> changed_;

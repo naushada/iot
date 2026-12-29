@@ -34,6 +34,8 @@ return {
     ["wifi.ap.psk"] = { access = "admin", type = "opaque", default = "", secret = true },
     ["auth.users.admin.password.hash"] = { access = "admin", type = "string", default = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918", secret = true },
     ["auth.users.accounts"] = { access = "admin", type = "string", default = "[]", secret = true },
+    -- when the last update was installed, in seconds since 1970; 0 = not known
+    ["update.last.time"] = { access = "admin", type = "integer", default = 0 },
   },
 
   state = {
@@ -47,6 +49,7 @@ return {
     ["iot.bs.psk.identity"] = { type = "string" },
     ["auth.users.admin.password.hash"] = { type = "string", secret = true },
     ["auth.users.accounts"] = { type = "string", secret = true },
+    ["update.last.time"] = { type = "integer" },
     ["net.custom.rules"] = { type = "string" },
     ["http.access"] = { type = "string" },
     ["http.secure"] = { type = "boolean" },

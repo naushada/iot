@@ -67,6 +67,7 @@ class Api {
   };
 
   Response Login(const Request& request, TimePoint now);
+  Response Update(const Request& request, const std::string& role);
   Response DbGet(const Request& request, const std::string& role);
   Response DbSet(const Request& request, const std::string& role);
   Response Users(const Request& request, const std::string& role);

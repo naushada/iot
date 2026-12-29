@@ -90,10 +90,18 @@ std::string FetchSecure(const std::string& request) {
   int fd = Connect(kSecure);
   if (fd >= 0 && mbedtls_ssl_setup(&ssl, &config) == 0) {
     mbedtls_ssl_set_bio(&ssl, &fd, Send, Receive, nullptr);
-    if (mbedtls_ssl_handshake(&ssl) == 0 &&
-        mbedtls_ssl_write(
-            &ssl, reinterpret_cast<const unsigned char*>(request.data()),
-            request.size()) == static_cast<int>(request.size())) {
+    std::size_t sent = 0;
+    if (mbedtls_ssl_handshake(&ssl) == 0) {
+      // A write takes at most one record: a large request needs several.
+      while (sent < request.size()) {
+        const int wrote = mbedtls_ssl_write(
+            &ssl, reinterpret_cast<const unsigned char*>(request.data()) + sent,
+            request.size() - sent);
+        if (wrote <= 0) break;
+        sent += static_cast<std::size_t>(wrote);
+      }
+    }
+    if (sent == request.size()) {
       unsigned char chunk[1024];
       int got = 0;
       while ((got = mbedtls_ssl_read(&ssl, chunk, sizeof chunk)) > 0) {
@@ -157,6 +165,19 @@ TEST(Https, ServesAndRedirects) {
       "POST /api/v1/auth/login HTTP/1.1\r\nHost: d\r\n"
       "Content-Length: 2\r\n\r\n{}");
   EXPECT_NE(refused.find("403"), std::string::npos) << refused;
+
+  // A piece of a firmware upload is larger than any other request. Without a
+  // session it gets 401, which shows the server took all of it.
+  const auto post = [](const std::string& target, std::size_t size) {
+    return FetchSecure("POST " + target + " HTTP/1.1\r\nHost: d\r\n" +
+                       "Content-Length: " + std::to_string(size) + "\r\n\r\n" +
+                       std::string(size, 'x'));
+  };
+  const std::string piece =
+      post("/api/v1/update?offset=0", std::size_t{32} * 1024);
+  EXPECT_NE(piece.find("401"), std::string::npos) << piece;
+  const std::string large = post("/api/v1/db/set", std::size_t{20} * 1024);
+  EXPECT_EQ(large.find("401"), std::string::npos) << large;
 
   stop = true;
   serving.join();

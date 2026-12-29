@@ -19,6 +19,8 @@ import { StatusSnapshot, fmtDuration } from '../../common/app-globals';
 export class MainComponent implements OnDestroy {
   private statusSub?: Subscription;
   selectedMenu = 'dashboard';
+  /// The ESP32 updates its whole firmware, not packages.
+  readonly esp32 = (environment as { device?: string }).device === 'esp32';
   selectedSubNav = '';      // active in-page tab within the section ('' = first)
   today = new Date().toLocaleDateString('en-US', {
     weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'

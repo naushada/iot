@@ -161,6 +161,20 @@ TEST_F(WebTest, RolesLimitWhatAUserCanDo) {
   EXPECT_EQ(action_, "factory-reset");
 }
 
+TEST_F(WebTest, AnAdminChangesTheBuiltInPassword) {
+  const auto admin = Login("admin", "admin");
+  Call("POST", "/api/v1/users",
+       R"({"id":"eve","password":"e","access":"Engineer"})", admin, 200);
+  Call("POST", "/api/v1/users", R"({"id":"admin","password":"x"})",
+       Login("eve", "e"), 403);
+
+  Call("POST", "/api/v1/users", R"({"id":"admin","password":"s3cret"})", admin,
+       200);
+  Call("POST", "/api/v1/auth/login", R"({"id":"admin","password":"admin"})", "",
+       401);
+  Login("admin", "s3cret");
+}
+
 TEST_F(WebTest, LongPollAnswersWhenStateChanges) {
   const auto cookie = Login("admin", "admin");
   store_.Set("iot.conn.state", "idle");

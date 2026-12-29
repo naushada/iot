@@ -1,6 +1,7 @@
 // Device firmware entry point: starts Wi-Fi, mounts the storage, then runs the
 // core (config, firewall, LwM2M client, line protocol) and the web side (device
 // UI) as two tasks joined by line queues (docs/01, docs/12).
+#include <esp_app_desc.h>
 #include <esp_event.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
@@ -51,6 +52,7 @@
 #include "stats.h"
 #include "udp_socket.h"
 #if CONFIG_IDF_TARGET_ESP32S3
+#include "ota_target.h"
 #include "tls_server.h"
 #endif
 #include "ui_access.h"
@@ -65,7 +67,10 @@ constexpr int kMaxScanResults = 20;
 // lists are left empty. The block matters: router traffic fragments the heap.
 constexpr std::size_t kLowHeap = 48 * 1024;
 constexpr std::size_t kLowBlock = 24 * 1024;
-constexpr const char* kVersion = "0.2.0";
+// Built in as PROJECT_VER (esp32/scripts/version.sh).
+const char* const kVersion = esp_app_get_description()->version;
+// A new image that has served nothing by then is rolled back.
+constexpr std::chrono::minutes kConfirmLimit{10};
 
 // Everything the two tasks share. Lives for the life of the firmware.
 struct Device {
@@ -260,10 +265,24 @@ void RunCore(Device* device) {
     return "heap free " + std::to_string(esp_get_free_heap_size()) + ", min " +
            std::to_string(esp_get_minimum_free_heap_size());
   });
+#if CONFIG_IDF_TARGET_ESP32S3
+  static iot::esp32_port::OtaTarget slot;
+  static iot::ota::UpdateService updates(&slot, {"esp32s3", "esp32s3-n16r8"},
+                                         kVersion, iot::esp32_port::ReadSlots);
+  bool pending = iot::esp32_port::ReadSlots().pending;
+#endif
   iot::ProtocolServer server(
       &device->config, &device->store,
       [device](const std::string& line) { device->to_web.Push(line); },
-      [device, &runner](const std::string& action) {
+      [&](const std::string& action) {
+        if (action == "ui-served") {
+#if CONFIG_IDF_TARGET_ESP32S3
+          // It boots, has a network and can be reached: keep this image.
+          if (pending) iot::esp32_port::ConfirmImage();
+          pending = false;
+#endif
+          return;
+        }
         if (action == "wifi-scan") {
           const std::string found = iot::esp32_port::ScanWifi(kMaxScanResults);
           ESP_LOGI(kTag, "wifi scan: %u bytes",
@@ -286,7 +305,15 @@ void RunCore(Device* device) {
         }
         runner.Restart();
       });
+#if CONFIG_IDF_TARGET_ESP32S3
+  server.SetUpdater(&updates);
+#endif
   while (true) {
+#if CONFIG_IDF_TARGET_ESP32S3
+    if (pending && std::chrono::steady_clock::now() - boot_at > kConfirmLimit) {
+      iot::esp32_port::RollBack();
+    }
+#endif
     auto wanted =
         iot::RunnerConfigFrom(device->config, kVersion,
                               iot::posix_port::UdpSocket::LocalAddressTowards);
@@ -427,8 +454,13 @@ void RunWeb(Device* device) {
   }
   iot::posix_port::MdnsServer names;
   std::chrono::steady_clock::time_point names_at{};
-  server.Run(-1, [device, &link, &names, &names_at] {
+  bool told = false;
+  server.Run(-1, [&] {
     const auto now = std::chrono::steady_clock::now();
+    // The core keeps a new image once the UI has been served.
+    if (!told && server.Served()) {
+      told = link.Call("POST", "/v1/actions/ui-served", "viewer").status == 202;
+    }
     if (now >= names_at) {
       names_at = now + std::chrono::seconds(1);
       iot::mdns::Identity identity;

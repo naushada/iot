@@ -24,7 +24,8 @@ Role Verify(const ConfigService& config, const std::string& user,
 /// @return Array of {"id":..,"access":..}, the built-in admin first.
 nlohmann::json List(const ConfigService& config);
 
-/// @brief Creates or updates an account. Admin only.
+/// @brief Creates or updates an account. Admin only. For the built-in "admin"
+/// it changes the password and ignores the access.
 /// @param config Holds the accounts.
 /// @param account {"id":..,"password":..,"access":"Admin|Engineer|Viewer"}.
 /// @param role Caller's role.

@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Packs dist/esp32s3 into the update package of esp32/docs/06-ota.md.
 
-Usage: package.py <dist directory>. The version is the one the firmware
-reports, read from main.cc.
+Usage: package.py <dist directory> <version>. The version is the one built
+into the firmware (scripts/version.sh).
 """
 import io
 import json
 import pathlib
-import re
 import sys
 import tarfile
 
@@ -16,8 +15,7 @@ BOARD = "esp32s3-n16r8"
 
 def main():
     dist = pathlib.Path(sys.argv[1])
-    source = pathlib.Path(__file__).parent.parent / "ports/esp32/main/main.cc"
-    version = re.search(r'kVersion = "([^"]+)"', source.read_text()).group(1)
+    version = sys.argv[2]
     manifest = {"chip": "esp32s3", "board": BOARD, "version": version}
     package = dist / ("iot-esp32s3-%s.tar" % version)
     # ustar: the device reads no extended headers. The manifest goes first.

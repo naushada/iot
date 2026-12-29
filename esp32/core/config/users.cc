@@ -84,7 +84,10 @@ Result Put(ConfigService* config, const nlohmann::json& account, Role role) {
   if (id.empty() || id.size() > kMaxName || password.empty()) {
     return {400, "id and password required"};
   }
-  if (id == kAdmin) return {400, "built-in admin is managed separately"};
+  // The built-in admin keeps its role; only its password can change.
+  if (id == kAdmin) {
+    return config->Set({{kHashKey, Hash(password)}}, role);
+  }
   if (access != "Admin" && access != "Engineer") access = "Viewer";
 
   auto accounts = Accounts(*config);
