@@ -83,6 +83,18 @@ function channelList(country: string): number[] {
           <clr-control-helper>Device address; clients use the rest of its /24</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.ip"></app-ds-hint></clr-control-helper>
         </clr-input-container>
+        <clr-select-container>
+          <label>Web UI access</label>
+          <select clrSelect [disabled]="!isAdmin" [(ngModel)]="ap.access">
+            <option value="lan">Access point only</option>
+            <option value="all">Both sides</option>
+          </select>
+          <clr-control-helper>Who reaches this page while the access point is enabled</clr-control-helper>
+          <clr-control-helper *dsDebug><app-ds-hint key="http.access"></app-ds-hint></clr-control-helper>
+        </clr-select-container>
+        <div></div>
+        <div></div>
+        <div></div>
       </div>
       <p class="note" *ngIf="isAdmin && loaded && !ap.enable">
         Saving with Enabled unticked turns router mode off: this network
@@ -92,7 +104,7 @@ function channelList(country: string): number[] {
         are kept for when you enable it again.
       </p>
       <div *ngIf="isAdmin">
-        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="save()">{{ saving ? 'Saving…' : 'Save' }}</button>
+        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="requestSave()">{{ saving ? 'Saving…' : 'Save' }}</button>
         <button type="button" class="btn btn-outline" [disabled]="saving || !loaded" (click)="confirmReset = true">Reset to defaults</button>
       </div>
 
@@ -131,6 +143,23 @@ function channelList(country: string): number[] {
       <div *ngIf="isAdmin">
         <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="saveRadio()">Save radio</button>
       </div>
+
+      <clr-modal [(clrModalOpen)]="confirmLockout">
+        <h3 class="modal-title">Close this page to your network?</h3>
+        <div class="modal-body">
+          <p>With Web UI access set to Access point only, this page will answer
+          the access point's clients and nobody else. If you are connected
+          through your router, it stops responding as soon as you save.</p>
+          <p>To carry on, join the access point and open
+          <strong>{{ apUrl }}</strong>.</p>
+          <p>To keep using it from your network, cancel and choose Both
+          sides.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" (click)="confirmLockout = false">Cancel</button>
+          <button type="button" class="btn btn-danger" (click)="save()">Save anyway</button>
+        </div>
+      </clr-modal>
 
       <clr-modal [(clrModalOpen)]="confirmReset">
         <h3 class="modal-title">Reset the access point?</h3>
@@ -187,7 +216,9 @@ function channelList(country: string): number[] {
 })
 export class LanComponent implements OnInit, OnDestroy {
   // The key is write-only, so a blank password means unchanged.
-  ap = { enable: false, ip: '10.20.0.1', ssid: '', psk: '' };
+  ap = { enable: false, ip: '10.20.0.1', ssid: '', psk: '', access: 'lan' };
+  confirmLockout = false;
+  private apOnly = false;  // What is saved already limits the page to the AP.
   radio = { country: '01', power: 20, channel: 0 };
   powers = [20, 17, 14, 11, 8, 5, 2];
   channels = channelList('01');
@@ -225,12 +256,14 @@ export class LanComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.http.dbGet(['services.net.router.enable', 'wifi.ap.ip', 'wifi.ap.ssid',
-                     'iot.hostname', 'iot.serial', 'wifi.country', 'wifi.tx.power', 'wifi.ap.channel']).subscribe({
+                     'iot.hostname', 'iot.serial', 'http.access', 'wifi.country', 'wifi.tx.power', 'wifi.ap.channel']).subscribe({
       next: (r) => {
         if (!r.ok || !r.data) return;
         const d = r.data as Record<string, unknown>;
         this.ap.enable = d['services.net.router.enable'] === true;
         this.ap.ip = (d['wifi.ap.ip'] as string) || this.ap.ip;
+        this.ap.access = (d['http.access'] as string) || 'lan';
+        this.apOnly = this.ap.enable && this.ap.access === 'lan';
         this.ap.ssid = this.savedSsid = (d['wifi.ap.ssid'] as string) || '';
         this.hostname = this.savedHostname = (d['iot.hostname'] as string) || '';
         this.serial = (d['iot.serial'] as string) || '';
@@ -345,12 +378,29 @@ export class LanComponent implements OnInit, OnDestroy {
     });
   }
 
+  /// The address the page has once only the access point's clients get it.
+  get apUrl(): string {
+    return `${window.location.protocol}//${this.ap.ip.trim()}/`;
+  }
+
+  /// Asks first when the save would newly limit the page to the access point:
+  /// whoever came through the router loses it.
+  requestSave(): void {
+    if (!this.apOnly && this.ap.enable && this.ap.access === 'lan') {
+      this.confirmLockout = true;
+      return;
+    }
+    this.save();
+  }
+
   save(): void {
+    this.confirmLockout = false;
     this.saving = true;
     const settings: { key: string; value: unknown }[] = [
       { key: 'services.net.router.enable', value: this.ap.enable },
       { key: 'wifi.ap.ip', value: this.ap.ip.trim() },
       { key: 'wifi.ap.ssid', value: this.ap.ssid.trim() },
+      { key: 'http.access', value: this.ap.access },
     ];
     if (this.ap.psk) settings.push({ key: 'wifi.ap.psk', value: this.ap.psk });
     this.ds.write(settings).subscribe({
@@ -359,6 +409,7 @@ export class LanComponent implements OnInit, OnDestroy {
         if (!r.ok) { this.toast.error(r.err || 'Save failed'); return; }
         this.savedSsid = this.ap.ssid.trim();
         this.ap.psk = '';
+        this.apOnly = this.ap.enable && this.ap.access === 'lan';
         this.toast.success('LAN config saved');
       },
       error: () => { this.saving = false; this.toast.error('Save failed'); }
