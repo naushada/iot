@@ -10,7 +10,12 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(iot_esp32)
 
 # The UI, gzip-compressed by build.sh into $WWW_DIR (or an empty folder when the
-# UI was not built), is flashed into the "www" partition.
+# UI was not built), is flashed into the "www" partition; on the ESP32-S3 into
+# the first of its two, www_0.
 if(DEFINED ENV{WWW_DIR})
-  spiffs_create_partition_image(www $ENV{WWW_DIR} FLASH_IN_PROJECT)
+  if(IDF_TARGET STREQUAL "esp32s3")
+    spiffs_create_partition_image(www_0 $ENV{WWW_DIR} FLASH_IN_PROJECT)
+  else()
+    spiffs_create_partition_image(www $ENV{WWW_DIR} FLASH_IN_PROJECT)
+  endif()
 endif()

@@ -42,7 +42,13 @@ if [ "$1" = esp32 ]; then
     FW=$("$CE" create "localhost/iot-esp32-fw-$CHIP:dev")
     trap '"$CE" rm -f "$FW" >/dev/null' EXIT
     B=/src/esp32/ports/esp32/build
-    for f in iot_esp32.bin www.bin bootloader/bootloader.bin partition_table/partition-table.bin flasher_args.json; do
+    # The ESP32-S3 has two UI partitions and records which slot boots.
+    if [ "$CHIP" = esp32s3 ]; then
+        WWW="www_0.bin ota_data_initial.bin"
+    else
+        WWW=www.bin
+    fi
+    for f in iot_esp32.bin $WWW bootloader/bootloader.bin partition_table/partition-table.bin flasher_args.json; do
         "$CE" cp "$FW:$B/$f" "$OUT/$(basename "$f")"
     done
     echo "Firmware for $CHIP is in $OUT/ (flash with esptool using flasher_args.json)"

@@ -7,6 +7,7 @@
 #     full   bootloader + partition table + app + www   first flash of a board
 #     app    the firmware ("core" and web server)       code changes only
 #     www    the UI, the schema and the default files   UI or schema changes
+#            (on the esp32s3 "app" and "www" both write firmware and UI)
 #     erase  wipe the whole flash (also the saved settings), then run "full"
 #
 # Settings live in their own partition, so "app" and "www" keep them; "full"
@@ -50,10 +51,21 @@ PY
 }
 
 pair() { printf '%s %s ' "$(offset_of "$1")" "$DIST/$1"; }
+# Two firmware slots (ESP32-S3): USB always writes the first, so it also writes
+# the record of which slot boots, and firmware and UI together.
+if [ -f "$DIST/ota_data_initial.bin" ]; then
+    APP="$(pair ota_data_initial.bin)$(pair iot_esp32.bin)$(pair www_0.bin)"
+    WWW=$APP
+else
+    APP="$(pair iot_esp32.bin)"
+    WWW="$(pair www.bin)"
+fi
 case $WHAT in
-    full)  FILES="$(pair bootloader.bin)$(pair partition-table.bin)$(pair iot_esp32.bin)$(pair www.bin)" ;;
-    app)   FILES="$(pair iot_esp32.bin)" ;;
-    www)   FILES="$(pair www.bin)" ;;
+    full)
+        FILES="$(pair bootloader.bin)$(pair partition-table.bin)$APP"
+        [ -f "$DIST/ota_data_initial.bin" ] || FILES="$FILES$(pair www.bin)" ;;
+    app)   FILES=$APP ;;
+    www)   FILES=$WWW ;;
     erase) esptool --chip "$CHIP" --port "$PORT" --baud "$BAUD" erase-flash
            exec "$0" "$CHIP" full ;;
     *) echo "what: full | app | www | erase" >&2; exit 2 ;;

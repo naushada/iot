@@ -66,7 +66,7 @@ idf_component_register(
         ${APPS_DIR}/inc ${APPS_DIR}/3rdparty/json/single_include
     REQUIRES
         lua mbedtls esp_wifi esp_netif esp_event nvs_flash spiffs lwip
-        esp_system esp_app_format pthread heap)
+        esp_system esp_app_format app_update pthread heap)
 
 # The shared LwM2M sources include "coap_adapter.hpp" and "dtls_adapter.hpp";
 # compat.h stands in for both (core/compat/compat.h).

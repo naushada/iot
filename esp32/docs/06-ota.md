@@ -8,8 +8,7 @@ The existing path is used: upload in the cloud UI, push by LwM2M Object 5.
 
 1. `manifest.json` first: `{"chip":"esp32s3","board":"<name>","version":"1.0.0"}`
 2. `firmware.bin`
-
-The web UI assets are inside `firmware.bin`.
+3. `www.bin`, the web UI and the schema, written to the slot's own partition.
 
 ## Flow
 
@@ -17,7 +16,8 @@ The web UI assets are inside `firmware.bin`.
    `http://<cloud>/firmware/<file>?sha256=<hex>&version=<v>` and executes `/5/0/2`.
 2. The device downloads, resuming after a drop.
 3. It checks `manifest.json` (chip and board) before writing anything.
-4. It writes `firmware.bin` to the unused slot while hashing the whole tar.
+4. It writes `firmware.bin` and `www.bin` to the unused slot and its UI
+   partition while hashing the whole tar.
 5. Only if the hash matches does it select that slot and restart.
 6. The new image confirms itself after it registers with the cloud. Otherwise the
    bootloader returns to the old one.
@@ -40,6 +40,21 @@ The web UI assets are inside `firmware.bin`.
 - The download is plain HTTP. The hash arrives over DTLS and protects integrity.
   Secure boot and flash encryption are not in version 1.
 
-## Partitions (16 MB)
+## Upload over the local network
 
-NVS, OTA data, two 4 MB application slots; the rest is unused for now.
+The same package can be uploaded from the device's Software page.
+
+- Admin only, over HTTPS only, and refused while the password is the default.
+- Packages are not signed in version 1: whoever may upload may install anything.
+- The image is confirmed once the device has joined a network and served the
+  web UI. A cloud-pushed image still has to register.
+
+## Partitions (16 MB, ESP32-S3)
+
+`ports/esp32/partitions_s3.csv`: NVS, OTA data, two 4 MB application slots, a
+2 MB UI partition for each, and the settings. The rest is unused. The ESP32
+DevKit (4 MB) has one slot and no OTA.
+
+The bootloader rolls back an image that does not confirm itself. Moving a board
+from the 4 MB layout takes one USB flash, and its settings move from `0x290000`
+to `0xc20000` (13).
