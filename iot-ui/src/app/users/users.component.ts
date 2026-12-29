@@ -34,7 +34,10 @@ import { environment } from '../../environments/environment';
             </button>
           </div>
         </div>
-        <p class="hint">Existing ID updates that user's password &amp; access. The built-in <code>admin</code> can't be created or deleted here.</p>
+        <p class="hint">Existing ID updates that user's password &amp; access.
+          <span *ngIf="esp32">Enter <code>admin</code> to change the built-in admin's password.</span>
+          <span *ngIf="!esp32">The built-in <code>admin</code> can't be created or deleted here.</span>
+        </p>
 
         <!-- User list -->
         <clr-datagrid [clrDgLoading]="loading" style="margin-top:20px;">
@@ -76,6 +79,7 @@ export class UsersComponent implements OnInit {
   newPassword = '';
   newAccess = 'Viewer';
   // Engineer exists on the ESP32 device only.
+  readonly esp32 = environment.device === 'esp32';
   accessLevels = environment.device === 'esp32' ? ['Admin', 'Engineer', 'Viewer'] : ['Admin', 'Viewer'];
   loading = false;
   saving = false;

@@ -164,6 +164,8 @@ Result PackageInstaller::Data(std::string_view data) {
                  entry_ == Entry::kFirmware ? Part::kFirmware : Part::kWeb,
                  data)) {
     return Result::kWriteFailed;
+  } else {
+    written_ += data.size();
   }
   remaining_ -= data.size();
   return remaining_ == 0 ? EndEntry() : Result::kOk;

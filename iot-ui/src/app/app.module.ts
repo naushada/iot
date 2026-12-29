@@ -46,6 +46,7 @@ import { LogViewerComponent } from './log-level/log-viewer.component';
 import { ToastComponent } from './common/toast/toast.component';
 import { UsersComponent } from './users/users.component';
 import { SoftwareUpdateComponent } from './software-update/software-update.component';
+import { FirmwareComponent } from './firmware/firmware.component';
 import { HttpConfigComponent } from './http-config/http-config.component';
 import { ContainersComponent } from './containers/containers.component';
 import { ShellComponent } from './shell/shell.component';
@@ -74,7 +75,7 @@ import { DsDebugDirective } from '../common/ds-debug.directive';
     Lwm2mSubmenuComponent, Lwm2mConfigComponent,
     ServicesSubmenuComponent, ServicesListComponent,
     LogLevelComponent, LogViewerComponent, ToastComponent,
-    UsersComponent, SoftwareUpdateComponent, HttpConfigComponent,
+    UsersComponent, SoftwareUpdateComponent, FirmwareComponent, HttpConfigComponent,
     ContainersComponent,
     ShellComponent,
     AdvancedSubmenuComponent, AdvancedComponent,

@@ -160,7 +160,8 @@
       <app-users *ngIf="selectedMenu==='users'"></app-users>
 
       <!-- Software Update -->
-      <app-software-update *ngIf="selectedMenu==='software'"></app-software-update>
+      <app-software-update *ngIf="selectedMenu==='software' && !esp32"></app-software-update>
+      <app-firmware *ngIf="selectedMenu==='software' && esp32"></app-firmware>
 
       <!-- Containers (single-container runtime; Admin-only) -->
       <app-containers *ngIf="selectedMenu==='containers' && isAdmin"></app-containers>

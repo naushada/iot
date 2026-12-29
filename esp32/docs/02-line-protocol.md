@@ -31,10 +31,19 @@ taken from the web session. The version is the first path segment.
 | `POST /v1/watch` | body: list of keys or containers; adds them, sends their values, then changes |
 | `DELETE /v1/watch` | body: list of paths to stop; no body stops everything |
 | `POST /v1/actions/<name>` | `reboot`, `factory-reset`, `wifi-scan` |
+| `POST /v1/actions/ui-served` | sent by the web side once it has served the UI; keeps a newly updated image |
+| `GET /v1/update` | firmware version and slots |
+| `POST /v1/update` | one piece of an update package: `{"offset":n,"last":false,"data":"<base64>","upload":"<id>"}`; admin only, not with the default password. 409 carries `"expected"` |
 | `GET /v1/log` | recent log lines, `{"text":..}` |
 | `GET /v1/users` | accounts without hashes |
 | `POST /v1/users` | create or update one: `{"id":..,"password":..,"access":..}`; admin only |
 | `DELETE /v1/users/<id>` | remove one; admin only |
+
+Firmware goes in pieces of at most 8 KB (before base64), one at a time, each
+after the reply to the one before. Offset 0 starts again.
+
+A request is one line, so it can be longer than 512 bytes (up to the 16 KB body
+limit); the core does not yet join `PART` lines in requests.
 
 ## Status codes
 

@@ -47,6 +47,7 @@ add_library(core STATIC
     core/net/routing_view.cc
     core/net/uplink.cc
     core/ota/update_package.cc
+    core/ota/update_service.cc
     ${SHARED_SOURCES})
 target_include_directories(core PUBLIC
     core/app core/compat core/config core/lwm2m core/mdns core/net

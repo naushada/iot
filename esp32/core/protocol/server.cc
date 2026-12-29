@@ -1,5 +1,8 @@
 #include "server.h"
 
+#include <mbedtls/base64.h>
+
+#include <chrono>
 #include <mutex>
 #include <set>
 #include <string>
@@ -11,6 +14,10 @@
 
 namespace iot {
 namespace {
+
+constexpr char kUpdatedKey[] = "update.last.time";
+// 2025-01-01: any earlier time means the clock has not been set.
+constexpr std::chrono::seconds kClockSet{1735689600};
 
 constexpr char kConfig[] = "/v1/config";
 constexpr char kState[] = "/v1/state";
@@ -70,6 +77,59 @@ void ProtocolServer::Handle(const std::string& text) {
   Dispatch(request);
 }
 
+void ProtocolServer::Update(const Request& request) {
+  if (updater_ == nullptr) {
+    return Reply(request, {404, "not available on this device"});
+  }
+  if (request.method == "GET") {
+    ota::Answer info = updater_->Info();
+    info.body["updated_at"] = config_->Value(kUpdatedKey);
+    return Reply(request, info.status, info.body);
+  }
+  if (request.method != "POST") return Reply(request, {404, "unknown path"});
+  if (request.role < Role::kAdmin) return Reply(request, {403, "admin only"});
+  if (users::Verify(*config_, "admin", "admin") != Role::kNone) {
+    return Reply(
+        request,
+        {403,
+         "change the default admin password first (Users page, user admin)"});
+  }
+  const auto& body = request.body;
+  if (!body.is_object() || !body.contains("offset") ||
+      !body["offset"].is_number_unsigned() || !body.contains("last") ||
+      !body["last"].is_boolean() || !body.contains("data") ||
+      !body["data"].is_string()) {
+    return Reply(request, {400, "offset, last and data required"});
+  }
+  const auto& text = body["data"].get_ref<const std::string&>();
+  std::string data(text.size() / 4 * 3 + 3, '\0');
+  std::size_t size = 0;
+  if (mbedtls_base64_decode(reinterpret_cast<unsigned char*>(data.data()),
+                            data.size(), &size,
+                            reinterpret_cast<const unsigned char*>(text.data()),
+                            text.size()) != 0) {
+    return Reply(request, {400, "data is not base64"});
+  }
+  data.resize(size);
+  const ota::Answer answer = updater_->Chunk(
+      body["offset"].get<std::size_t>(), body["last"].get<bool>(), data,
+      body.contains("size") && body["size"].is_number_unsigned()
+          ? body["size"].get<std::size_t>()
+          : 0,
+      "upload",
+      body.contains("upload") && body["upload"].is_string()
+          ? body["upload"].get<std::string>()
+          : std::string());
+  if (answer.status == 200 && answer.body.contains("version")) {  // Installed.
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch());
+    // A clock that was never set reads as 1970: better no time than that.
+    config_->Set({{kUpdatedKey, now > kClockSet ? now.count() : 0}},
+                 Role::kAdmin);
+  }
+  Reply(request, answer.status, answer.body);
+}
+
 void ProtocolServer::Dispatch(const Request& request) {
   const std::string& method = request.method;
   const std::string& path = request.path;
@@ -105,6 +165,11 @@ void ProtocolServer::Dispatch(const Request& request) {
     if (request.role < needed) return Reply(request, {403, "not allowed"});
     Reply(request, 202, {{"accepted", true}});
     return action_(reboot ? "reboot" : "factory-reset");
+  }
+  if (path == "/v1/update") return Update(request);
+  if (path == "/v1/actions/ui-served" && method == "POST") {
+    Reply(request, 202, {{"accepted", true}});
+    return action_("ui-served");
   }
   if (path == "/v1/actions/wifi-scan") {
     if (method != "POST") return Reply(request, {404, "unknown path"});

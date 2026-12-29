@@ -31,9 +31,12 @@ fi
 if [ "$1" = esp32 ]; then
     CHIP=${2:-esp32}
     case "$CHIP" in esp32|esp32s3) ;; *) echo "chip: esp32 or esp32s3" >&2; exit 2 ;; esac
+    VERSION=$(sh esp32/scripts/version.sh)
+    echo "Version $VERSION"
     # Optional bring-up Wi-Fi, kept out of the repo: IOT_WIFI_SSID, IOT_WIFI_PASSWORD.
     "$CE" build -f esp32/Dockerfile.idf --target firmware -t "localhost/iot-esp32-fw-$CHIP:dev" \
         --build-arg CHIP="$CHIP" \
+        --build-arg IOT_BUILD_ID="$VERSION" \
         --build-arg IOT_WIFI_SSID="${IOT_WIFI_SSID:-}" \
         --build-arg IOT_WIFI_PASSWORD="${IOT_WIFI_PASSWORD:-}" .
     OUT="esp32/dist/$CHIP"
@@ -53,7 +56,7 @@ if [ "$1" = esp32 ]; then
     done
     # The update package (docs/06-ota.md), for the chip that has two slots.
     if [ "$CHIP" = esp32s3 ]; then
-        python3 esp32/scripts/package.py "$OUT"
+        python3 esp32/scripts/package.py "$OUT" "$VERSION"
     fi
     echo "Firmware for $CHIP is in $OUT/ (flash with esptool using flasher_args.json)"
     exit

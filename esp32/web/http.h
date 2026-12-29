@@ -18,6 +18,7 @@ struct Request {
   std::string cookie;                        ///< Cookie header value.
   /// Request body.
   std::string body;
+  bool secure{false};  ///< Came over HTTPS.
 };
 
 /// @brief One response.

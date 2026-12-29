@@ -4,14 +4,22 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "api.h"
+#include "config_service.h"
+#include "core_link.h"
+#include "data_store.h"
+#include "server.h"
 #include "update_package.h"
+#include "update_service.h"
 
 namespace {
 
@@ -145,6 +153,138 @@ TEST(Ota, RefusesAWrongHashTooBigAnImageAndAFailingFlash) {
   broken.fail_write = true;
   EXPECT_EQ(Install(&broken, Package()), Result::kWriteFailed);
   EXPECT_FALSE(broken.selected);
+}
+
+TEST(Ota, UploadInPieces) {
+  FakeSlot slot;
+  iot::ota::UpdateService updates(&slot, {"esp32s3", "b"}, "1.0.0", [] {
+    return iot::ota::SlotStatus{"ota_0", "", false, false};
+  });
+  const std::string package = Package();
+  const std::string_view all = package;
+  EXPECT_EQ(updates.Chunk(512, false, all.substr(512, 10)).status, 409);
+  EXPECT_EQ(updates.Chunk(0, false, all.substr(0, 1000)).status, 200);
+  const auto skipped = updates.Chunk(2000, false, all.substr(2000, 10));
+  EXPECT_EQ(skipped.status, 409);
+  EXPECT_EQ(skipped.body["expected"], 1000);
+  const auto done = updates.Chunk(1000, true, all.substr(1000));
+  EXPECT_EQ(done.status, 200);
+  EXPECT_EQ(done.body["version"], "1.2.0");
+  const auto progress = updates.Info().body["progress"];
+  EXPECT_EQ(progress["stage"], "installed");
+  EXPECT_EQ(progress["received"], package.size());
+  EXPECT_EQ(progress["written"], done.body["written"]);
+  EXPECT_GT(progress["written"], 0);
+  EXPECT_TRUE(slot.selected);
+  EXPECT_EQ(updates.Info().body["installed"], true);
+  // Nothing more until the restart.
+  EXPECT_EQ(updates.Chunk(0, false, all.substr(0, 10)).status, 409);
+}
+
+TEST(Ota, UploadRefused) {
+  FakeSlot slot;
+  iot::ota::UpdateService updates(&slot, {"esp32", "b"}, "1.0.0",
+                                  [] { return iot::ota::SlotStatus{}; });
+  const auto answer = updates.Chunk(0, true, Package());
+  EXPECT_EQ(answer.status, 400);
+  EXPECT_EQ(answer.body["error"], "package is for another board");
+  EXPECT_FALSE(slot.selected);
+}
+
+// The whole path: browser request, web API, line protocol, core, slot.
+TEST(Ota, ThroughTheLineProtocol) {
+  iot::DataStore store;
+  const std::string saved = testing::TempDir() + "ota_config.lua";
+  static_cast<void>(std::remove(saved.c_str()));
+  iot::ConfigService config(&store, saved);
+  ASSERT_TRUE(config.Load(SCHEMA_PATH));
+  std::deque<std::string> lines;
+  iot::ProtocolServer server(
+      &config, &store,
+      [&lines](const std::string& line) { lines.push_back(line); },
+      [](const std::string& /*action*/) {});
+  FakeSlot slot;
+  iot::ota::UpdateService updates(&slot, {"esp32s3", "b"}, "1.0.0", [] {
+    return iot::ota::SlotStatus{"ota_0", "", false, false};
+  });
+  server.SetUpdater(&updates);
+  iot::web::CoreLink link(
+      [&server](const std::string& line) { server.Handle(line); },
+      [&lines](std::chrono::milliseconds /*timeout*/) {
+        std::optional<std::string> line;
+        if (!lines.empty()) {
+          line = lines.front();
+          lines.pop_front();
+        }
+        return line;
+      });
+  iot::web::Api api(&link, [] { return std::string("token"); });
+
+  const auto now = std::chrono::steady_clock::now();
+  const auto send = [&api, now](const iot::web::Request& request) {
+    return api.Handle(request, now).response.value_or(iot::web::Response{});
+  };
+  iot::web::Request login{"POST", "/api/v1/auth/login", {}, "", ""};
+  login.body = R"({"id":"admin","password":"admin"})";
+  const auto session = send(login).set_cookie;
+  const std::string cookie = session.substr(0, session.find(';'));
+
+  const std::string package = Package();
+  iot::web::Request upload{"POST",
+                           "/api/v1/update",
+                           {{"offset", "0"}, {"last", "1"}},
+                           cookie,
+                           package};
+  EXPECT_EQ(send(upload).status, 403);  // Not HTTPS.
+  upload.secure = true;
+  const auto unchanged = send(upload);
+  EXPECT_EQ(unchanged.status, 403);
+  EXPECT_NE(unchanged.body.find("default admin password"), std::string::npos);
+  // Any front end gets the same answer from the core.
+  EXPECT_EQ(link.Call("POST", "/v1/update", "engineer").status, 403);
+  EXPECT_FALSE(slot.selected);
+
+  // SHA-256 of "s3cret".
+  ASSERT_EQ(config
+                .Set({{"auth.users.admin.password.hash",
+                       "1ec1c26b50d5d3c58d9583181af8076655fe00756bf7285940ba367"
+                       "0f99fcba0"}},
+                     iot::Role::kAdmin)
+                .status,
+            202);
+  const auto done = send(upload);
+  EXPECT_EQ(done.status, 200) << done.body;
+  EXPECT_TRUE(slot.selected);
+  EXPECT_EQ(slot.images[Part::kFirmware], std::string(1300, 'f'));
+  EXPECT_GT(link.Call("GET", "/v1/update", "viewer").body["updated_at"], 0);
+}
+
+TEST(Ota, OneUpdateAtATime) {
+  FakeSlot slot;
+  iot::ota::UpdateService updates(&slot, {"esp32s3", "b"}, "1.0.0",
+                                  [] { return iot::ota::SlotStatus{}; });
+  std::chrono::steady_clock::time_point now{};
+  updates.SetClock([&now] { return now; });
+  const std::string package = Package();
+  const std::string_view all = package;
+  const auto send = [&](const std::string& source, const std::string& id,
+                        std::size_t offset) {
+    return updates.Chunk(offset, false, all.substr(offset, 1000), all.size(),
+                         source, id);
+  };
+  EXPECT_EQ(send("upload", "a", 0).status, 200);
+  for (const auto& other : {send("upload", "b", 0), send("upload", "b", 1000),
+                            send("lwm2m", "a", 0)}) {
+    EXPECT_EQ(other.status, 409);
+    EXPECT_EQ(other.body["error"], "another update is in progress");
+    EXPECT_EQ(other.body["expected"], 0);
+  }
+  EXPECT_EQ(send("upload", "a", 1000).status, 200);  // Not disturbed.
+
+  now += iot::ota::UpdateService::kIdleLimit;
+  EXPECT_EQ(updates.Info().body["progress"]["stage"], "stalled");
+  EXPECT_EQ(send("lwm2m", "uri", 0).status, 200);
+  EXPECT_EQ(send("upload", "a", 2000).status, 409);
 }
 
 // Checks a package built by esp32/build.sh: IOT_OTA_PACKAGE names it.

@@ -50,6 +50,23 @@ is selected only after the whole package has checked out.
 The same package can be uploaded from the device's Software page.
 
 - Admin only, over HTTPS only, and refused while the password is the default.
+- The page sends the package to `/api/v1/update` in 32 KB pieces. The web task
+  passes them to the core over the line protocol (`POST /v1/update`), and the
+  core checks the user and writes the flash, so any front end gets the same
+  rules.
+- Progress comes from the core (`GET /v1/update`, "progress"): source, stage,
+  package size, bytes received and bytes written to flash. The page draws it
+  for any source.
+- The core saves when an update was installed (`update.last.time`), if the
+  clock has been set from the network.
+- One update at a time. Each upload has an ID; while one is under way every
+  other sender, from any source, gets "another update is in progress". After
+  60 s without a piece it can be replaced. LwM2M reports the refusal in its
+  Update Result.
+- LwM2M (step 4): the download feeds the same service, so the same progress
+  applies. Object 5 reports state and result but no progress, so a vendor
+  object will carry size, received and written.
+- A new image that serves nothing within 10 minutes is rolled back.
 - Packages are not signed in version 1: whoever may upload may install anything.
 - The image is confirmed once the device has joined a network and served the
   web UI. A cloud-pushed image still has to register.
@@ -63,3 +80,5 @@ DevKit (4 MB) has one slot and no OTA.
 The bootloader rolls back an image that does not confirm itself. Moving a board
 from the 4 MB layout takes one USB flash, and its settings move from `0x290000`
 to `0xc20000` (13).
+
+Version numbers and how to cut a build: [19-release.md](19-release.md).

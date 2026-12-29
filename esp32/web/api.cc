@@ -1,5 +1,7 @@
 #include "api.h"
 
+#include <mbedtls/base64.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -62,6 +64,10 @@ nlohmann::json ValueOf(const std::map<std::string, nlohmann::json>& events,
   }
   return found->second["value"];
 }
+
+// Firmware bytes per message to the core: as base64 it stays under the
+// protocol's 16 KB limit.
+constexpr std::size_t kUpdatePiece = std::size_t{8} * 1024;
 
 int PollSeconds(const Request& request) {
   const auto found = request.query.find("timeout");
@@ -259,6 +265,55 @@ void Api::StartWatch(const std::string& role) {
                   .status == 200;
 }
 
+// Passes firmware on to the core, which decides and writes it.
+Response Api::Update(const Request& request, const std::string& role) {
+  if (request.method == "GET") {
+    Reply reply = link_->Call("GET", "/v1/update", role);
+    if (reply.status != 200) return Plain(reply);
+    reply.body["ok"] = true;
+    return Json(reply.body);
+  }
+  if (request.method != "POST") return Error(404, "unknown path");
+  if (!request.secure) return Error(403, "firmware upload needs HTTPS");
+  const auto value = [&request](const char* key) {
+    const auto found = request.query.find(key);
+    return found == request.query.end() ? std::string() : found->second;
+  };
+  const std::size_t offset = std::strtoul(value("offset").c_str(), nullptr, 10);
+  const bool last = value("last") == "1";
+  const std::size_t total = std::strtoul(value("size").c_str(), nullptr, 10);
+  const std::string_view data = request.body;
+  Reply reply;
+  std::size_t sent = 0;
+  do {
+    const std::string_view piece = data.substr(sent, kUpdatePiece);
+    std::string text(((piece.size() + 2) / 3 * 4) + 1, '\0');
+    std::size_t size = 0;
+    mbedtls_base64_encode(
+        reinterpret_cast<unsigned char*>(text.data()), text.size(), &size,
+        reinterpret_cast<const unsigned char*>(piece.data()), piece.size());
+    text.resize(size);
+    sent += piece.size();
+    reply = link_->Call("POST", "/v1/update", role,
+                        {{"offset", offset + sent - piece.size()},
+                         {"last", last && sent == data.size()},
+                         {"data", text},
+                         {"size", total},
+                         {"upload", value("id")}});
+  } while (reply.status == 200 && sent < data.size());
+  if (reply.status == 409) {  // The page resumes from where the core is.
+    Response response =
+        Json({{"ok", false},
+              {"err", reply.body.value("error", "upload out of step")},
+              {"expected", reply.body.value("expected", 0)}});
+    response.status = 409;
+    return response;
+  }
+  if (reply.status != 200) return Plain(reply);
+  reply.body["ok"] = true;
+  return Json(reply.body);
+}
+
 Outcome Api::Handle(const Request& request, TimePoint now) {
   StatAdd("http.requests");
   const std::string& path = request.path;
@@ -306,6 +361,7 @@ Outcome Api::Handle(const Request& request, TimePoint now) {
     return {DbSet(request, role), {}};
   }
   if (path == "/api/v1/users") return {Users(request, role), {}};
+  if (path == "/api/v1/update") return {Update(request, role), {}};
   if (path == "/api/v1/log" && method == "GET") {
     const Reply reply = link_->Call("GET", "/v1/log", role);
     if (reply.status != 200) return {Plain(reply), {}};
