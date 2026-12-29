@@ -3,10 +3,10 @@
 // UI) as two tasks joined by line queues (docs/01, docs/12).
 #include <esp_event.h>
 #include <esp_heap_caps.h>
-#include <esp_ota_ops.h>
 #include <esp_log.h>
 #include <esp_mac.h>
 #include <esp_netif.h>
+#include <esp_ota_ops.h>
 #include <esp_pthread.h>
 #include <esp_random.h>
 #include <esp_spiffs.h>

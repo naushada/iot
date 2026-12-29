@@ -46,10 +46,11 @@ add_library(core STATIC
     core/net/mbedtls_channel.cc
     core/net/routing_view.cc
     core/net/uplink.cc
+    core/ota/update_package.cc
     ${SHARED_SOURCES})
 target_include_directories(core PUBLIC
     core/app core/compat core/config core/lwm2m core/mdns core/net
-    core/protocol
+    core/ota core/protocol
     core/store hal web
     ${APPS}/inc ${APPS}/3rdparty/json/single_include)
 target_compile_options(core PUBLIC
@@ -84,6 +85,7 @@ add_executable(core_test
     test/firewall_test.cc
     test/https_test.cc
     test/mdns_test.cc
+    test/ota_test.cc
     test/radio_settings_test.cc
     test/routing_view_test.cc
     test/stats_test.cc

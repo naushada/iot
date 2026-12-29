@@ -51,6 +51,10 @@ if [ "$1" = esp32 ]; then
     for f in iot_esp32.bin $WWW bootloader/bootloader.bin partition_table/partition-table.bin flasher_args.json; do
         "$CE" cp "$FW:$B/$f" "$OUT/$(basename "$f")"
     done
+    # The update package (docs/06-ota.md), for the chip that has two slots.
+    if [ "$CHIP" = esp32s3 ]; then
+        python3 esp32/scripts/package.py "$OUT"
+    fi
     echo "Firmware for $CHIP is in $OUT/ (flash with esptool using flasher_args.json)"
     exit
 fi

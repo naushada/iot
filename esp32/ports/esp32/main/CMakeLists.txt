@@ -30,6 +30,7 @@ idf_component_register(
         ${ESP32_DIR}/core/config/config_service.cc
         ${ESP32_DIR}/core/config/http_settings.cc
         ${ESP32_DIR}/core/config/radio_settings.cc
+        ${ESP32_DIR}/core/ota/update_package.cc
         ${ESP32_DIR}/core/config/lua_file.cc
         ${ESP32_DIR}/core/config/users.cc
         ${ESP32_DIR}/core/protocol/line.cc
@@ -60,7 +61,7 @@ idf_component_register(
         .
         ${ESP32_DIR}/core/app ${ESP32_DIR}/core/compat ${ESP32_DIR}/core/config
         ${ESP32_DIR}/core/lwm2m ${ESP32_DIR}/core/mdns ${ESP32_DIR}/core/net
-        ${ESP32_DIR}/core/protocol
+        ${ESP32_DIR}/core/protocol ${ESP32_DIR}/core/ota
         ${ESP32_DIR}/core/store ${ESP32_DIR}/hal ${ESP32_DIR}/web
         ${ESP32_DIR}/ports/posix
         ${APPS_DIR}/inc ${APPS_DIR}/3rdparty/json/single_include
