@@ -20,6 +20,7 @@
 #include "line_pipe.h"
 #include "log.h"
 #include "mbedtls_channel.h"
+#include "radio_settings.h"
 #include "responder.h"
 #include "runner_config.h"
 #include "server.h"
@@ -103,6 +104,7 @@ int main(int argc, char** argv) {
                                  {iot::Proto::kUdp, 5683},
                                  {iot::Proto::kUdp, 5684}});
   iot::SetHttpValidators(&config, true);
+  iot::SetRadioValidators(&config);
   config.SetValidator("iot.hostname", [](const nlohmann::json& value) {
     return iot::mdns::HostNameError(value.get<std::string>());
   });

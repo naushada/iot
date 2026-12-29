@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "radio_settings.h"
 #include "stats.h"
 
 namespace iot::esp32_port {
@@ -193,12 +194,17 @@ std::string DefaultName() {
   return name;
 }
 
+// wifi.ap.channel. Used by app_main before the tasks start, then by the core
+// task only.
+int g_channel = 0;
+
 wifi_config_t ApConfig(const std::string& name, const std::string& key) {
   wifi_config_t config = {};
   CopyText(name, config.ap.ssid, sizeof config.ap.ssid);
   config.ap.ssid_len = static_cast<std::uint8_t>(name.size());
   CopyText(key, config.ap.password, sizeof config.ap.password);
   config.ap.max_connection = 4;
+  config.ap.channel = static_cast<std::uint8_t>(g_channel);
   config.ap.authmode = WIFI_AUTH_WPA2_PSK;
   return config;
 }
@@ -374,6 +380,40 @@ void SetSetupPassword(const std::string& psk) {
   if (g_setup_up) {  // Its clients have to join again.
     StartAccessPoint(kSetupIp, DefaultName(), SetupPassword());
     ESP_LOGW(kTag, "setup access point password changed");
+  }
+}
+
+void SetRadio(const std::string& country, int tx_power_dbm, int ap_channel) {
+  static int power = 0;  // What the driver was last given.
+  static std::string country_given;
+  // With 802.11d on, the joined network's country counts while it is joined.
+  if (country != country_given &&
+      esp_wifi_set_country_code(country.c_str(), true) == ESP_OK) {
+    country_given = country;
+    power = 0;  // The country's radio data replaces the cap: set it again.
+    wifi_country_t now = {};
+    if (esp_wifi_get_country(&now) == ESP_OK && now.nchan > 0) {
+      ESP_LOGI(kTag, "country %s: channels %d to %d", country.c_str(),
+               now.schan, now.schan + now.nchan - 1);
+    }
+  }
+  // A saved channel may be beyond a country chosen later.
+  if (ap_channel > MaxApChannel(country)) ap_channel = 0;
+  // The driver counts in quarters of a dBm.
+  if (tx_power_dbm != power &&
+      esp_wifi_set_max_tx_power(static_cast<std::int8_t>(tx_power_dbm * 4)) ==
+          ESP_OK) {
+    power = tx_power_dbm;
+    ESP_LOGI(kTag, "transmit power at most %d dBm", power);
+  }
+  if (ap_channel == g_channel) return;
+  g_channel = ap_channel;
+  wifi_config_t config = {};
+  wifi_mode_t mode = WIFI_MODE_NULL;
+  if (esp_wifi_get_mode(&mode) == ESP_OK && mode == WIFI_MODE_APSTA &&
+      esp_wifi_get_config(WIFI_IF_AP, &config) == ESP_OK) {
+    config.ap.channel = static_cast<std::uint8_t>(g_channel);
+    esp_wifi_set_config(WIFI_IF_AP, &config);
   }
 }
 

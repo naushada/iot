@@ -41,6 +41,7 @@
 #include "mbedtls_channel.h"
 #include "mdns_server.h"
 #include "netif_uplink.h"
+#include "radio_settings.h"
 #include "responder.h"
 #include "router.h"
 #include "routing_view.h"
@@ -313,6 +314,9 @@ void RunCore(Device* device) {
     access_point.ssid = text("wifi.ap.ssid");
     access_point.psk = text("wifi.ap.psk");
     iot::esp32_port::SetSetupPassword(access_point.psk);
+    const auto radio = iot::ReadRadioSettings(device->config);
+    iot::esp32_port::SetRadio(radio.country, radio.tx_power_dbm,
+                              radio.ap_channel);
     iot::esp32_port::ApplyRouter(
         device->config.Value("services.net.router.enable") == true,
         access_point, device->firewall.Forwards());
@@ -462,6 +466,7 @@ extern "C" void app_main() {
 #else
   iot::SetHttpValidators(&device.config, false);
 #endif
+  iot::SetRadioValidators(&device.config);
   device.config.SetValidator("iot.hostname", [](const nlohmann::json& value) {
     return iot::mdns::HostNameError(value.get<std::string>());
   });

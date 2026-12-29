@@ -101,6 +101,15 @@ that is not private (10/8, 172.16/12, 192.168/16), is a network or broadcast
 address, or overlaps the uplink's /24 is refused: the access point stays down and
 the reason is logged.
 
+**Radio.** `wifi.country` (admin, default `01`, world safe mode) is passed to
+the driver, which applies that country's limits; channels 1 to 13 are offered
+except for `01`, `CA`, `MX`, `TW` and `US` (1 to 11). The driver also follows
+the country a joined network advertises. `wifi.tx.power` (admin, 2 to 20 dBm, default 20) caps the
+transmit power. There is one radio, so it covers the access point and the
+uplink. `wifi.ap.channel` (admin, 0 = automatic, else 1 to 13) sets the access
+point's channel while the station is not joined; a joined station's channel
+takes precedence. Both apply at once, from the LAN page's Radio section.
+
 **Seeing the connections.** lwIP keeps its NAT table in a `static` array with no
 accessor, so the firmware keeps its own table of client flows in the IPv4 input
 hook (64 entries; protocol, client, destination, packets, bytes, last packet).

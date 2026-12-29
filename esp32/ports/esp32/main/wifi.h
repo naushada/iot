@@ -76,6 +76,15 @@ struct AccessPointConfig {
 /// @param config Name, key and address of the access point; used when on.
 void SetAccessPoint(bool on, const AccessPointConfig& config);
 
+/// @brief Sets the country, the transmit power and the access point's channel.
+/// Call after
+/// StartWifi() and again periodically; only a change is applied. A new channel
+/// restarts a running access point, and counts once the station is not joined.
+/// @param country Driver country code; a joined network's own takes precedence.
+/// @param tx_power_dbm Highest power, 2 to 20, for both interfaces.
+/// @param ap_channel 1 to 11, or 0 to leave it to the stack.
+void SetRadio(const std::string& country, int tx_power_dbm, int ap_channel);
+
 /// @brief For an image with a built-in network: starts the setup access point
 /// after 60 s without any network, and stops it once connected and unused.
 /// Call periodically; does nothing in router mode.
