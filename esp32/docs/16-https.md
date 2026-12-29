@@ -104,15 +104,16 @@ The S3 has little room left until the 16 MB layout arrives.
 The whole path was run in the Linux emulation: the UI over HTTPS, the redirect,
 the refused plain login, the `Secure` cookie and 20 parallel requests.
 
-### ESP32-S3: not yet measured
+### ESP32-S3: measured 2026-12-29
 
 The firmware enables PSRAM and lets mbedTLS allocate from it
 (`sdkconfig.defaults.esp32s3`). The setting is for **octal** PSRAM, as on the
 ESP32-S3-WROOM-1-N16R8; a quad (R2) module needs `CONFIG_SPIRAM_MODE_QUAD`. A
 board whose PSRAM does not start still boots, with far less room for sessions.
 
-To do on the board: confirm PSRAM starts, then record free heap with 0 to 8
-sessions, internal RAM low-water mark, and handshake times.
+On an N16R8 board PSRAM starts, and each open session takes about 24 KB of a
+heap of over 8 MB; all 8 sessions fit. The figures, and what was not measured,
+are in [18](18-s3-bringup.md).
 
 The hardware for a prototype needs PSRAM. External flash does not help here:
 the shortage is RAM.
