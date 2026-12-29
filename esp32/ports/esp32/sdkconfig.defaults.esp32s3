@@ -1,6 +1,11 @@
 CONFIG_IDF_TARGET="esp32s3"
-# Flash 4 MB until the ordered board is known; 16 MB layout comes with M4.
-CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# 16 MB flash with two firmware slots (docs/06-ota.md).
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_s3.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions_s3.csv"
+# A new image that does not confirm itself is replaced by the old one at the
+# next start. The bootloader is only written over USB, so this is on from now.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 # PSRAM, for the HTTPS sessions (docs/16-https.md). Octal is what the N16R8
 # module has; a quad (R2) module needs CONFIG_SPIRAM_MODE_QUAD instead. A board
 # without working PSRAM still boots.

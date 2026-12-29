@@ -3,6 +3,7 @@
 // UI) as two tasks joined by line queues (docs/01, docs/12).
 #include <esp_event.h>
 #include <esp_heap_caps.h>
+#include <esp_ota_ops.h>
 #include <esp_log.h>
 #include <esp_mac.h>
 #include <esp_netif.h>
@@ -95,6 +96,18 @@ bool Mount(const char* label, const char* path) {
   conf.max_files = 8;
   conf.format_if_mount_failed = true;
   return esp_vfs_spiffs_register(&conf) == ESP_OK;
+}
+
+// The UI's partition. The ESP32-S3 has one for each firmware slot, so that an
+// update or a rollback changes both together.
+const char* WwwPartition() {
+#if CONFIG_IDF_TARGET_ESP32S3
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  return running->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_1 ? "www_1"
+                                                             : "www_0";
+#else
+  return "www";
+#endif
 }
 
 std::string RandomToken() {
@@ -449,7 +462,7 @@ extern "C" void app_main() {
   }
   esp_netif_init();
   esp_event_loop_create_default();
-  if (!Mount("config", "/data") || !Mount("www", "/www")) {
+  if (!Mount("config", "/data") || !Mount(WwwPartition(), "/www")) {
     ESP_LOGE(kTag, "cannot mount flash storage");
   }
   ESP_LOGI(kTag, "free heap at start: %u bytes",

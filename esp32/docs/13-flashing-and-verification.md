@@ -94,3 +94,16 @@ README. The keys are fixed test values, never used on a real device.
 The device also keeps a rolling log of its own (Logs page, or
 `GET /api/v1/log`): configuration changes, each connection step with the free
 heap, firewall and router events. It holds no keys.
+
+## Moving an ESP32-S3 to the 16 MB layout
+
+Once, for a board flashed before #617. This keeps the settings; NVS does not
+move.
+
+```
+esptool --port <port> read-flash 0x290000 0x20000 settings.bin
+esp32/flash.sh esp32s3 full
+esptool --port <port> write-flash 0xc20000 settings.bin
+```
+
+`settings.bin` holds Wi-Fi passwords and users: delete it afterwards.
