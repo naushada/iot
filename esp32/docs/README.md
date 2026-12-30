@@ -75,6 +75,8 @@ these specs until we agree.
 | [17-mdns.md](17-mdns.md) | reaching the device by name, iot.hostname |
 | [18-s3-bringup.md](18-s3-bringup.md) | first run on an ESP32-S3: steps, boot log, HTTPS measurements |
 | [19-release.md](19-release.md) | version numbers, building and releasing a firmware |
+| [20-remote-ui-access.md](20-remote-ui-access.md) | proposal: opening the device UI from the cloud, two options |
+| [21-remote-ui-relay-spec.md](21-remote-ui-relay-spec.md) | the on-demand relay: flow, decisions, phases |
 
 ## Decided
 

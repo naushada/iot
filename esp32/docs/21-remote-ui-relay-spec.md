@@ -1,0 +1,174 @@
+# 21. Remote UI relay: build spec
+
+Status: **agreed design (on demand), not built.** 2026-12-30. Background and the
+rejected VPN option: [20](20-remote-ui-access.md). ESP32-S3 only.
+
+## Flow
+
+```
+browser -> iot-httpd /dev/<ep>/ -> iot-relayd <-- WebSocket over TLS -- board
+                                      |
+                              ds: cloud.relay.wanted
+                                      |
+                              DM server -- Execute /33001/0/0 (DTLS) --> board
+```
+
+1. `/dev/<ep>/` for a relay device goes to `iot-relayd` instead of a tunnel IP.
+2. With no board connected, relayd adds `{endpoint, token, expires}` to
+   `cloud.relay.wanted` and answers a "waiting for device" page that reloads.
+3. The DM server executes `/33001/0/0` with the token, when the board is
+   registered. An offline board gets it on its next registration.
+4. The board connects to `wss://<cloud host>/relay/v1`, sending its endpoint
+   and the token. The host is the one in its DM URI.
+5. relayd passes browser requests down and replies back, matched by an id.
+6. After 5 minutes without a browser request, relayd closes the connection.
+
+## Components
+
+Solid lines carry data. Dotted lines are the data store.
+
+```mermaid
+flowchart LR
+    B["Operator's browser"]
+    subgraph cloud["Cloud"]
+        C["Caddy :443"]
+        H["iot-httpd<br/>login, /dev/{ep}/ proxy"]
+        R["iot-relayd (new)<br/>queue, tokens, framing"]
+        S["DM server (lwm2m-dm)"]
+        D[("data store")]
+    end
+    subgraph board["ESP32-S3, behind NAT"]
+        L["LwM2M client<br/>Object 33001 (new)"]
+        T["Relay task (new)"]
+        W["Web server handlers<br/>API and UI files"]
+    end
+
+    B -- "HTTPS /dev/{ep}/" --> C
+    C -- "/dev/*" --> H
+    C -- "/relay/*" --> R
+    H -- "HTTP, inside the cloud" --> R
+    R -. "cloud.relay.wanted" .-> D
+    D -. "watch" .-> S
+    L -- "DTLS :5683, opened by the board" --> S
+    T -- "WebSocket over TLS :443, opened by the board" --> C
+    L -- "token" --> T
+    T -- "in memory" --> W
+```
+
+The server's Execute and the browser's requests travel back over connections
+the board opened.
+
+## Interaction
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor O as Operator
+    participant H as iot-httpd
+    participant R as iot-relayd
+    participant D as DM server
+    participant L as Board LwM2M
+    participant T as Board relay task
+    participant W as Board web handlers
+
+    Note over L,D: Already registered, updates every 60 s
+    O->>H: GET /dev/{ep}/ with session cookie
+    H->>H: check session and tenant
+    H->>R: pass the request on
+    R->>D: add {endpoint, token, expires} to cloud.relay.wanted
+    R-->>O: "waiting for device" page, reloads itself
+    D->>L: Execute /33001/0/0 (token)
+    L-->>D: 2.04 Changed
+    L->>T: open with token
+    T->>R: TLS and WebSocket upgrade on /relay/v1 (endpoint, token)
+    R->>R: check token, mark it used
+    R-->>T: 101 Switching Protocols
+
+    O->>H: page reloads
+    H->>R: pass the request on
+    R->>T: frame [id 1, HTTP request]
+    T->>W: handle in memory
+    W-->>T: response
+    T-->>R: frame [id 1, HTTP response]
+    R-->>H: response
+    H-->>O: page, with paths rewritten to /dev/{ep}/
+
+    Note over R,T: A held long-poll does not block other ids
+    Note over R,T: 5 minutes without a browser request
+    R->>T: close
+```
+
+## When it goes wrong
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Waiting: operator opens /dev/{ep}/
+    Waiting --> Open: board connects with a valid token
+    Waiting --> Idle: 5 minutes pass, or the operator cancels
+    Open --> Idle: 5 minutes without a request
+    Open --> Waiting: connection drops while the operator is still there
+```
+
+| Case | What happens |
+|---|---|
+| Board offline | stays `Waiting`; the command goes at the next registration |
+| Execute lost | the DM server sends it again |
+| Token wrong, used or expired | relayd refuses the upgrade |
+| Connection drops | a new token and a new Execute |
+| Relay disabled on the board | the Execute is refused and the page says so |
+
+## Decisions
+
+| Item | Choice | Why |
+|---|---|---|
+| Transport | one WebSocket | the UI holds long-polls, so several requests must be open at once, on one TLS session |
+| Service | `iot-relayd`, own container in `iot-cloudd`'s network | an `iot-httpd` worker is held for each waiting request |
+| Token | 32 random bytes, one connection, one board | no device key leaves the DM path |
+| Queue | expires 5 minutes after the last click; the operator can cancel | nothing connects long after anyone wanted it |
+| Cloud host | from the DM URI, never from the command | a bad command cannot redirect the board |
+| Opt-in | `iot.relay.enable`, default `false`; refused while a default password is set | the UI becomes reachable from the internet |
+
+## Messages
+
+Binary WebSocket frames: a 4-byte request id, then the raw HTTP/1.1 request or
+response bytes. Limits as the board's web server: 16 KB body, 32 KB upload.
+Firmware upload does not go through the relay (06 covers updates).
+
+## Object 33001, Relay
+
+| Resource | Operation | Content |
+|---|---|---|
+| 0 Open | execute | the token |
+| 1 State | read | `off`, `idle`, `connecting`, `open`, `failed` |
+
+## Phases, one pull request each
+
+1. `iot-relayd`: queue, tokens, expiry and framing, with unit tests.
+2. Proxy routes to relayd; **Launch UI** and the waiting state in the cloud UI;
+   compose service and Caddy route for `/relay/*`.
+3. DM server sends the command from `cloud.relay.wanted`.
+4. Board: Object 33001 and `iot.relay.enable`.
+5. Board: relay task; requests go to the web server's handlers in memory.
+6. End to end on the S3, then a security review before it stays enabled.
+
+## Measured: one TLS connection while registered
+
+ESP32-S3, 2026-12-30, router mode on. A temporary build held one TLS connection
+to the cloud (certificate verified) for 10 minutes and fetched a 1.4 KB file on
+it every 30 s.
+
+| Measure | Before | Connection held | After closing |
+|---|---|---|---|
+| Free internal RAM, KB (1024) | 172 to 173 | 149 to 159 | 171 |
+| Lowest internal RAM since boot, KB | 155 | 141 | 141 |
+| Largest free internal block, KB | 76 to 78 | 52 to 64 | 68 |
+
+- 20 of 20 requests succeeded on one connection; no reconnect.
+- One registration throughout; updates continued; no LwM2M or DTLS failure.
+- First request, with the handshake: 2.8 s. Later ones: from 91 ms.
+- An 8 KB task left 4.6 KB of stack unused.
+- The HTTPS client added 115 KB to the image.
+
+Not measured: a WebSocket, large or parallel requests, and local UI sessions at
+the same time. Phase 5 measures these.
