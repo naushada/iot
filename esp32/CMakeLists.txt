@@ -41,6 +41,7 @@ add_library(core STATIC
     core/net/firewall.cc
     core/net/firewall_service.cc
     core/lwm2m/identity.cc
+    core/lwm2m/relay.cc
     core/mdns/dns_message.cc
     core/mdns/responder.cc
     core/net/mbedtls_channel.cc

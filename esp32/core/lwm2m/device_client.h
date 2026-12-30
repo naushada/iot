@@ -15,6 +15,7 @@
 #include "lwm2m_dm_client.hpp"
 #include "lwm2m_object_store.hpp"
 #include "lwm2m_registration_client.hpp"
+#include "relay.h"
 #include "secure_channel.h"
 
 namespace iot {
@@ -45,7 +46,10 @@ class DeviceClient {
   /// @param config Identity and bootstrap server.
   /// @param channel Transport; must outlive this object.
   /// @param sink Called on each state change; may be empty.
-  DeviceClient(DeviceConfig config, SecureChannel* channel, StateSink sink);
+  /// @param relay Serves Object 33001 and must outlive this object; without one
+  /// the board has no such object.
+  DeviceClient(DeviceConfig config, SecureChannel* channel, StateSink sink,
+               Relay* relay = nullptr);
 
   /// @brief One turn: handle at most one datagram, then run the timers.
   /// @param now Current time, passed in so tests control it.
@@ -63,6 +67,7 @@ class DeviceClient {
  private:
   enum class Phase { kIdle, kBootstrap, kRegistration };
 
+  void AddRelayObject(Relay* relay);
   void StartBootstrap(TimePoint now);
   void StartRegistration(TimePoint now);
   void Fail(TimePoint now, const std::string& why);

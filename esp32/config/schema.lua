@@ -8,6 +8,9 @@ return {
     -- the mDNS name, <name>.local; empty = iot-<serial>
     ["iot.hostname"] = { access = "engineer", type = "string", default = "" },
     ["iot.dev.mode"] = { access = "engineer", type = "boolean", default = true },
+    -- let the cloud open the UI over a connection the board makes (docs/21);
+    -- never while the admin password is the built-in one
+    ["iot.relay.enable"] = { access = "admin", type = "boolean", default = true },
     ["iot.bs.uri"] = { access = "engineer", type = "string", default = "" },
     ["iot.bs.psk.key"] = { access = "engineer", type = "opaque", default = "", secret = true },
     ["iot.bs.psk.override"] = { access = "engineer", type = "boolean", default = false },
@@ -43,6 +46,7 @@ return {
     ["iot.serial"] = { type = "string" },
     ["iot.hostname"] = { type = "string" },
     ["iot.dev.mode"] = { type = "boolean" },
+    ["iot.relay.enable"] = { type = "boolean" },
     ["iot.bs.uri"] = { type = "string" },
     ["iot.bs.psk.key"] = { type = "opaque", secret = true },
     ["iot.bs.psk.override"] = { type = "boolean" },

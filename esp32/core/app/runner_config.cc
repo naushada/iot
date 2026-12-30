@@ -3,6 +3,7 @@
 #include <string>
 
 #include "identity.h"
+#include "users.h"
 
 namespace iot {
 
@@ -23,6 +24,8 @@ RunnerConfig RunnerConfigFrom(const ConfigService& config,
   if (const auto uri = ParseCoapsUri(out.device.bs_uri)) {
     out.device.lan_ip = local_address(uri->host, uri->port);
   }
+  out.relay_enabled = config.Value("iot.relay.enable") == true;
+  out.default_password = users::Verify(config, "admin", "admin") != Role::kNone;
   return out;
 }
 

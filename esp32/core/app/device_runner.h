@@ -22,6 +22,10 @@ namespace iot {
 struct RunnerConfig {
   /// Identity, bootstrap server and key.
   DeviceConfig device;
+  /// iot.relay.enable.
+  bool relay_enabled{false};
+  /// True while the admin password is the built-in one.
+  bool default_password{true};
   /// The uplink in use ("wlan0 192.168.1.11"); empty where the platform does
   /// not track it. The session's socket is bound to it.
   std::string uplink;
@@ -51,6 +55,10 @@ class DeviceRunner {
   /// @param config New configuration.
   void Configure(const RunnerConfig& config);
 
+  /// @brief The relay, for the platform to give it a connector.
+  /// @return It; lives as long as this object.
+  Relay& GetRelay() { return relay_; }
+
   /// @brief Drops the session and bootstraps again.
   void Restart();
 
@@ -65,6 +73,7 @@ class DeviceRunner {
 
   DataStore* store_;
   ChannelFactory factory_;
+  Relay relay_;  // Before the thread that uses it.
   std::mutex mutex_;
   std::mutex note_mutex_;  // Guards note_ only; never held with mutex_.
   std::function<std::string()> note_;
