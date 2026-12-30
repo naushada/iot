@@ -63,8 +63,11 @@ private:
     std::string m_response;
     bool        m_keep_alive = false;
 
-    // A send gives up after this long with the peer accepting nothing.
-    static constexpr std::chrono::seconds kSendStallLimit{60};
+    // A send gives up after this long with no room to write more. Room comes
+    // back in large steps, and a proxy in front of a slow device can take
+    // minutes to make any, so this is long. A dead peer holds its worker for
+    // that time; a download that is cut off resumes with Range.
+    static constexpr std::chrono::minutes kSendStallLimit{10};
 
     // Idle timeout tracking.  Keep-alive connections that haven't sent a
     // request in kIdleTimeoutSec seconds are closed.  Reset on each request.

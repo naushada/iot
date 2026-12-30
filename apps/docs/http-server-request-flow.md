@@ -48,7 +48,7 @@ flowchart TD
 
     subgraph pool["Worker thread (svc)"]
         K["getq"] --> L["route(request) builds the response"]
-        L --> M["send_n to the client<br/>gives up after 60 s without progress"]
+        L --> M["send_n to the client<br/>gives up after 10 min with no room to write"]
         M --> N["post_to_reactor, then notify"]
     end
 
