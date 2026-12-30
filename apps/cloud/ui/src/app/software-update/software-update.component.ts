@@ -7,7 +7,7 @@ import { ToastService } from '../../common/toast.service';
 
 interface FwPkg { pkg: string; version: string; arch: string; ipk_url: string; sha256: string; }
 interface Ep { endpoint: string; tun_ip: string; proxy_port: number; registered: boolean; installed_version?: string; }
-interface UpdStatus { serial: string; state: number; result: number; version: string; pkg?: string; ts: number; reason?: string; }
+interface UpdStatus { serial: string; state: number; result: number; version: string; pkg?: string; ts: number; reason?: string; received?: number; total?: number; }
 
 @Component({
   selector: 'app-software-update',
@@ -154,6 +154,7 @@ interface UpdStatus { serial: string; state: number; result: number; version: st
               <div class="pbar"><span [style.width.%]="progressPct(s)"
                 [class.err]="s.result>=5"></span></div>
               <span class="pbar-pct">{{ progressPct(s) }}%</span>
+              <div class="hint" *ngIf="s.state===1 && s.total">{{ kb(s.received) }} of {{ kb(s.total) }} KB</div>
             </clr-dg-cell>
             <clr-dg-cell>
               <app-status-badge [label]="resultLabel(s.result)"
@@ -330,8 +331,10 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
     if (r === 11) return 'cancelled';
     return 'error ' + r;
   }
-  // Cloud-side progress is PHASE-based (the device's byte-accurate % shows on the
-  // device-ui): the cloud sees the coarse Object-5 state, not the live download.
+  kb(bytes?: number): number { return Math.round((bytes || 0) / 1024); }
+
+  // A device that notifies its download (ESP32, /5/0/27) gives a real figure.
+  // For the others progress is PHASE-based: the coarse Object-5 state.
   // 100% once the device reports success or its installed version matches the
   // target; a failed job freezes the bar (rendered red) at the phase it died.
   progressPct(s: UpdStatus): number {
@@ -339,6 +342,9 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
     const ep = this.endpoints.find(e => e.endpoint === s.serial);
     if (ep?.installed_version && ep.installed_version === s.version) return 100;
     if (s.result >= 5) return s.state >= 2 ? 80 : 30;
+    if (s.state === 1 && s.total) {
+      return Math.min(99, Math.floor(100 * (s.received || 0) / s.total));
+    }
     return [0, 30, 65, 90][s.state] ?? 0;
   }
 
@@ -412,7 +418,9 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
     const base = f.name.replace(/\.(tar\.gz|tgz|tar|ipk)$/i, '');
     this.upPkg = base; this.upVersion = ''; this.upArch = '';
     // .ipk = name_version_arch ; bundle = pkg-version-arch (version starts w/ a digit)
-    let m = base.match(/^(.+)_([^_]+)_([^_]+)$/);
+    const esp = base.match(/^iot-(esp32[a-z0-9]*)-(\d.*)$/);
+    let m = esp ? [esp[0], 'iot-' + esp[1], esp[2], esp[1]] as string[]
+                : base.match(/^(.+)_([^_]+)_([^_]+)$/);
     if (!m) m = base.match(/^(.+)-(\d[\w.+]*)-([\w.+-]+)$/);
     if (m) { this.upPkg = m[1]; this.upVersion = m[2]; this.upArch = m[3]; }
   }
@@ -455,7 +463,9 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
     if (!this.fetchName) this.fetchName = base;
     const stem = base.replace(/\.(tar\.gz|tgz|tar|ipk|raucb)$/i, '');
     // .ipk = name_version_arch ; bundle = pkg-version-arch (version starts w/ a digit)
-    let m = stem.match(/^(.+)_([^_]+)_([^_]+)$/);
+    const esp = stem.match(/^iot-(esp32[a-z0-9]*)-(\d.*)$/);
+    let m = esp ? [esp[0], 'iot-' + esp[1], esp[2], esp[1]] as string[]
+                : stem.match(/^(.+)_([^_]+)_([^_]+)$/);
     if (!m) m = stem.match(/^(.+)-(\d[\w.+]*)-([\w.+-]+)$/);
     if (m) {
       if (!this.fPkg) this.fPkg = m[1];

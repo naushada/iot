@@ -102,6 +102,10 @@ class CloudUpdate {
   /// @return The result of the last update.
   Outcome GetOutcome() const;
 
+  /// @brief Resource /5/0/27, the cloud's own: how far the download is.
+  /// @return "received/total" in bytes, or empty before one has begun.
+  std::string Progress() const;
+
   /// @brief Resource /5/0/26.
   /// @return Why it failed, or empty.
   std::string Reason() const;
@@ -109,6 +113,7 @@ class CloudUpdate {
  private:
   void Download(const std::string& uri);
   void Fail(Outcome outcome, const std::string& reason);
+  void Note(std::size_t received, std::size_t total);
 
   UpdateService* service_;
   Fetcher fetcher_;
@@ -120,6 +125,8 @@ class CloudUpdate {
   std::condition_variable wake_;
   std::string uri_;
   std::string reason_;
+  std::size_t received_{0};
+  std::size_t total_{0};
   State state_{State::kIdle};
   Outcome outcome_{Outcome::kNone};
   bool wanted_{false};

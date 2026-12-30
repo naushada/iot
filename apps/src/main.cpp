@@ -499,6 +499,12 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
     auto epUpdResult = std::make_shared<std::unordered_map<std::string, std::string>>();
     auto epUpdReason = std::make_shared<std::unordered_map<std::string, std::string>>();
     auto epUpdCid    = std::make_shared<std::unordered_map<std::string, std::string>>();
+    // Download progress /5/0/27 ("received/total"), which the device notifies.
+    // The Observe token (tag 0x17 + 24-bit seq) stays mapped to its endpoint,
+    // unlike seqToEp, because every notification carries it again.
+    auto epUpdProgress = std::make_shared<std::unordered_map<std::string, std::string>>();
+    auto obsSeqToEp  = std::make_shared<std::unordered_map<std::uint32_t, std::string>>();
+    auto epObsSeq    = std::make_shared<std::unordered_map<std::string, std::uint32_t>>();
     static const struct { std::uint8_t tag; int rid; const char* field; } kVehReads[] = {
         {0x0A, 0,  "speed"},    {0x0B, 1, "rpm"},      {0x0C, 2, "coolant"},
         {0x0D, 10, "link"},     {0x0E, 3, "throttle"}, {0x0F, 4, "load"},
@@ -524,7 +530,7 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
         publish_regs = std::make_shared<std::function<void()>>(
             [registry, dsClient, lastSeen, now_unix, epVersions, epLanIps,
              epGpsLat, epGpsLon, epVeh, epUpdState, epUpdResult, epUpdReason,
-             epUpdCid, verMtx]() {
+             epUpdCid, epUpdProgress, verMtx]() {
                 if (!dsClient) return;
                 const std::int64_t nowUnix = now_unix();
                 nlohmann::json arr = nlohmann::json::array();
@@ -567,6 +573,9 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                             auto rit = epUpdResult->find(ep);
                             if (rit != epUpdResult->end() && !rit->second.empty())
                                 row["update_result"] = std::atoi(rit->second.c_str());
+                            auto pit = epUpdProgress->find(ep);
+                            if (pit != epUpdProgress->end() && !pit->second.empty())
+                                row["update_progress"] = pit->second;
                             auto nit = epUpdReason->find(ep);
                             if (nit != epUpdReason->end() && !nit->second.empty())
                                 row["update_reason"] = nit->second;
@@ -637,7 +646,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
             (void)type;
             ctx->coapAdapter()->dmResponseHandler(
                 [epVersions, epLanIps, epGpsLat, epGpsLon, epVeh, epUpdState,
-                 epUpdResult, epUpdReason, seqToEp, verMtx, publish_regs, relayCmd]
+                 epUpdResult, epUpdReason, seqToEp, verMtx, publish_regs, relayCmd,
+                 epUpdProgress, obsSeqToEp]
                 (const CoAPAdapter::CoAPMessage& m) {
                     const auto& tok = m.tokens;
                     // The answer to a relay command (tag 0x20 + 24-bit seq).
@@ -655,6 +665,27 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                                 static_cast<unsigned>(m.coapheader.code >> 5),
                                 static_cast<unsigned>(m.coapheader.code & 0x1F)));
                         }
+                        return;
+                    }
+                    // A download-progress notification (tag 0x17).
+                    if (tok.size() >= 4 && tok[0] == 0x17) {
+                        bool moved = false;
+                        {
+                            std::lock_guard<std::mutex> lk(*verMtx);
+                            auto it = obsSeqToEp->find(
+                                (static_cast<std::uint32_t>(tok[1]) << 16) |
+                                (static_cast<std::uint32_t>(tok[2]) << 8)  |
+                                 static_cast<std::uint32_t>(tok[3]));
+                            // A device without /5/0/27 answers 4.04: ignore it.
+                            if (it != obsSeqToEp->end() &&
+                                (m.coapheader.code >> 5) == 2 &&
+                                !m.payload.empty() &&
+                                (*epUpdProgress)[it->second] != m.payload) {
+                                (*epUpdProgress)[it->second] = m.payload;
+                                moved = true;
+                            }
+                        }
+                        if (moved && publish_regs) (*publish_regs)();
                         return;
                     }
                     // Token tag selects which read reply this is: 0x06 /3/0/3 (fw
@@ -744,7 +775,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                                        publish_regs, dsCertPush, otaSent,
                                        seqToEp, verMtx, verSeq, epVersions,
                                        epUpdState, epUpdResult, epUpdReason,
-                                       epUpdCid, relayCmd]() {
+                                       epUpdCid, relayCmd, epUpdProgress,
+                                       obsSeqToEp, epObsSeq]() {
         // Local constexpr inside the lambda body — gcc 11 wouldn't let
         // us reference an outer-scope constexpr without an explicit
         // capture even though it's a constant expression.
@@ -1142,6 +1174,28 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                                     auto ex = ::lwm2m::dmsrv::build_execute(
                                         next_msgid(), utok, 5, 0, 2, "");
                                     ctx->send_async(ex, reg.peerHost, reg.peerPort);
+                                    // Ask to be told how the download goes. Sent
+                                    // once: notifications then keep coming.
+                                    {
+                                        std::uint32_t oseq;
+                                        {
+                                            std::lock_guard<std::mutex> lk(*verMtx);
+                                            oseq = (++(*verSeq)) & 0x00FFFFFFu;
+                                            auto old = epObsSeq->find(reg.endpoint);
+                                            if (old != epObsSeq->end())
+                                                obsSeqToEp->erase(old->second);
+                                            (*epObsSeq)[reg.endpoint] = oseq;
+                                            (*obsSeqToEp)[oseq] = reg.endpoint;
+                                        }
+                                        std::string otok;
+                                        otok.push_back(static_cast<char>(0x17));
+                                        otok.push_back(static_cast<char>((oseq >> 16) & 0xFF));
+                                        otok.push_back(static_cast<char>((oseq >> 8)  & 0xFF));
+                                        otok.push_back(static_cast<char>( oseq        & 0xFF));
+                                        auto ob = ::lwm2m::dmsrv::build_observe(
+                                            next_msgid(), otok, 5, 0, 27);
+                                        ctx->send_async(ob, reg.peerHost, reg.peerPort);
+                                    }
                                     (*otaSent)[reg.endpoint] = cid;
                                     // Drop the cached Object-5 readback and stamp
                                     // the campaign id: the caches refill only from
@@ -1155,6 +1209,7 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                                         epUpdState->erase(reg.endpoint);
                                         epUpdResult->erase(reg.endpoint);
                                         epUpdReason->erase(reg.endpoint);
+                                        epUpdProgress->erase(reg.endpoint);
                                         (*epUpdCid)[reg.endpoint] = cid;
                                     }
                                     if (publish_regs) (*publish_regs)();

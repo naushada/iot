@@ -78,6 +78,7 @@ DeviceClient::DeviceClient(DeviceConfig config, SecureChannel* channel,
   AddReadOnly(store_.get(), 4, "Connectivity Monitoring", 4,
               [this] { return config_.lan_ip; });
   if (relay != nullptr) AddRelayObject(relay);
+  update_ = update;
   if (update != nullptr) AddFirmwareObject(update);
   dm_ = std::make_shared<lwm2m::DmClient>(store_);
 }
@@ -102,7 +103,7 @@ void DeviceClient::AddRelayObject(Relay* relay) {
 }
 
 // Object 5, Firmware Update: 1 Package URI, 2 Update, 3 State, 5 Update Result,
-// 26 the reason in words (the cloud's own).
+// 26 the reason in words and 27 the download's progress (the cloud's own).
 void DeviceClient::AddFirmwareObject(ota::CloudUpdate* update) {
   constexpr std::uint32_t kObject = 5;
   const std::string name = "Firmware Update";
@@ -114,6 +115,8 @@ void DeviceClient::AddFirmwareObject(ota::CloudUpdate* update) {
   });
   AddReadOnly(store_.get(), kObject, name, 26,
               [update] { return update->Reason(); });
+  AddReadOnly(store_.get(), kObject, name, 27,
+              [update] { return update->Progress(); });
   lwm2m::Resource uri;
   uri.rid = 1;
   uri.type = lwm2m::ResourceType::String;
@@ -310,6 +313,8 @@ void DeviceClient::RunTimers(TimePoint now) {
     SetState("registered");
   }
 
+  NotifyProgress(now);
+
   using AckRecovery = lwm2m::RegistrationClient::AckRecovery;
   switch (registration_->check_ack_timeout(now)) {
     case AckRecovery::ReRegister:
@@ -324,6 +329,20 @@ void DeviceClient::RunTimers(TimePoint now) {
   } else if (registration_->keepalive_seconds() > 0 && now >= next_ping_) {
     next_ping_ = now + std::chrono::seconds(registration_->keepalive_seconds());
     Send(lwm2m::RegistrationClient::build_keepalive_ping(++message_id_));
+  }
+}
+
+// Tells whoever observes /5/0/27 how the download is doing. These also keep the
+// NAT open while the download runs.
+void DeviceClient::NotifyProgress(TimePoint now) {
+  constexpr auto kEvery = std::chrono::seconds(2);
+  if (update_ == nullptr || now < next_progress_) return;
+  const std::string progress = update_->Progress();
+  if (progress == progress_) return;
+  progress_ = progress;
+  next_progress_ = now + kEvery;
+  for (const auto& frame : dm_->on_resource_changed(5, 0, 27, progress)) {
+    Send(frame);
   }
 }
 

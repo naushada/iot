@@ -32,6 +32,14 @@ std::string build_read(std::uint16_t messageId,
                        std::int32_t rid,
                        std::int32_t acceptCf);
 
+/// GET /{path} with Observe: 0 — the device answers and then notifies, both
+/// carrying `token`.
+std::string build_observe(std::uint16_t messageId,
+                          const std::string& token,
+                          std::uint32_t oid,
+                          std::int32_t iid,
+                          std::int32_t rid);
+
 /// GET /{path} + Accept: application/link-format. Convenience wrapper.
 std::string build_discover(std::uint16_t messageId,
                            const std::string& token,
