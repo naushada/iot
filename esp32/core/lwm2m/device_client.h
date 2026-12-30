@@ -31,6 +31,8 @@ struct DeviceConfig {
   std::string version{"0.1.0"};
   /// Reported as the IP address, /4/0/4.
   std::string lan_ip;
+  /// Time between NAT keepalive pings; zero sends none.
+  std::chrono::seconds keepalive{0};
 };
 
 /// @brief Single-threaded LwM2M client state machine, advanced by Poll().

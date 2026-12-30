@@ -188,7 +188,7 @@ sequenceDiagram
     D->>L: 2.01 Created
     L->>S: registered
     loop while registered
-        L->>D: registration update and keepalive ping
+        L->>D: registration update (and ping if iot.nat.keepalive > 0)
         D->>L: read, write, observe
         L->>D: response
     end

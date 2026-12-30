@@ -105,6 +105,7 @@ int main(int argc, char** argv) {
                                  {iot::Proto::kUdp, 5684}});
   iot::SetHttpValidators(&config, true);
   iot::SetRadioValidators(&config);
+  iot::SetRunnerValidators(&config);
   config.SetValidator("iot.hostname", [](const nlohmann::json& value) {
     return iot::mdns::HostNameError(value.get<std::string>());
   });

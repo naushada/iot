@@ -5,12 +5,15 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "config_service.h"
+#include "data_store.h"
 #include "device_client.h"
 #include "identity.h"
 #include "lwm2m_bootstrap_server.hpp"
@@ -19,6 +22,7 @@
 #include "lwm2m_registration_server.hpp"
 #include "nlohmann/json.hpp"
 #include "relay.h"
+#include "runner_config.h"
 #include "stats.h"
 
 namespace {
@@ -305,6 +309,59 @@ TEST(DeviceClient, CountsEachServersTraffic) {
     EXPECT_EQ(stats.value(prefix + "rx.last", "").size(), 20U) << server;
   }
   EXPECT_FALSE(stats.contains("lwm2m.bs.timeouts"));
+}
+
+// The empty messages (pings) sent in a minute of a registered session.
+int PingsInAMinute(std::chrono::seconds keepalive) {
+  FakeCloud cloud;
+  cloud.bootstrap.add_account(Account(kSerial));
+  iot::DeviceConfig config{kSerial, "coaps://bs:5684", "k", "", "1.0.0", ""};
+  config.keepalive = keepalive;
+  iot::DeviceClient client(config, &cloud, {});
+  auto now = std::chrono::steady_clock::now();
+  for (int i = 0; i < 20 && client.state() != "registered"; ++i) {
+    client.Poll(now, kNoWait);
+  }
+  cloud.from_device.clear();
+  for (int i = 0; i < 59; ++i) {  // Ends before the registration update.
+    now += seconds(1);
+    client.Poll(now, kNoWait);
+  }
+  int pings = 0;
+  for (const auto& datagram : cloud.from_device) {
+    if (datagram.size() == 4 && datagram[1] == 0) ++pings;
+  }
+  return pings;
+}
+
+TEST(DeviceClient, PingsAsOftenAsConfiguredOrNotAtAll) {
+  EXPECT_EQ(PingsInAMinute(seconds(20)), 2);
+  EXPECT_EQ(PingsInAMinute(seconds(10)), 5);
+  EXPECT_EQ(PingsInAMinute(seconds(0)), 0);
+}
+
+TEST(RunnerConfig, ReadsAndBoundsTheKeepalive) {
+  const auto path = std::filesystem::temp_directory_path() / "iot-runner-test";
+  std::filesystem::remove_all(path);
+  std::filesystem::create_directories(path);
+  iot::DataStore store;
+  iot::ConfigService config(&store, path.string() + "/config.lua");
+  iot::SetRunnerValidators(&config);
+  ASSERT_TRUE(config.Load(SCHEMA_PATH));
+  const auto keepalive = [&config] {
+    const auto none = [](const std::string&, std::uint16_t) {
+      return std::string();
+    };
+    return iot::RunnerConfigFrom(config, "1", none).device.keepalive;
+  };
+  const auto set = [&config](int value) {
+    return config.Set({{"iot.nat.keepalive", value}}, iot::Role::kAdmin).status;
+  };
+  EXPECT_EQ(keepalive(), seconds(0));
+  EXPECT_EQ(set(-1), 400);
+  EXPECT_EQ(set(3601), 400);
+  EXPECT_EQ(set(20), 202);
+  EXPECT_EQ(keepalive(), seconds(20));
 }
 
 TEST(DeviceClient, CountsABootstrapTimeout) {

@@ -206,6 +206,8 @@ void DeviceClient::StartRegistration(TimePoint now) {
   client.endpoint = config_.serial;
   client.lifetime = static_cast<std::uint32_t>(lifetime_.count());
   client.binding = binding_;
+  client.keepaliveSeconds =
+      static_cast<std::uint32_t>(config_.keepalive.count());
   registration_ = std::make_unique<lwm2m::RegistrationClient>(client, *store_);
   phase_ = Phase::kRegistration;
   next_ping_ = now + std::chrono::seconds(registration_->keepalive_seconds());

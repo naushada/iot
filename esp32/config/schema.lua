@@ -12,6 +12,10 @@ return {
     -- never while the admin password is the built-in one
     ["iot.relay.enable"] = { access = "admin", type = "boolean", default = true },
     ["iot.bs.uri"] = { access = "engineer", type = "string", default = "" },
+    -- seconds between the pings that hold the NAT mapping open, 0 to 3600;
+    -- 0 = none, then only registration updates (lifetime - 30 s) hold it: set
+    -- 20 behind a NAT that drops idle UDP sooner than that
+    ["iot.nat.keepalive"] = { access = "engineer", type = "integer", default = 0 },
     ["iot.bs.psk.key"] = { access = "engineer", type = "opaque", default = "", secret = true },
     ["iot.bs.psk.override"] = { access = "engineer", type = "boolean", default = false },
     ["iot.bs.psk.identity"] = { access = "engineer", type = "string", default = "" },
@@ -48,6 +52,7 @@ return {
     ["iot.dev.mode"] = { type = "boolean" },
     ["iot.relay.enable"] = { type = "boolean" },
     ["iot.bs.uri"] = { type = "string" },
+    ["iot.nat.keepalive"] = { type = "integer" },
     ["iot.bs.psk.key"] = { type = "opaque", secret = true },
     ["iot.bs.psk.override"] = { type = "boolean" },
     ["iot.bs.psk.identity"] = { type = "string" },

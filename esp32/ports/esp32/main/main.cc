@@ -527,6 +527,7 @@ extern "C" void app_main() {
   iot::SetHttpValidators(&device.config, false);
 #endif
   iot::SetRadioValidators(&device.config);
+  iot::SetRunnerValidators(&device.config);
   device.config.SetValidator("iot.hostname", [](const nlohmann::json& value) {
     return iot::mdns::HostNameError(value.get<std::string>());
   });
