@@ -121,6 +121,19 @@ export class HttpsvcService {
       { headers: this.jsonHeaders(), withCredentials: true });
   }
 
+  /** The relay switch: same shape as the VPN one (esp32/docs/21). */
+  getRelayDevices(): Observable<VpnDevice[]> {
+    return this.http.get<{ ok: boolean; devices: VpnDevice[] }>(
+      `${this.api}/api/v1/cloud/relay`, { withCredentials: true })
+      .pipe(map(r => r.devices || []));
+  }
+
+  setRelayDevice(endpoint: string, enabled: boolean): Observable<{ ok: boolean; err?: string }> {
+    return this.http.post<{ ok: boolean; err?: string }>(
+      `${this.api}/api/v1/cloud/relay`, { endpoint, enabled },
+      { headers: this.jsonHeaders(), withCredentials: true });
+  }
+
   provisionEndpoint(ep: string): Observable<any> {
     return this.http.post(`${this.api}/api/v1/cloud/endpoints`, { endpoint: ep },
       { headers: this.jsonHeaders(), withCredentials: true });

@@ -172,6 +172,16 @@ if(BUILD_HTTP_SERVER_TESTS)
         add_test(NAME http-cloud-api-tests COMMAND http-cloud-api-tests)
     endif()
 
+    # Where /dev/<ep>/ goes: tunnel or relay. Header-only.
+    add_executable(http-relay-route-tests test/relay_route_test.cc)
+    target_include_directories(http-relay-route-tests PRIVATE
+        ${HTTP_MODULE_DIR}/inc
+        ${HTTP_MODULE_DIR}/../server/lwm2m/inc
+        ${NLOHMANN_JSON_INCLUDE})
+    target_link_libraries(http-relay-route-tests
+        GTest::gtest_main GTest::gtest pthread)
+    add_test(NAME http-relay-route-tests COMMAND http-relay-route-tests)
+
     # Audit-log helpers (P5c) — pure JSON math, no ds/HTTP.
     add_executable(http-audit-tests
         test/audit_test.cpp

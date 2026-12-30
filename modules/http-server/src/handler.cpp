@@ -1,6 +1,7 @@
 #include "audit.hpp"
 #include "auth.hpp"
 #include "handler.hpp"
+#include "relay_route.h"
 #include "tenant_scope.hpp"
 #include "vpn_gate.hpp"
 
@@ -209,6 +210,13 @@ void install_handlers(Router& router,
                 for (const auto& k : doc["keys"]) {
                     if (k.is_string()) keys.push_back(k.get<std::string>());
                 }
+                for (const auto& k : keys) {
+                    if (k == relay::kWantedKey) {   // live relay tokens
+                        r.status = 403;
+                        r.body = R"({"ok":false,"err":"forbidden key"})";
+                        return r;
+                    }
+                }
                 std::vector<data_store::Client::GetResult> got;
                 auto rs = ds->get(keys, got);
                 if (!rs.ok) {
@@ -229,13 +237,14 @@ void install_handlers(Router& router,
                         resp["data"]["cloud.endpoints"].get<std::string>(),
                         request_tenant(req.headers, auth));
                 }
-                if (resp["data"].contains(::server::lwm2m::vpn_gate::kKey) &&
-                    resp["data"][::server::lwm2m::vpn_gate::kKey].is_string()) {
-                    resp["data"][::server::lwm2m::vpn_gate::kKey] =
-                        scope_vpn_enabled_json(
-                            resp["data"][::server::lwm2m::vpn_gate::kKey]
-                                .get<std::string>(),
+                for (const char* list : {::server::lwm2m::vpn_gate::kKey,
+                                         relay::kDisabledKey}) {
+                    if (resp["data"].contains(list) &&
+                        resp["data"][list].is_string()) {
+                        resp["data"][list] = scope_vpn_enabled_json(
+                            resp["data"][list].get<std::string>(),
                             request_tenant(req.headers, auth));
+                    }
                 }
                 r.body = resp.dump();
             } catch (const std::exception& e) {
@@ -301,14 +310,23 @@ void install_handlers(Router& router,
                     r.body = R"({"ok":false,"err":"forbidden: read-only access"})";
                     return r;
                 }
-                // The per-device VPN list is one shared array, so a tenant
-                // operator may not overwrite it with a raw db/set; they use
-                // POST /api/v1/cloud/vpn, which checks each device's tenant.
+                for (const auto& p : pairs) {
+                    if (p.first == relay::kWantedKey) {   // live relay tokens
+                        r.status = 403;
+                        r.body = R"({"ok":false,"err":"forbidden key"})";
+                        return r;
+                    }
+                }
+                // The per-device VPN and relay lists are shared arrays, so a
+                // tenant operator may not overwrite them with a raw db/set;
+                // they use POST /api/v1/cloud/{vpn,relay}, which check each
+                // device's tenant.
                 if (auth && auth->enabled() && actor_tenant != "*") {
                     for (const auto& p : pairs) {
-                        if (p.first == ::server::lwm2m::vpn_gate::kKey) {
+                        if (p.first == ::server::lwm2m::vpn_gate::kKey ||
+                            p.first == relay::kDisabledKey) {
                             r.status = 403;
-                            r.body = R"({"ok":false,"err":"use /api/v1/cloud/vpn"})";
+                            r.body = R"({"ok":false,"err":"use /api/v1/cloud/{vpn,relay}"})";
                             return r;
                         }
                     }
@@ -403,6 +421,11 @@ void install_handlers(Router& router,
                 return r;
             }
             const std::string& key = kit->second;
+            if (key == relay::kWantedKey) {   // live relay tokens
+                r.status = 403;
+                r.body = R"({"ok":false,"err":"forbidden key"})";
+                return r;
+            }
 
             int timeout = 0;
             auto tit = req.query.find("timeout");
@@ -431,7 +454,8 @@ void install_handlers(Router& router,
                     resp["value"] = scope_endpoints_json(
                         resp["value"].get<std::string>(),
                         request_tenant(req.headers, auth));
-                if (key == ::server::lwm2m::vpn_gate::kKey && resp["value"].is_string())
+                if ((key == ::server::lwm2m::vpn_gate::kKey || key == relay::kDisabledKey) &&
+                    resp["value"].is_string())
                     resp["value"] = scope_vpn_enabled_json(
                         resp["value"].get<std::string>(),
                         request_tenant(req.headers, auth));
@@ -504,7 +528,8 @@ void install_handlers(Router& router,
                 resp["value"] = scope_endpoints_json(
                     resp["value"].get<std::string>(),
                     request_tenant(req.headers, auth));
-            if (key == ::server::lwm2m::vpn_gate::kKey && resp["value"].is_string())
+            if ((key == ::server::lwm2m::vpn_gate::kKey || key == relay::kDisabledKey) &&
+                    resp["value"].is_string())
                 resp["value"] = scope_vpn_enabled_json(
                     resp["value"].get<std::string>(),
                     request_tenant(req.headers, auth));
@@ -1710,13 +1735,18 @@ void install_handlers(Router& router,
     // their switch; POST {"endpoint":..,"enabled":..} flips one. Both are scoped
     // to the caller's tenant, so one tenant can never see or change another's
     // devices through the shared cloud.vpn.enabled.endpoints list.
-    {
+    // The relay switch (esp32/docs/21), at /api/v1/cloud/relay, is on by
+    // default: its list holds the devices switched off.
+    for (const auto& [path, key] :
+         {std::pair{"/api/v1/cloud/vpn", ::server::lwm2m::vpn_gate::kKey},
+          std::pair{"/api/v1/cloud/relay", relay::kDisabledKey}}) {
+        const bool lists_off = key == relay::kDisabledKey;
         // Read the endpoints the caller may see, and the shared list.
-        auto read_scope = [ds, auth](const HttpParser::Request& req,
+        auto read_scope = [ds, auth, key = key](const HttpParser::Request& req,
                                      std::string& endpoints,
                                      std::string& list) -> bool {
             std::vector<data_store::Client::GetResult> got;
-            if (!ds->get({"cloud.endpoints", ::server::lwm2m::vpn_gate::kKey},
+            if (!ds->get({"cloud.endpoints", key},
                          got).ok || got.size() < 2) return false;
             endpoints = "[]";
             list = "[]";
@@ -1729,8 +1759,8 @@ void install_handlers(Router& router,
             return true;
         };
 
-        router.add("GET", "/api/v1/cloud/vpn",
-            [ds, read_scope](const HttpParser::Request& req) -> HttpResponse {
+        router.add("GET", path,
+            [ds, read_scope, lists_off](const HttpParser::Request& req) -> HttpResponse {
                 HttpResponse r;
                 std::string endpoints, list;
                 if (!ds || !read_scope(req, endpoints, list)) {
@@ -1742,12 +1772,16 @@ void install_handlers(Router& router,
                 resp["ok"] = true;
                 resp["devices"] = json::parse(
                     ::server::lwm2m::vpn_gate::view(endpoints, list));
+                if (lists_off) {
+                    for (auto& d : resp["devices"])
+                        d["enabled"] = !d["enabled"].get<bool>();
+                }
                 r.body = resp.dump();
                 return r;
             });
 
-        router.add("POST", "/api/v1/cloud/vpn",
-            [ds, auth, read_scope](const HttpParser::Request& req) -> HttpResponse {
+        router.add("POST", path,
+            [ds, auth, read_scope, key = key, lists_off](const HttpParser::Request& req) -> HttpResponse {
                 static std::mutex vpn_mutex;   // read-modify-write of one shared list
                 HttpResponse r;
                 if (!ds) {
@@ -1791,8 +1825,9 @@ void install_handlers(Router& router,
                     r.body = R"({"ok":false,"err":"endpoint not found"})";
                     return r;
                 }
-                const auto sr = ds->set(::server::lwm2m::vpn_gate::kKey,
-                    data_store::Value{::server::lwm2m::vpn_gate::with(list, ep, on)});
+                const auto sr = ds->set(key,
+                    data_store::Value{::server::lwm2m::vpn_gate::with(list, ep,
+                                                    on != lists_off)});
                 json resp;
                 resp["ok"] = sr.ok;
                 resp["endpoint"] = ep;

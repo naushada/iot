@@ -11,12 +11,16 @@
 ///   2. <base href> inject    "/" -> "/dev/<ep>/"  (relative assets resolve back)
 ///   3. Set-Cookie Path       "/" -> "/dev/<ep>/"  (per-device cookie isolation)
 ///
-/// Gated behind the cloud operator session; resolves <ep> -> dev_tun_ip from
-/// cloud.endpoints (SSRF-safe: only known tunnel IPs, fixed upstream port).
+/// Gated behind the cloud operator session and tenant; resolves <ep> ->
+/// dev_tun_ip from cloud.endpoints (SSRF-safe: only known tunnel IPs, fixed
+/// upstream port). A device with no tunnel but the relay not switched off is reached
+/// through iot-relayd (relay_route.h).
 
 #include "handler.hpp"
 #include "router.hpp"
 #include "auth.hpp"
+#include "relay_route.h"
+#include "tenant_scope.hpp"
 
 #include <cctype>
 #include <cstdint>
@@ -78,22 +82,6 @@ int ds_int(data_store::Client* ds, const std::string& key, int dflt) {
     if (ds && ds->get({key}, got).ok && !got.empty() && got[0].has_value)
         if (auto n = data_store::to_int32(got[0].value)) return *n;
     return dflt;
-}
-
-// Resolve a (decoded) endpoint name to its live tunnel IP via cloud.endpoints.
-// Returns empty when the endpoint is unknown or has no dev_tun_ip (tunnel down).
-std::string resolve_dev_tun_ip(data_store::Client* ds, const std::string& ep) {
-    try {
-        auto arr = json::parse(ds_str(ds, "cloud.endpoints", "[]"));
-        if (arr.is_array()) {
-            for (const auto& e : arr) {
-                if (!e.is_object()) continue;
-                if (e.value("endpoint", std::string()) != ep) continue;
-                return e.value("dev_tun_ip", std::string());
-            }
-        }
-    } catch (const std::exception&) {}
-    return {};
 }
 
 bool is_hop_header(const std::string& k) {
@@ -200,20 +188,38 @@ void install_proxy_handler(Router& router, data_store::Client* ds,
         const std::string ep     = url_decode(epseg);
         const std::string prefix = std::string(kPrefix) + epseg + "/";  // /dev/<epseg>/
 
-        // ── resolve endpoint -> live tunnel IP (SSRF-safe) ─────────
-        std::string ip = resolve_dev_tun_ip(ds, ep);
-        if (ip.empty()) {
+        // ── resolve endpoint -> tunnel or relay (SSRF-safe) ────────
+        // Only the caller's tenant's devices: another's looks unknown.
+        const std::string tenant = (auth && auth->enabled())
+                                       ? request_tenant(req.headers, auth)
+                                       : std::string("*");
+        const auto route = relay::Choose(
+            scope_endpoints_json(ds_str(ds, "cloud.endpoints", "[]"), tenant),
+            ds_str(ds, relay::kDisabledKey, "[]"), ep);
+        if (route.kind == relay::Route::Kind::kUnknown) {
+            return simple(404, "text/plain", "endpoint not found");
+        }
+        if (route.kind == relay::Route::Kind::kUnreachable) {
             return simple(502, "text/plain",
                           "device tunnel is down (no route to " + ep + ")");
         }
-        auto ui_port = static_cast<std::uint16_t>(
-            ds_int(ds, "cloud.proxy.device.ui.port", 8080));
+        const bool relayed = route.kind == relay::Route::Kind::kRelay;
+        const std::string ip = relayed ? "127.0.0.1" : route.tunnel_ip;
+        const auto ui_port = static_cast<std::uint16_t>(
+            relayed ? relay::kProxyPort
+                    : ds_int(ds, "cloud.proxy.device.ui.port", 8080));
+        const bool cancel =
+            relayed && req.method == "POST" && tail == relay::kCancelPath;
 
         // ── build the upstream request ─────────────────────────────
         std::string out = req.method + " " + tail + " HTTP/1.1\r\n";
         out += "Host: " + ip + "\r\n";
+        if (relayed) out += "X-Relay-Endpoint: " + ep + "\r\n";
+        if (cancel) out += "X-Relay-Action: cancel\r\n";
         for (const auto& h : req.headers) {
-            if (is_hop_header(h.first)) continue;
+            // A browser must not name the board or the action itself.
+            if (is_hop_header(h.first) || relay::IsRelayHeader(h.first))
+                continue;
             if (h.first == "cookie") {
                 std::string c = auth ? strip_cookie(h.second, auth->cookie_name())
                                      : h.second;
@@ -234,6 +240,8 @@ void install_proxy_handler(Router& router, data_store::Client* ds,
             return simple(504, "text/plain", "device UI did not respond");
         }
 
+        if (cancel) return redirect("/webui/");
+
         // ── parse the upstream response ────────────────────────────
         std::size_t hdr_end = raw.find("\r\n\r\n");
         if (hdr_end == std::string::npos) {
@@ -250,6 +258,18 @@ void install_proxy_handler(Router& router, data_store::Client* ds,
             std::size_t sp = status_line.find(' ');
             if (sp != std::string::npos)
                 status = std::atoi(status_line.c_str() + sp + 1);
+        }
+
+        // relayd is still waiting for the board: show our own page, which
+        // knows the path its Cancel button needs. A board that faked
+        // this would only make its own UI show the page.
+        if (relayed && status == 503 &&
+            head.find("\r\nX-Relay-State: waiting") != std::string::npos) {
+            HttpResponse wait = simple(503, "text/html; charset=utf-8",
+                                       relay::WaitingPage(prefix));
+            wait.headers["Refresh"] = "2";
+            wait.headers["Cache-Control"] = "no-store";
+            return wait;
         }
 
         HttpResponse r;

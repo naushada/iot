@@ -171,6 +171,29 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # ── Device-UI relay (esp32/docs/21) ────────────────────────────
+  # Boards with no tunnel connect to it (WebSocket, :8081) and iot-httpd
+  # passes their /dev/<ep>/ requests to it on loopback :8082, which is why it
+  # shares iot-cloudd's network namespace. No port is published: the TLS proxy
+  # in front reaches it as iot-cloudd:8081 and must route /relay/* there.
+  iot-relayd:
+    image: ${CLOUD_IMAGE:-docker.io/naushada/iot-cloud:latest}
+    container_name: iot-relayd
+    # cloud-svc to read and write cloud.relay.wanted (live tokens).
+    user: "cloud-svc:cloud-svc"
+    command: >
+      iot-relayd
+      ds-socket=/var/run/iot/data_store.sock
+    network_mode: "service:iot-cloudd"
+    volumes:
+      - iot-run:/var/run/iot
+    depends_on:
+      ds-server:
+        condition: service_healthy
+      iot-cloudd:
+        condition: service_started
+    restart: unless-stopped
+
   # ── Auto-deploy (only under the `autodeploy` profile) ─────────
   # Watchtower watches the cloud containers and redeploys them when a new
   # image is published to the tag they run. Run the stack on :stable

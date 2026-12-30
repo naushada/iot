@@ -53,7 +53,11 @@ std::string HttpResponse::to_string(bool keep_alive) const {
         case 404: reason = "Not Found"; break;
         case 405: reason = "Method Not Allowed"; break;
         case 411: reason = "Length Required"; break;
+        case 413: reason = "Content Too Large"; break;
         case 500: reason = "Internal Server Error"; break;
+        case 502: reason = "Bad Gateway"; break;
+        case 503: reason = "Service Unavailable"; break;
+        case 504: reason = "Gateway Timeout"; break;
         default:  reason = "Unknown"; break;
     }
     std::ostringstream ss;
