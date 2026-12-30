@@ -20,7 +20,7 @@ set(SHARED_SOURCES
 set(TLS_SOURCES)
 if(IDF_TARGET STREQUAL "esp32s3")
     set(TLS_SOURCES ${ESP32_DIR}/ports/posix/tls_server.cc ota_target.cc
-        relay_tls.cc)
+        relay_tls.cc http_source.cc)
 endif()
 
 idf_component_register(
@@ -31,6 +31,7 @@ idf_component_register(
         ${ESP32_DIR}/core/config/config_service.cc
         ${ESP32_DIR}/core/config/http_settings.cc
         ${ESP32_DIR}/core/config/radio_settings.cc
+        ${ESP32_DIR}/core/ota/cloud_update.cc
         ${ESP32_DIR}/core/ota/update_package.cc
         ${ESP32_DIR}/core/ota/update_service.cc
         ${ESP32_DIR}/core/config/lua_file.cc
@@ -72,7 +73,7 @@ idf_component_register(
         ${ESP32_DIR}/ports/posix
         ${APPS_DIR}/inc ${APPS_DIR}/3rdparty/json/single_include
     REQUIRES
-        lua mbedtls esp-tls esp_wifi esp_netif esp_event nvs_flash spiffs lwip
+        lua mbedtls esp-tls esp_http_client esp_wifi esp_netif esp_event nvs_flash spiffs lwip
         esp_system esp_app_format app_update esp_partition pthread heap)
 
 # The shared LwM2M sources include "coap_adapter.hpp" and "dtls_adapter.hpp";

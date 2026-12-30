@@ -10,10 +10,12 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "api.h"
+#include "cloud_update.h"
 #include "config_service.h"
 #include "core_link.h"
 #include "data_store.h"
@@ -301,6 +303,139 @@ TEST(Ota, BuiltPackage) {
   EXPECT_EQ(installer.Finish(), Result::kOk);
   EXPECT_TRUE(slot.selected);
   EXPECT_FALSE(installer.Version().empty());
+}
+
+}  // namespace
+
+namespace {
+
+// A server with one package: it can drop the connection and ignore Range.
+struct FakeServer {
+  struct Reply final : iot::ota::Source {
+    Reply(int status, std::string body, std::size_t length)
+        : status(status), body(std::move(body)), length(length) {}
+    int Status() const override { return status; }
+    std::size_t Length() const override { return length; }
+    int Read(char* out, std::size_t size) override {
+      const std::size_t count = std::min(size, body.size() - at);
+      body.copy(out, count, at);
+      at += count;
+      // A dropped connection ends the body early.
+      return count == 0 && body.size() < length ? -1 : static_cast<int>(count);
+    }
+    int status;
+    std::string body;
+    std::size_t length;
+    std::size_t at{0};
+  };
+
+  iot::ota::CloudUpdate::Fetcher Fetcher() {
+    return [this](const std::string&,
+                  std::size_t offset) -> std::unique_ptr<iot::ota::Source> {
+      offsets.push_back(offset);
+      if (status >= 400) return std::make_unique<Reply>(status, "", 0);
+      const std::size_t from = ranges ? offset : 0;
+      std::string part = package.substr(from);
+      const std::size_t length = part.size();
+      if (drop_after > 0) part = part.substr(0, drop_after);
+      return std::make_unique<Reply>(from > 0 ? 206 : 200, part, length);
+    };
+  }
+
+  std::string package = Package();
+  std::size_t drop_after{0};
+  bool ranges{true};
+  int status{200};
+  std::vector<std::size_t> offsets;
+};
+
+// Runs one cloud update to its end.
+struct CloudRun {
+  explicit CloudRun(FakeServer* server, const std::string& running = "1.0.0")
+      : update(
+            &service, server->Fetcher(),
+            {[this] { return saved; },
+             [this](const std::string& version) { saved = version; }},
+            running, [this] { restarted = true; },
+            std::chrono::milliseconds(1)) {}
+
+  iot::ota::CloudUpdate::Outcome Push(const std::string& uri) {
+    using State = iot::ota::CloudUpdate::State;
+    EXPECT_TRUE(update.SetUri(uri));
+    EXPECT_TRUE(update.Start());
+    std::thread thread([this] { update.Run(); });
+    for (int i = 0; i < 500 && update.GetState() == State::kDownloading; ++i) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    update.Stop();
+    thread.join();
+    return update.GetOutcome();
+  }
+
+  FakeSlot slot;
+  iot::ota::UpdateService service{
+      &slot, {"esp32s3", "b"}, "1.0.0", [] { return iot::ota::SlotStatus{}; }};
+  std::string saved;
+  bool restarted{false};
+  iot::ota::CloudUpdate update;
+};
+
+std::string Uri(const std::string& package) {
+  return "https://cloud/firmware/p.tar?sha256=" + Sha(package) + "&version=2";
+}
+
+TEST(CloudUpdate, InstallsAcrossDroppedConnections) {
+  for (const bool ranges : {true, false}) {
+    FakeServer server;
+    server.ranges = ranges;
+    // Without Range every attempt starts over, so it must reach the end.
+    server.drop_after = ranges ? 1000 : 0;
+    CloudRun run(&server);
+    run.Push(Uri(server.package));
+    EXPECT_TRUE(run.restarted) << ranges;
+    EXPECT_TRUE(run.slot.selected);
+    EXPECT_FALSE(run.saved.empty());
+    EXPECT_EQ(server.offsets.size() > 1, ranges);
+  }
+}
+
+TEST(CloudUpdate, SaysWhyItFailed) {
+  using Outcome = iot::ota::CloudUpdate::Outcome;
+  FakeServer wrong;
+  CloudRun hash(&wrong);
+  EXPECT_EQ(hash.Push(Uri("other")), Outcome::kHashMismatch);
+  EXPECT_FALSE(hash.slot.selected);
+  EXPECT_FALSE(hash.update.Reason().empty());
+
+  FakeServer missing;
+  missing.status = 404;
+  CloudRun gone(&missing);
+  EXPECT_EQ(gone.Push(Uri(missing.package)), Outcome::kDownloadFailed);
+  EXPECT_EQ(missing.offsets.size(), 1U);
+
+  FakeServer any;
+  CloudRun unsigned_one(&any);
+  EXPECT_EQ(unsigned_one.Push("https://cloud/p.tar"), Outcome::kDownloadFailed);
+  EXPECT_TRUE(any.offsets.empty());
+  EXPECT_FALSE(unsigned_one.update.SetUri("ftp://cloud/p.tar"));
+}
+
+TEST(CloudUpdate, ReportsAfterTheRestart) {
+  using Outcome = iot::ota::CloudUpdate::Outcome;
+  FakeServer server;
+  const auto outcome = [&server](const std::string& saved,
+                                 const std::string& running) {
+    FakeSlot slot;
+    iot::ota::UpdateService service(&slot, {"esp32s3", "b"}, running,
+                                    [] { return iot::ota::SlotStatus{}; });
+    iot::ota::CloudUpdate update(
+        &service, server.Fetcher(),
+        {[saved] { return saved; }, [](const std::string&) {}}, running, [] {});
+    return update.GetOutcome();
+  };
+  EXPECT_EQ(outcome("", "1"), Outcome::kNone);
+  EXPECT_EQ(outcome("2", "2"), Outcome::kSuccess);
+  EXPECT_EQ(outcome("2", "1"), Outcome::kRolledBack);
 }
 
 }  // namespace

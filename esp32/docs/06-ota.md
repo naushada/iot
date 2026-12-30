@@ -42,7 +42,9 @@ is selected only after the whole package has checked out.
 - `/3/0/3` must report a plain version. The cloud does not push a version that is
   equal to or older than the installed one.
 - The cloud does not check the hardware type, so the device must.
-- The download is plain HTTP. The hash arrives over DTLS and protects integrity.
+- The hash arrives over DTLS and protects integrity, so the download may be
+  plain HTTP. A cloud behind a TLS proxy serves it over HTTPS
+  (`cloud.firmware.base.url`).
   Secure boot and flash encryption are not in version 1.
 
 ## Upload over the local network
@@ -63,9 +65,12 @@ The same package can be uploaded from the device's Software page.
   other sender, from any source, gets "another update is in progress". After
   60 s without a piece it can be replaced. LwM2M reports the refusal in its
   Update Result.
-- LwM2M (step 4): the download feeds the same service, so the same progress
-  applies. Object 5 reports state and result but no progress, so a vendor
-  object will carry size, received and written.
+- LwM2M (step 4, `core/ota/cloud_update.h`): the download feeds the same
+  service, so the same progress applies. It accepts http and https, follows
+  redirects and resumes with a Range request. Object 5 reports state and result
+  but no progress; a vendor object for that is not built.
+- The board restarts 3 s after a pushed package is installed. It keeps the new
+  image only once it has registered.
 - A new image that serves nothing within 10 minutes is rolled back.
 - Packages are not signed in version 1: whoever may upload may install anything.
 - The image is confirmed once the device has joined a network and served the

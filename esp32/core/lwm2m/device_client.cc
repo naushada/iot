@@ -65,7 +65,8 @@ void AddReadOnly(lwm2m::ObjectStore* store, std::uint32_t oid,
 }  // namespace
 
 DeviceClient::DeviceClient(DeviceConfig config, SecureChannel* channel,
-                           StateSink sink, Relay* relay)
+                           StateSink sink, Relay* relay,
+                           ota::CloudUpdate* update)
     : config_(std::move(config)),
       channel_(channel),
       sink_(std::move(sink)),
@@ -77,6 +78,7 @@ DeviceClient::DeviceClient(DeviceConfig config, SecureChannel* channel,
   AddReadOnly(store_.get(), 4, "Connectivity Monitoring", 4,
               [this] { return config_.lan_ip; });
   if (relay != nullptr) AddRelayObject(relay);
+  if (update != nullptr) AddFirmwareObject(update);
   dm_ = std::make_shared<lwm2m::DmClient>(store_);
 }
 
@@ -97,6 +99,36 @@ void DeviceClient::AddRelayObject(Relay* relay) {
     return accepted ? 0 : 1;
   };
   store_->find(kObject, 0)->resources[0] = std::move(open);
+}
+
+// Object 5, Firmware Update: 1 Package URI, 2 Update, 3 State, 5 Update Result,
+// 26 the reason in words (the cloud's own).
+void DeviceClient::AddFirmwareObject(ota::CloudUpdate* update) {
+  constexpr std::uint32_t kObject = 5;
+  const std::string name = "Firmware Update";
+  AddReadOnly(store_.get(), kObject, name, 3, [update] {
+    return std::to_string(static_cast<int>(update->GetState()));
+  });
+  AddReadOnly(store_.get(), kObject, name, 5, [update] {
+    return std::to_string(static_cast<int>(update->GetOutcome()));
+  });
+  AddReadOnly(store_.get(), kObject, name, 26,
+              [update] { return update->Reason(); });
+  lwm2m::Resource uri;
+  uri.rid = 1;
+  uri.type = lwm2m::ResourceType::String;
+  uri.ops = lwm2m::Operations::W;
+  uri.write = [update](const std::string& value) {
+    return update->SetUri(value) ? 0 : 1;
+  };
+  store_->find(kObject, 0)->resources[1] = std::move(uri);
+  lwm2m::Resource run;
+  run.rid = 2;
+  run.ops = lwm2m::Operations::E;
+  run.execute = [update](const std::string&) {
+    return update->Start() ? 0 : 1;
+  };
+  store_->find(kObject, 0)->resources[2] = std::move(run);
 }
 
 void DeviceClient::SetState(const std::string& state) {

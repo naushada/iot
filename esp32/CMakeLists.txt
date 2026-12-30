@@ -49,6 +49,7 @@ add_library(core STATIC
     core/net/routing_view.cc
     core/net/uplink.cc
     core/net/websocket_client.cc
+    core/ota/cloud_update.cc
     core/ota/update_package.cc
     core/ota/update_service.cc
     ${SHARED_SOURCES})

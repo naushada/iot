@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "cloud_update.h"
 #include "config_service.h"
 #include "data_store.h"
 #include "device_client.h"
@@ -24,6 +25,7 @@
 #include "relay.h"
 #include "runner_config.h"
 #include "stats.h"
+#include "update_service.h"
 
 namespace {
 
@@ -284,6 +286,59 @@ TEST(DeviceClient, OpensTheRelayTowardsItsOwnServer) {
   fake.relay.Configure(false, false);
   EXPECT_NE(ExecuteOpen(&cloud, &client, "aa"), coap::RSP_204_CHANGED);
   EXPECT_EQ(fake.asked.size(), 1U);
+}
+
+// A request on a resource of instance 0; returns the response code.
+int Request(FakeCloud* cloud, iot::DeviceClient* client, std::uint8_t method,
+            const char* object, const char* resource,
+            const std::string& payload) {
+  std::ostringstream wire;
+  coap::emit_header(wire, 9, "u", method, coap::TYPE_CON);
+  std::uint16_t previous = 0;
+  for (const char* segment : {object, "0", resource}) {
+    coap::emit_option(wire, coap::OPT_URI_PATH, segment, previous);
+  }
+  if (!payload.empty()) {
+    wire.put(static_cast<char>(0xFF));
+    wire << payload;
+  }
+  cloud->from_device.clear();
+  cloud->inbox.push_back(wire.str());
+  client->Poll(std::chrono::steady_clock::now(), kNoWait);
+  CoAPAdapter::CoAPMessage reply;
+  if (cloud->from_device.empty() ||
+      !cloud->parser.parseRequest(cloud->from_device.back(), reply)) {
+    return 0;
+  }
+  return reply.coapheader.code;
+}
+
+TEST(DeviceClient, TakesAFirmwarePushOnObject5) {
+  iot::ota::UpdateService service(nullptr, {"esp32s3", "b"}, "1",
+                                  [] { return iot::ota::SlotStatus{}; });
+  iot::ota::CloudUpdate update(
+      &service,
+      [](const std::string&, std::size_t) {
+        return std::unique_ptr<iot::ota::Source>();
+      },
+      {[] { return std::string(); }, [](const std::string&) {}}, "1", [] {});
+  FakeCloud cloud;
+  cloud.bootstrap.add_account(Account(kSerial));
+  iot::DeviceClient client({kSerial, "coaps://bs:5684", "k", "", "1", ""},
+                           &cloud, {}, nullptr, &update);
+  const auto now = std::chrono::steady_clock::now();
+  for (int i = 0; i < 20 && client.state() != "registered"; ++i) {
+    client.Poll(now, kNoWait);
+  }
+
+  EXPECT_NE(Request(&cloud, &client, coap::METHOD_POST, "5", "2", ""),
+            coap::RSP_204_CHANGED);  // No package address yet.
+  EXPECT_EQ(Request(&cloud, &client, coap::METHOD_PUT, "5", "1",
+                    "https://cloud/p.tar?sha256=ab"),
+            coap::RSP_204_CHANGED);
+  EXPECT_EQ(Request(&cloud, &client, coap::METHOD_POST, "5", "2", ""),
+            coap::RSP_204_CHANGED);
+  EXPECT_EQ(update.GetState(), iot::ota::CloudUpdate::State::kDownloading);
 }
 
 TEST(DeviceClient, CountsEachServersTraffic) {
