@@ -2,6 +2,7 @@
 // standing in for the cloud.
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -10,6 +11,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "cloud_update.h"
@@ -311,6 +313,70 @@ int Request(FakeCloud* cloud, iot::DeviceClient* client, std::uint8_t method,
     return 0;
   }
   return reply.coapheader.code;
+}
+
+// A download that brings one piece and then loses the connection.
+struct FirstPiece final : iot::ota::Source {
+  int Status() const override { return 200; }
+  std::size_t Length() const override { return 1000; }
+  int Read(char* out, std::size_t size) override {
+    if (done) return -1;
+    done = true;
+    const std::size_t count = std::min<std::size_t>(size, 100);
+    std::fill(out, out + count, 'x');
+    return static_cast<int>(count);
+  }
+  bool done{false};
+};
+
+TEST(DeviceClient, NotifiesTheDownloadsProgress) {
+  iot::ota::UpdateService service(nullptr, {"esp32s3", "b"}, "1",
+                                  [] { return iot::ota::SlotStatus{}; });
+  iot::ota::CloudUpdate update(
+      &service,
+      [](const std::string&, std::size_t) {
+        return std::make_unique<FirstPiece>();
+      },
+      {[] { return std::string(); }, [](const std::string&) {}}, "1", [] {},
+      std::chrono::hours(1));
+  FakeCloud cloud;
+  cloud.bootstrap.add_account(Account(kSerial));
+  iot::DeviceClient client({kSerial, "coaps://bs:5684", "k", "", "1", ""},
+                           &cloud, {}, nullptr, &update);
+  auto now = std::chrono::steady_clock::now();
+  for (int i = 0; i < 20 && client.state() != "registered"; ++i) {
+    client.Poll(now, kNoWait);
+  }
+
+  // The cloud subscribes, then the download gets under way.
+  cloud.from_device.clear();
+  std::ostringstream observe;
+  coap::emit_header(observe, 21, "\x17\x01\x02\x03", coap::METHOD_GET,
+                    coap::TYPE_CON);
+  std::uint16_t previous = 0;
+  coap::emit_option(observe, 6, "", previous);  // Observe: register.
+  for (const char* segment : {"5", "0", "27"}) {
+    coap::emit_option(observe, coap::OPT_URI_PATH, segment, previous);
+  }
+  cloud.inbox.push_back(observe.str());
+  client.Poll(now, kNoWait);
+  ASSERT_EQ(cloud.from_device.size(), 1U);
+  ASSERT_TRUE(
+      update.SetUri("https://cloud/p.tar?sha256=" + std::string(64, 'a')));
+  ASSERT_TRUE(update.Start());
+  std::thread download([&update] { update.Run(); });
+  for (int i = 0; i < 500 && update.Progress().empty(); ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  EXPECT_EQ(update.Progress(), "100/1000");
+  cloud.from_device.clear();
+  client.Poll(now, kNoWait);
+  update.Stop();
+  download.join();
+
+  ASSERT_EQ(cloud.from_device.size(), 1U);
+  EXPECT_NE(cloud.from_device[0].find("100/1000"), std::string::npos);
+  EXPECT_NE(cloud.from_device[0].find("\x17\x01\x02\x03"), std::string::npos);
 }
 
 TEST(DeviceClient, TakesAFirmwarePushOnObject5) {

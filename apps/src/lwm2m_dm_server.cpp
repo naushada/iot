@@ -46,6 +46,19 @@ std::string build_read(std::uint16_t messageId,
     return ss.str();
 }
 
+std::string build_observe(std::uint16_t messageId,
+                          const std::string& token,
+                          std::uint32_t oid,
+                          std::int32_t iid, std::int32_t rid) {
+    std::ostringstream ss;
+    emit_header(ss, messageId, token, METHOD_GET, TYPE_CON);
+    std::uint16_t prev = 0;
+    // Observe (option 6) precedes Uri-Path (11); 0 = register, an empty value.
+    emit_option(ss, /*Observe*/ 6, std::string(), prev);
+    emit_dm_path(ss, prev, oid, iid, rid);
+    return ss.str();
+}
+
 std::string build_discover(std::uint16_t messageId,
                            const std::string& token,
                            std::uint32_t oid,

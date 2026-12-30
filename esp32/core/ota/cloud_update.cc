@@ -59,6 +59,8 @@ bool CloudUpdate::SetUri(const std::string& uri) {
   uri_ = uri;
   outcome_ = Outcome::kNone;
   reason_.clear();
+  received_ = 0;
+  total_ = 0;
   return true;
 }
 
@@ -103,6 +105,18 @@ CloudUpdate::State CloudUpdate::GetState() const {
 CloudUpdate::Outcome CloudUpdate::GetOutcome() const {
   const std::lock_guard<std::mutex> lock(mutex_);
   return outcome_;
+}
+
+std::string CloudUpdate::Progress() const {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  if (total_ == 0) return {};
+  return std::to_string(received_) + "/" + std::to_string(total_);
+}
+
+void CloudUpdate::Note(std::size_t received, std::size_t total) {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  received_ = received;
+  total_ = total;
 }
 
 std::string CloudUpdate::Reason() const {
@@ -158,6 +172,7 @@ void CloudUpdate::Download(const std::string& uri) {
           return Fail(outcome, why);
         }
         received += size;
+        Note(received, total);
         if (received >= total) {
           memory_.save(answer.body.value("version", ""));
           {

@@ -79,6 +79,7 @@ class DeviceClient {
   void Handle(const std::string& datagram);
   void RunTimers(TimePoint now);
   void SendUpdate();
+  void NotifyProgress(TimePoint now);
   bool Send(const std::string& datagram);
   const char* Server() const;
   void SetState(const std::string& state);
@@ -100,6 +101,9 @@ class DeviceClient {
   TimePoint retry_at_{};
   TimePoint deadline_{};
   TimePoint next_ping_{};
+  ota::CloudUpdate* update_{nullptr};
+  std::string progress_;  // What was last notified.
+  TimePoint next_progress_{};
   std::uint16_t message_id_{0};
 
   // Device-management account delivered by bootstrap.

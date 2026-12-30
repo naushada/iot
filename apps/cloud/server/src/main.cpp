@@ -313,7 +313,7 @@ bool reconcile_registrations(data_store::Client& ds,
     // /5/0/5 result, /5/0/26 vendor reason) and stamped with the campaign id
     // it was pushed under — the failure feedback the version-baseline
     // completion heuristic can't provide.
-    struct UpdReport { std::string cid; int state = 0; int result = 0; std::string reason; };
+    struct UpdReport { std::string cid; int state = 0; int result = 0; std::string reason; std::string progress; };
     std::unordered_map<std::string, UpdReport> updReports;   // ep → readback
     try {
         auto arr = nlohmann::json::parse(js);
@@ -339,6 +339,7 @@ bool reconcile_registrations(data_store::Client& ds,
                     r.state  = e.value("update_state", 0);
                     r.result = e.value("update_result", 0);
                     r.reason = e.value("update_reason", std::string());
+                    r.progress = e.value("update_progress", std::string());
                     updReports[ep] = std::move(r);
                 }
                 online[std::move(ep)] = e.value("last_seen_unix",
@@ -434,6 +435,15 @@ bool reconcile_registrations(data_store::Client& ds,
                     // In-flight: mirror the device's real phase (1 downloading /
                     // 2 downloaded / 3 updating) so the progress bar tracks the
                     // device instead of sitting at the push-time value.
+                    // Bytes downloaded so far, as the device reports them.
+                    long got = 0, of = 0;
+                    if (std::sscanf(uit->second.progress.c_str(), "%ld/%ld",
+                                    &got, &of) == 2 && of > 0 &&
+                        row.value("received", 0L) != got) {
+                        row["received"] = got;
+                        row["total"] = of;
+                        st_changed = true;
+                    }
                     const int dst = uit->second.state;
                     if (dst >= 1 && dst <= 3 && row.value("state", 1) != dst) {
                         row["state"] = dst;

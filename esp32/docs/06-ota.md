@@ -67,8 +67,9 @@ The same package can be uploaded from the device's Software page.
   Update Result.
 - LwM2M (step 4, `core/ota/cloud_update.h`): the download feeds the same
   service, so the same progress applies. It accepts http and https, follows
-  redirects and resumes with a Range request. Object 5 reports state and result
-  but no progress; a vendor object for that is not built.
+  redirects and resumes with a Range request.
+- The cloud observes `/5/0/27` ("received/total" in bytes). The board notifies
+  at most every 2 s while it changes.
 - The board restarts 3 s after a pushed package is installed. It keeps the new
   image only once it has registered.
 - A new image that serves nothing within 10 minutes is rolled back.
