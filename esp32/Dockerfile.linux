@@ -12,12 +12,14 @@ RUN npx ng build --configuration esp32
 
 FROM docker.io/library/debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    g++ cmake make libmbedtls-dev liblua5.4-dev libgtest-dev ca-certificates \
+    g++ cmake make libmbedtls-dev libssl-dev liblua5.4-dev libgtest-dev ca-certificates \
     curl
 WORKDIR /src
 COPY apps/inc apps/inc
 COPY apps/src apps/src
 COPY apps/3rdparty/json/single_include apps/3rdparty/json/single_include
+COPY modules/server/relay/inc modules/server/relay/inc
+COPY modules/server/relay/src modules/server/relay/src
 COPY esp32/CMakeLists.txt esp32/CMakeLists.txt
 COPY esp32/core esp32/core
 COPY esp32/config esp32/config

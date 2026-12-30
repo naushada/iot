@@ -1,7 +1,37 @@
 # 20. Remote access to the device UI
 
-Status: 2026-12-30, **option B on demand was chosen**; the build spec is
+Status: 2026-12-30, **option B on demand was chosen, built and tried on a real
+board**: the device UI opened in a browser through the cloud. It is not yet
+reliable on a weak link (see "Verified" below). The build spec is
 [21](21-remote-ui-relay-spec.md). ESP32-S3 only.
+
+## Verified
+
+On 2026-12-30: ESP32-S3 behind NAT with no VPN, router mode on, firmware
+0.2-31.326.144.10, the cloud at a public host behind Caddy.
+
+| What | Result |
+|---|---|
+| **Launch UI**, then the device UI in the browser | works |
+| DM command to the board connected to the relay | 3.2 s, one sample |
+| Request without a cloud session | refused (302 to the login) |
+| Device API without a device login | refused by the board (401) |
+| Upgrade on `/relay/v1` without a token | refused (401) |
+| Web task stack never used | 6076 bytes of 16 KB |
+| Firmware image | 1.67 MB of a 4 MB slot |
+
+Seen going wrong on the same day, cause not yet known:
+
+- A request through the open relay answered `502` after 35 s and the connection
+  was lost. Another answered `504` after 70 s.
+- After a restart of the board, several TLS connections to the cloud in a row
+  failed at the 10 s limit, while LwM2M updates went on over DTLS.
+
+The test board's Wi-Fi is weak (-83 dBm). Not measured: internal RAM with the
+relay open, and local UI sessions at the same time.
+
+The rest of this page is the proposal as it was compared; "What exists today"
+describes the cloud before the relay.
 
 Goal: **Launch UI** on the cloud Endpoints page opens an ESP32-S3's web UI,
 though the board sits behind NAT.
@@ -133,19 +163,20 @@ Risks:
 
 ## Recommendation
 
+(Taken: option B.)
+
 **Option B**, if the need is the web UI. It avoids the port and the licence
 question, which are the two things that could stop option A. Choose A if other
 services on the board must be reachable, or one mechanism for all devices
 matters more than the work.
 
-## To decide
+## Decided
 
-1. Is the web UI enough, or must other ports be reachable?
-2. Relay: long-polling first, or a WebSocket from the start?
-3. Should remote access also be switchable from the cloud's Features page?
+1. The web UI is enough.
+2. A WebSocket from the start, not long-polling.
+3. The cloud's Features page switches the relay per device, on by default. The
+   board's `iot.relay.enable` is also on by default, and it never connects while
+   the `admin` password is the built-in one.
 
-## First step for option B
-
-Measure on the S3, before building the service: hold one TLS client connection
-to the cloud while the LwM2M session runs, and record heap, stack and whether
-registration stays up.
+The RAM measurement proposed as the first step is in
+[21](21-remote-ui-relay-spec.md).

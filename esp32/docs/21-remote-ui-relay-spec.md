@@ -1,6 +1,7 @@
 # 21. Remote UI relay: build spec
 
-Status: **agreed design (on demand), not built.** 2026-12-30. Background and the
+Status: **built (phases 1 to 5) and tried on a board**, 2026-12-30; phase 6 is
+open. Results are in [20](20-remote-ui-access.md). Background and the
 rejected VPN option: [20](20-remote-ui-access.md). ESP32-S3 only.
 
 ## Flow

@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
 
 set(APPS ${CMAKE_CURRENT_SOURCE_DIR}/../apps)
+set(RELAY ${CMAKE_CURRENT_SOURCE_DIR}/../modules/server/relay)
 
 # Shared with the Linux device and cloud builds, compiled from where they live.
 set(SHARED_SOURCES
@@ -47,6 +48,7 @@ add_library(core STATIC
     core/net/mbedtls_channel.cc
     core/net/routing_view.cc
     core/net/uplink.cc
+    core/net/websocket_client.cc
     core/ota/update_package.cc
     core/ota/update_service.cc
     ${SHARED_SOURCES})
@@ -94,12 +96,19 @@ add_executable(core_test
     test/ui_access_test.cc
     test/uplink_test.cc
     test/web_test.cc
+    test/relay_client_test.cc
+    # The cloud's own framing stands in for iot-relayd.
+    ${RELAY}/src/websocket.cc
+    ${RELAY}/src/frame.cc
+    ports/posix/relay_bridge.cc
+    ports/posix/relay_client.cc
     ${APPS}/src/lwm2m_bootstrap_server.cpp
     ${APPS}/src/lwm2m_registration_server.cpp
     ports/posix/http_server.cc
     ports/posix/tls_server.cc)
-target_include_directories(core_test PRIVATE ports/posix)
-target_link_libraries(core_test PRIVATE core GTest::gtest_main)
+target_include_directories(core_test PRIVATE ports/posix ${RELAY}/inc)
+find_library(CRYPTO crypto REQUIRED)
+target_link_libraries(core_test PRIVATE core ${CRYPTO} GTest::gtest_main)
 target_compile_definitions(core_test PRIVATE
     SCHEMA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/config/schema.lua")
 add_test(NAME core_test COMMAND core_test)
