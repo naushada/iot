@@ -125,14 +125,15 @@ int HttpSession::handle_input(ACE_HANDLE /*fd*/) {
     }
 
     if (m_pool && m_pool->size() > 0) {
-        // Off-load the handler to a worker thread. Suspend reads so no other
+        // Off-load the whole response to a worker. Suspend reads so no other
         // request (or close) is dispatched on this connection while the
-        // worker owns it; the worker routes, stores m_response, then hands
-        // delivery back to the reactor thread via the pool's completion queue.
+        // worker owns it; the worker routes, sends the response, then hands
+        // the connection back through the pool's completion queue. Sending
+        // here keeps a slow receiver from stalling the reactor thread.
         //
         // We deliberately do NOT use reactor()->notify(this, EXCEPT_MASK) to
         // drive handle_exception(): that dispatch dropped ~half its wakeups
-        // under load, leaving m_response unsent and the client hung. The
+        // under load, leaving the client hung. The
         // completion queue (drained every reactor tick) is reliable; the bare
         // notify() below only wakes the reactor so the drain runs promptly,
         // and is harmless if coalesced or lost.
@@ -140,7 +141,8 @@ int HttpSession::handle_input(ACE_HANDLE /*fd*/) {
         m_pool->submit([this, req = std::move(req)]() mutable {
             auto route_resp = m_router.route(req);
             m_response = route_resp.to_string(m_keep_alive);
-            m_pool->post_to_reactor([this]() { deliver_response(); });
+            const bool sent = send_response();
+            m_pool->post_to_reactor([this, sent]() { complete_response(sent); });
             if (reactor()) reactor()->notify();  // wake; not a handler dispatch
         });
         return 0;
@@ -151,12 +153,12 @@ int HttpSession::handle_input(ACE_HANDLE /*fd*/) {
     return finish_response();
 }
 
-void HttpSession::deliver_response() {
+void HttpSession::complete_response(bool sent) {
     // Runs on the reactor thread (invoked from WorkerPool::drain_reactor),
-    // so it is safe to touch the socket / TLS engine and to tear ourselves
-    // down here. Exactly one deliver_response() is queued per request.
-    int rc = finish_response();
-    if (rc == 0) {
+    // so it is safe to change the registration and to tear ourselves down
+    // here. Exactly one complete_response() is queued per request.
+    m_last_active = std::chrono::steady_clock::now();
+    if (sent && m_keep_alive) {
         if (reactor()) reactor()->resume_handler(this);  // keep-alive: re-arm
         return;
     }
@@ -170,25 +172,38 @@ void HttpSession::deliver_response() {
     handle_close(ACE_INVALID_HANDLE, ACE_Event_Handler::READ_MASK);
 }
 
-int HttpSession::finish_response() {
-    send_bytes(m_response.data(), m_response.size());
-    m_response.clear();
-    m_last_active = std::chrono::steady_clock::now();
-    return m_keep_alive ? 0 : -1;
+bool HttpSession::send_response() {
+    const bool sent = send_bytes(m_response.data(), m_response.size());
+    std::string().swap(m_response);  // a firmware response is megabytes
+    return sent;
 }
 
-void HttpSession::send_bytes(const char* data, std::size_t len) {
+int HttpSession::finish_response() {
+    const bool sent = send_response();
+    m_last_active = std::chrono::steady_clock::now();
+    return sent && m_keep_alive ? 0 : -1;
+}
+
+bool HttpSession::send_bytes(const char* data, std::size_t len) {
+    std::string out;
     if (m_tls) {
         // Encrypt then flush the resulting ciphertext to the socket.
-        if (m_tls->write_plaintext(data, len) == 0) {
-            std::string out;
-            if (m_tls->drain_outgoing(out)) {
-                peer().send_n(out.data(), out.size());
-            }
-        }
-    } else {
-        peer().send_n(data, len);
+        if (m_tls->write_plaintext(data, len) != 0) return false;
+        if (!m_tls->drain_outgoing(out)) return true;
+        data = out.data();
+        len = out.size();
     }
+    // The limit applies to each wait for room, not to the whole transfer.
+    const ACE_Time_Value stall(
+        static_cast<time_t>(kSendStallLimit.count()));
+    if (peer().send_n(data, len, &stall) != static_cast<ssize_t>(len)) {
+        ACE_DEBUG((LM_WARNING,
+                   ACE_TEXT("%D httpd:thread:%t %M %N:%l send of %B bytes "
+                            "incomplete: %p\n"),
+                   len, ACE_TEXT("send_n")));
+        return false;
+    }
+    return true;
 }
 
 int HttpSession::handle_close(ACE_HANDLE /*fd*/, ACE_Reactor_Mask /*mask*/) {
@@ -196,7 +211,10 @@ int HttpSession::handle_close(ACE_HANDLE /*fd*/, ACE_Reactor_Mask /*mask*/) {
         // Best-effort close_notify so the client sees a clean shutdown.
         m_tls->shutdown();
         std::string out;
-        if (m_tls->drain_outgoing(out)) peer().send_n(out.data(), out.size());
+        // Never wait here: this runs on the reactor thread.
+        if (m_tls->drain_outgoing(out)) {
+            peer().send_n(out.data(), out.size(), &ACE_Time_Value::zero);
+        }
     }
     peer().close();
     delete this;

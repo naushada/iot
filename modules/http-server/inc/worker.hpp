@@ -1,25 +1,26 @@
 #ifndef __http_server_worker_hpp__
 #define __http_server_worker_hpp__
 
-/// Fixed-size thread pool for off-loading HTTP handler work from the
-/// reactor thread (L18 / FUP-L18-1).
+/// Fixed-size ACE_Task pool that handles HTTP requests off the reactor
+/// thread (L18 / FUP-L18-1).
 ///
-/// The reactor thread parses requests and submits a job per request; a
-/// worker runs the (possibly blocking, e.g. long-poll) handler and posts
-/// the response back to the reactor for sending. Socket / TLS I/O stays on
-/// the reactor thread — workers only compute. See session.cpp.
+/// The reactor thread parses requests and submits a job per request. A
+/// worker runs the (possibly blocking, e.g. long-poll) handler, builds the
+/// response and sends it, so a slow receiver never holds up the reactor.
+/// The worker then hands the connection back to the reactor to re-arm or
+/// close it. See session.cpp.
 
-#include <condition_variable>
 #include <cstddef>
 #include <functional>
 #include <mutex>
-#include <queue>
-#include <thread>
 #include <vector>
+
+#include <ace/Synch_Traits.h>
+#include <ace/Task.h>
 
 namespace http_server {
 
-class WorkerPool {
+class WorkerPool : public ACE_Task<ACE_MT_SYNCH> {
 public:
     using Job = std::function<void()>;
 
@@ -27,7 +28,7 @@ public:
     /// original single-threaded behaviour. Otherwise start() spins up
     /// `threads` workers.
     explicit WorkerPool(std::size_t threads);
-    ~WorkerPool();
+    ~WorkerPool() override;
 
     WorkerPool(const WorkerPool&) = delete;
     WorkerPool& operator=(const WorkerPool&) = delete;
@@ -35,7 +36,7 @@ public:
     /// Spawn the worker threads (no-op when threads == 0).
     void start();
 
-    /// Stop accepting jobs, drain nothing, wake + join all workers.
+    /// Stop accepting jobs, finish the queued ones and join all workers.
     /// Idempotent; also called by the destructor.
     void stop();
 
@@ -43,16 +44,16 @@ public:
     /// the caller's thread (so callers need no special-casing).
     void submit(Job job);
 
-    /// Queue a callback to be executed on the reactor thread. A worker that
-    /// has finished computing a response uses this to deliver it (socket /
-    /// TLS I/O is reactor-thread-only). The reactor loop must call
+    /// Queue a callback to be executed on the reactor thread. A worker uses
+    /// this once it has sent a response, because only the reactor thread may
+    /// resume or remove a handler. The reactor loop must call
     /// drain_reactor() once per iteration to run the queued callbacks.
     ///
     /// This deliberately replaces the old `reactor()->notify(this,
     /// EXCEPT_MASK)` handoff: that dispatch dropped ~half its wakeups under
-    /// load, leaving the response unsent and the client hung. A mutex-guarded
-    /// queue drained by the reactor is reliable; an optional bare notify()
-    /// only nudges the reactor awake so the drain runs without tick latency.
+    /// load. A mutex-guarded queue drained by the reactor is reliable; an
+    /// optional bare notify() only nudges the reactor awake so the drain
+    /// runs without tick latency.
     void post_to_reactor(Job fn);
 
     /// Run every callback queued via post_to_reactor() since the last call.
@@ -62,18 +63,16 @@ public:
 
     std::size_t size() const { return m_threads; }
 
+    /// Worker thread body: runs queued jobs until told to stop.
+    int svc() override;
+
 private:
-    void run();
+    const std::size_t m_threads;
+    std::mutex        m_mtx;  // guards m_stop and m_started
+    bool              m_stop = false;
+    bool              m_started = false;
 
-    const std::size_t       m_threads;
-    std::vector<std::thread> m_pool;
-    std::queue<Job>          m_jobs;
-    std::mutex               m_mtx;
-    std::condition_variable  m_cv;
-    bool                     m_stop = false;
-    bool                     m_started = false;
-
-    // Reactor-thread completion queue (worker → reactor response handoff).
+    // Reactor-thread completion queue (worker → reactor handoff).
     std::vector<Job> m_reactor_jobs;
     std::mutex       m_reactor_mtx;
 };
