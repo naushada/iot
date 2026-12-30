@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "api.h"
+#include "cloud_update.h"
 #include "config_service.h"
 #include "core_link.h"
 #include "data_store.h"
@@ -56,6 +57,7 @@
 #include "stats.h"
 #include "udp_socket.h"
 #if CONFIG_IDF_TARGET_ESP32S3
+#include "http_source.h"
 #include "ota_target.h"
 #include "relay_tls.h"
 #include "tls_server.h"
@@ -295,8 +297,11 @@ void RunCore(Device* device) {
         if (action == "ui-served") {
 #if CONFIG_IDF_TARGET_ESP32S3
           // It boots, has a network and can be reached: keep this image.
-          if (pending) iot::esp32_port::ConfirmImage();
-          pending = false;
+          const auto pushed = device->config.Value("update.cloud.version");
+          if (pending && !(pushed.is_string() && pushed == kVersion)) {
+            iot::esp32_port::ConfirmImage();
+            pending = false;
+          }
 #endif
           return;
         }
@@ -324,6 +329,21 @@ void RunCore(Device* device) {
       });
 #if CONFIG_IDF_TARGET_ESP32S3
   server.SetUpdater(&updates);
+  // The cloud's push (docs/06): Object 5 asks, this thread downloads.
+  static std::atomic<bool> restart{false};
+  static iot::ota::CloudUpdate cloud_update(
+      &updates, iot::esp32_port::FetchHttp,
+      {[device] {
+         const auto value = device->config.Value("update.cloud.version");
+         return value.is_string() ? value.get<std::string>() : std::string();
+       },
+       [device](const std::string& version) {
+         device->config.Set({{"update.cloud.version", version}},
+                            iot::Role::kAdmin);
+       }},
+      kVersion, [] { restart = true; });
+  Spawn("update", 10240, [] { cloud_update.Run(); }).detach();
+  runner.SetUpdate(&cloud_update);
   // The cloud relay (docs/21): the client core asks, this thread connects.
   static iot::posix_port::RelayClient relay(&runner.GetRelay(), &device->relay,
                                             iot::esp32_port::DialTls);
@@ -333,6 +353,19 @@ void RunCore(Device* device) {
 #endif
   while (true) {
 #if CONFIG_IDF_TARGET_ESP32S3
+    if (restart) {
+      // Time for the cloud to read the state before the board goes.
+      std::this_thread::sleep_for(std::chrono::seconds(3));
+      esp_restart();
+    }
+    // A new image that registers is kept, whether or not anyone opens the UI.
+    if (pending) {
+      const auto state = device->store.Get("iot.conn.state");
+      if (state && state->value == "registered") {
+        iot::esp32_port::ConfirmImage();
+        pending = false;
+      }
+    }
     if (pending && std::chrono::steady_clock::now() - boot_at > kConfirmLimit) {
       iot::esp32_port::RollBack();
     }

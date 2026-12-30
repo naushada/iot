@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -32,8 +33,8 @@ struct Answer {
 };
 
 /// @brief One upload at a time: while one is under way, others are refused.
-/// An upload that sends nothing for kIdleLimit can be replaced. Not thread
-/// safe: use it from the core's thread.
+/// An upload that sends nothing for kIdleLimit can be replaced. Info() and
+/// Chunk() may be called from any thread.
 class UpdateService {
  public:
   /// How long a silent upload keeps others out.
@@ -66,11 +67,14 @@ class UpdateService {
   /// @param size Whole package size, or 0 if not known.
   /// @param source Who is sending: "upload" or "lwm2m".
   /// @param id Tells one upload from another; the same for all its pieces.
+  /// @param sha256 Hex digest the whole package must have, taken from the first
+  /// piece; empty if there is none to check against.
   /// @return 200; 409 if another update is under way, or with the offset
   /// expected; or 400 with the reason the package is refused.
   Answer Chunk(std::size_t offset, bool last, std::string_view data,
                std::size_t size = 0, const std::string& source = "upload",
-               const std::string& id = std::string());
+               const std::string& id = std::string(),
+               const std::string& sha256 = std::string());
 
  private:
   struct Progress {
@@ -94,6 +98,8 @@ class UpdateService {
   Clock clock_{std::chrono::steady_clock::now};
 
   bool Active() const;
+
+  mutable std::mutex mutex_;
 };
 
 }  // namespace iot::ota

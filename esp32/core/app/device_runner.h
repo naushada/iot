@@ -59,6 +59,10 @@ class DeviceRunner {
   /// @return It; lives as long as this object.
   Relay& GetRelay() { return relay_; }
 
+  /// @brief Gives the board Object 5. Call before the first Configure().
+  /// @param update Must outlive this object.
+  void SetUpdate(ota::CloudUpdate* update);
+
   /// @brief Drops the session and bootstraps again.
   void Restart();
 
@@ -74,6 +78,7 @@ class DeviceRunner {
   DataStore* store_;
   ChannelFactory factory_;
   Relay relay_;  // Before the thread that uses it.
+  ota::CloudUpdate* update_{nullptr};
   std::mutex mutex_;
   std::mutex note_mutex_;  // Guards note_ only; never held with mutex_.
   std::function<std::string()> note_;

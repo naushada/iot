@@ -1,5 +1,6 @@
 #include "update_service.h"
 
+#include <mutex>
 #include <utility>
 
 namespace iot::ota {
@@ -24,6 +25,7 @@ bool UpdateService::Active() const {
 }
 
 Answer UpdateService::Info() const {
+  const std::lock_guard<std::mutex> lock(mutex_);
   const SlotStatus slots = slots_();
   const std::string stage = installer_ != nullptr && !Active()
                                 ? std::string("stalled")
@@ -47,7 +49,9 @@ Answer UpdateService::Info() const {
 
 Answer UpdateService::Chunk(std::size_t offset, bool last,
                             std::string_view data, std::size_t size,
-                            const std::string& source, const std::string& id) {
+                            const std::string& source, const std::string& id,
+                            const std::string& sha256) {
+  const std::lock_guard<std::mutex> lock(mutex_);
   // Writing again would overwrite the slot that is about to start.
   if (installed_) {
     return Refused(409, "an update is installed: restart the device", 0);
@@ -58,8 +62,7 @@ Answer UpdateService::Chunk(std::size_t offset, bool last,
   }
   if (offset == 0) {
     owner_ = owner;
-    installer_ =
-        std::make_unique<PackageInstaller>(target_, hardware_, std::string());
+    installer_ = std::make_unique<PackageInstaller>(target_, hardware_, sha256);
     received_ = 0;
     progress_ = {source, "receiving", "", size, 0};
   }

@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 
+#include "cloud_update.h"
 #include "lwm2m_bootstrap_client.hpp"
 #include "lwm2m_dm_client.hpp"
 #include "lwm2m_object_store.hpp"
@@ -50,8 +51,9 @@ class DeviceClient {
   /// @param sink Called on each state change; may be empty.
   /// @param relay Serves Object 33001 and must outlive this object; without one
   /// the board has no such object.
+  /// @param update Serves Object 5, likewise.
   DeviceClient(DeviceConfig config, SecureChannel* channel, StateSink sink,
-               Relay* relay = nullptr);
+               Relay* relay = nullptr, ota::CloudUpdate* update = nullptr);
 
   /// @brief One turn: handle at most one datagram, then run the timers.
   /// @param now Current time, passed in so tests control it.
@@ -70,6 +72,7 @@ class DeviceClient {
   enum class Phase { kIdle, kBootstrap, kRegistration };
 
   void AddRelayObject(Relay* relay);
+  void AddFirmwareObject(ota::CloudUpdate* update);
   void StartBootstrap(TimePoint now);
   void StartRegistration(TimePoint now);
   void Fail(TimePoint now, const std::string& why);

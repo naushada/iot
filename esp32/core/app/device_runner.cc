@@ -55,6 +55,11 @@ std::string DeviceRunner::Note() {
   return text.empty() ? text : " (" + text + ")";
 }
 
+void DeviceRunner::SetUpdate(ota::CloudUpdate* update) {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  update_ = update;
+}
+
 void DeviceRunner::Restart() {
   const std::lock_guard<std::mutex> lock(mutex_);
   ++generation_;
@@ -82,7 +87,7 @@ void DeviceRunner::Run() {
                 Log("conn.state " + state + Note());
                 store_->Set("iot.conn.state", state);
               },
-              &relay_);
+              &relay_, update_);
         }
       }
     }
