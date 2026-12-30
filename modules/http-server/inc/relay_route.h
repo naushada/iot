@@ -78,22 +78,31 @@ inline bool IsRelayHeader(const std::string& name) {
   return name.rfind("x-relay-", 0) == 0;
 }
 
+/// @brief Makes a path safe inside a quoted attribute; it comes from the
+/// request.
+/// @param text The path.
+/// @return The escaped text.
+inline std::string Escaped(const std::string& text) {
+  std::string out;
+  for (const char c : text) {
+    if (c == '&') {
+      out += "&amp;";
+    } else if (c == '"') {
+      out += "&quot;";
+    } else if (c == '<') {
+      out += "&lt;";
+    } else {
+      out += c;
+    }
+  }
+  return out;
+}
+
 /// @brief The page shown while the board has not connected yet.
 /// @param prefix The device's path, "/dev/<ep>/", still URL-encoded.
 /// @return HTML. The response should also carry "Refresh: 2".
 inline std::string WaitingPage(const std::string& prefix) {
-  std::string action;  // The prefix comes from the request: escape it.
-  for (const char c : prefix) {
-    if (c == '&') {
-      action += "&amp;";
-    } else if (c == '"') {
-      action += "&quot;";
-    } else if (c == '<') {
-      action += "&lt;";
-    } else {
-      action += c;
-    }
-  }
+  std::string action = Escaped(prefix);
   action += kCancelPath + 1;  // The prefix ends in a slash.
   return "<!doctype html><meta charset=\"utf-8\">"
          "<title>Waiting for device</title>"
@@ -101,6 +110,18 @@ inline std::string WaitingPage(const std::string& prefix) {
          "an offline device connects when it next registers.</p>"
          "<form method=\"post\" action=\"" +
          action + "\"><button>Cancel</button></form>";
+}
+
+/// @brief The page shown after Cancel. It stays in the tab Launch UI opened,
+/// which a script cannot reliably close.
+/// @param prefix The device's path, as for WaitingPage().
+/// @return HTML.
+inline std::string CancelledPage(const std::string& prefix) {
+  return "<!doctype html><meta charset=\"utf-8\">"
+         "<title>Cancelled</title>"
+         "<p>Cancelled. You can close this tab.</p>"
+         "<p><a href=\"" +
+         Escaped(prefix) + "\">Try again</a></p>";
 }
 
 }  // namespace http_server::relay
