@@ -31,6 +31,8 @@ DeviceRunner::~DeviceRunner() {
 }
 
 void DeviceRunner::Configure(const RunnerConfig& config) {
+  // Takes effect at once: these do not need a new session.
+  relay_.Configure(config.relay_enabled, config.default_password);
   const std::lock_guard<std::mutex> lock(mutex_);
   if (config == wanted_) return;
   wanted_ = config;
@@ -74,10 +76,12 @@ void DeviceRunner::Run() {
         if (!device.serial.empty() && !device.bs_uri.empty() &&
             !device.bs_psk.empty()) {
           client = std::make_unique<DeviceClient>(
-              device, channel.get(), [this](const std::string& state) {
+              device, channel.get(),
+              [this](const std::string& state) {
                 Log("conn.state " + state + Note());
                 store_->Set("iot.conn.state", state);
-              });
+              },
+              &relay_);
         }
       }
     }

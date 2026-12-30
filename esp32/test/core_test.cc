@@ -18,6 +18,7 @@
 #include "lwm2m_registration.hpp"
 #include "lwm2m_registration_server.hpp"
 #include "nlohmann/json.hpp"
+#include "relay.h"
 #include "stats.h"
 
 namespace {
@@ -178,6 +179,107 @@ TEST(DeviceClient, BootstrapsRegistersAndAnswersARead) {
   ASSERT_TRUE(cloud.parser.parseRequest(cloud.from_device.back(), reply));
   EXPECT_EQ(reply.coapheader.code, coap::RSP_205_CONTENT);
   EXPECT_EQ(reply.payload, "9.9.9");
+}
+
+constexpr char kToken[] = "0123456789abcdef";
+
+// A relay that is allowed and records what it was asked to do.
+struct FakeRelay {
+  FakeRelay() {
+    relay.SetConnector(
+        [this](const iot::RelayTarget& target) { asked.push_back(target); });
+    relay.Configure(true, false);
+  }
+  iot::Relay relay;
+  std::vector<iot::RelayTarget> asked;
+};
+
+TEST(Relay, NeedsTheSwitchAChangedPasswordAndAConnector) {
+  iot::Relay bare;
+  bare.Configure(true, false);
+  EXPECT_EQ(bare.State(), "off");
+  EXPECT_FALSE(bare.Open({"cloud", "ep", kToken}));
+
+  FakeRelay fake;
+  EXPECT_EQ(fake.relay.State(), "idle");
+  fake.relay.Configure(false, false);
+  EXPECT_FALSE(fake.relay.Open({"cloud", "ep", kToken}));
+  fake.relay.Configure(true, true);  // The default password.
+  EXPECT_EQ(fake.relay.State(), "off");
+  EXPECT_FALSE(fake.relay.Open({"cloud", "ep", kToken}));
+  EXPECT_TRUE(fake.asked.empty());
+}
+
+TEST(Relay, RefusesATokenThatCouldAddAHeader) {
+  FakeRelay fake;
+  for (const std::string& bad : {std::string(), std::string("ab\r\nX: y"),
+                                 std::string("abcg"), std::string(129, 'a')}) {
+    EXPECT_FALSE(fake.relay.Open({"cloud", "ep", bad})) << bad;
+  }
+  EXPECT_FALSE(fake.relay.Open({"", "ep", kToken}));
+  EXPECT_TRUE(fake.asked.empty());
+}
+
+TEST(Relay, IgnoresARepeatUnlessTheAttemptFailed) {
+  using Link = iot::Relay::Link;
+  FakeRelay fake;
+  EXPECT_TRUE(fake.relay.Open({"cloud", "ep", kToken}));
+  EXPECT_EQ(fake.relay.State(), "connecting");
+  EXPECT_TRUE(fake.relay.Open({"cloud", "ep", kToken}));
+  fake.relay.Report(kToken, Link::kOpen);
+  EXPECT_TRUE(fake.relay.Open({"cloud", "ep", kToken}));
+  EXPECT_EQ(fake.asked.size(), 1U);
+  fake.relay.Report(kToken, Link::kFailed);
+  EXPECT_TRUE(fake.relay.Open({"cloud", "ep", kToken}));
+  EXPECT_EQ(fake.asked.size(), 2U);
+  EXPECT_TRUE(fake.relay.Open({"cloud", "ep", "ff"}));
+  fake.relay.Report(kToken, Link::kOpen);  // News of the replaced one.
+  EXPECT_EQ(fake.relay.State(), "connecting");
+  EXPECT_EQ(fake.asked.size(), 3U);
+}
+
+// Executes /33001/0/0 on a registered client and returns the response code.
+int ExecuteOpen(FakeCloud* cloud, iot::DeviceClient* client,
+                const std::string& token) {
+  std::ostringstream wire;
+  coap::emit_header(wire, 8, "r", coap::METHOD_POST, coap::TYPE_CON);
+  std::uint16_t previous = 0;
+  for (const char* segment : {"33001", "0", "0"}) {
+    coap::emit_option(wire, coap::OPT_URI_PATH, segment, previous);
+  }
+  wire.put(static_cast<char>(0xFF));
+  wire << token;
+  cloud->from_device.clear();
+  cloud->inbox.push_back(wire.str());
+  client->Poll(std::chrono::steady_clock::now(), kNoWait);
+  CoAPAdapter::CoAPMessage reply;
+  if (cloud->from_device.empty() ||
+      !cloud->parser.parseRequest(cloud->from_device.back(), reply)) {
+    return 0;
+  }
+  return reply.coapheader.code;
+}
+
+TEST(DeviceClient, OpensTheRelayTowardsItsOwnServer) {
+  FakeCloud cloud;
+  cloud.bootstrap.add_account(Account(kSerial));
+  FakeRelay fake;
+  iot::DeviceClient client({kSerial, "coaps://bs:5684", "k", "", "1.0.0", ""},
+                           &cloud, {}, &fake.relay);
+  const auto now = std::chrono::steady_clock::now();
+  for (int i = 0; i < 20 && client.state() != "registered"; ++i) {
+    client.Poll(now, kNoWait);
+  }
+
+  EXPECT_EQ(ExecuteOpen(&cloud, &client, kToken), coap::RSP_204_CHANGED);
+  ASSERT_EQ(fake.asked.size(), 1U);
+  EXPECT_EQ(fake.asked[0].host, "dm");  // From coaps://dm:5683.
+  EXPECT_EQ(fake.asked[0].endpoint, kSerial);
+  EXPECT_EQ(fake.asked[0].token, kToken);
+
+  fake.relay.Configure(false, false);
+  EXPECT_NE(ExecuteOpen(&cloud, &client, "aa"), coap::RSP_204_CHANGED);
+  EXPECT_EQ(fake.asked.size(), 1U);
 }
 
 TEST(DeviceClient, CountsEachServersTraffic) {

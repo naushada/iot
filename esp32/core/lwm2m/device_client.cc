@@ -65,7 +65,7 @@ void AddReadOnly(lwm2m::ObjectStore* store, std::uint32_t oid,
 }  // namespace
 
 DeviceClient::DeviceClient(DeviceConfig config, SecureChannel* channel,
-                           StateSink sink)
+                           StateSink sink, Relay* relay)
     : config_(std::move(config)),
       channel_(channel),
       sink_(std::move(sink)),
@@ -76,7 +76,27 @@ DeviceClient::DeviceClient(DeviceConfig config, SecureChannel* channel,
   AddReadOnly(store_.get(), 3, "Device", 3, [this] { return config_.version; });
   AddReadOnly(store_.get(), 4, "Connectivity Monitoring", 4,
               [this] { return config_.lan_ip; });
+  if (relay != nullptr) AddRelayObject(relay);
   dm_ = std::make_shared<lwm2m::DmClient>(store_);
+}
+
+// Object 33001, Relay: resource 0 Open (execute, the token), 1 State (read).
+void DeviceClient::AddRelayObject(Relay* relay) {
+  constexpr std::uint32_t kObject = 33001;
+  AddReadOnly(store_.get(), kObject, "Relay", 1,
+              [relay] { return relay->State(); });
+  lwm2m::Resource open;
+  open.rid = 0;
+  open.ops = lwm2m::Operations::E;
+  open.execute = [this, relay](const std::string& token) {
+    // Only the server this board is registered with says where.
+    const auto uri = ParseCoapsUri(dm_uri_);
+    const bool accepted =
+        uri && relay->Open({uri->host, config_.serial, token});
+    Log(accepted ? "relay: asked to connect" : "relay: request refused");
+    return accepted ? 0 : 1;
+  };
+  store_->find(kObject, 0)->resources[0] = std::move(open);
 }
 
 void DeviceClient::SetState(const std::string& state) {
