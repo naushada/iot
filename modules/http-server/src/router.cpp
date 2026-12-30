@@ -1,5 +1,6 @@
 #include "router.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <sys/stat.h>
@@ -40,12 +41,81 @@ std::string read_file(const std::string& path) {
     return ss.str();
 }
 
+// The bytes [first, first + length) of a file. Empty on error.
+std::string read_file_part(const std::string& path, std::size_t first,
+                           std::size_t length) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f || !f.seekg(static_cast<std::streamoff>(first))) return {};
+    std::string part(length, '\0');
+    f.read(&part[0], static_cast<std::streamsize>(length));
+    part.resize(static_cast<std::size_t>(f.gcount()));
+    return part;
+}
+
+// A decimal number that is the whole of `text`.
+bool to_number(const std::string& text, std::size_t& out) {
+    if (text.empty() || text.size() > 18 ||
+        text.find_first_not_of("0123456789") != std::string::npos) {
+        return false;
+    }
+    out = static_cast<std::size_t>(std::stoull(text));
+    return true;
+}
+
+// "bytes=N-" or "bytes=N-M", one range only. Anything else is ignored, so the
+// whole file is sent. `last` is left alone when the range has no end.
+bool parse_range(const std::string& value, std::size_t& first,
+                 std::size_t& last) {
+    const std::string unit = "bytes=";
+    if (value.rfind(unit, 0) != 0) return false;
+    const auto dash = value.find('-', unit.size());
+    if (dash == std::string::npos) return false;
+    if (!to_number(value.substr(unit.size(), dash - unit.size()), first)) {
+        return false;
+    }
+    const std::string end = value.substr(dash + 1);
+    return end.empty() || (to_number(end, last) && last >= first);
+}
+
+// A firmware file, or the part of it a resuming download asks for.
+HttpResponse serve_download(const std::string& path,
+                            const HttpParser::Request& req) {
+    HttpResponse r;
+    r.content_type = mime_type(path);
+    r.headers["Accept-Ranges"] = "bytes";
+    struct stat st;
+    const std::size_t size = ::stat(path.c_str(), &st) == 0
+                                 ? static_cast<std::size_t>(st.st_size)
+                                 : 0;
+    std::size_t first = 0;
+    std::size_t last = std::string::npos;
+    const auto range = req.headers.find("range");
+    if (range == req.headers.end() ||
+        !parse_range(range->second, first, last)) {
+        r.body = read_file(path);
+        return r;
+    }
+    if (first >= size) {
+        r.status = 416;
+        r.headers["Content-Range"] = "bytes */" + std::to_string(size);
+        return r;
+    }
+    last = std::min(last, size - 1);
+    r.status = 206;
+    r.headers["Content-Range"] = "bytes " + std::to_string(first) + "-" +
+                                 std::to_string(last) + "/" +
+                                 std::to_string(size);
+    r.body = read_file_part(path, first, last - first + 1);
+    return r;
+}
+
 } // namespace
 
 std::string HttpResponse::to_string(bool keep_alive) const {
     const char* reason = "OK";
     switch (status) {
         case 200: reason = "OK"; break;
+        case 206: reason = "Partial Content"; break;
         case 301: reason = "Moved Permanently"; break;
         case 302: reason = "Found"; break;
         case 400: reason = "Bad Request"; break;
@@ -54,6 +124,7 @@ std::string HttpResponse::to_string(bool keep_alive) const {
         case 405: reason = "Method Not Allowed"; break;
         case 411: reason = "Length Required"; break;
         case 413: reason = "Content Too Large"; break;
+        case 416: reason = "Range Not Satisfiable"; break;
         case 500: reason = "Internal Server Error"; break;
         case 502: reason = "Bad Gateway"; break;
         case 503: reason = "Service Unavailable"; break;
@@ -152,15 +223,10 @@ HttpResponse Router::route(const HttpParser::Request& req) const {
         std::string fpath = m_fw_dir;
         if (!fpath.empty() && fpath.back() != '/') fpath += '/';
         fpath += rel;
+        if (file_exists(fpath)) return serve_download(fpath, req);
         HttpResponse r;
-        if (file_exists(fpath)) {
-            r.status = 200;
-            r.content_type = mime_type(fpath);
-            r.body = read_file(fpath);
-        } else {
-            r.status = 404;
-            r.body = R"({"ok":false,"err":"firmware not found"})";
-        }
+        r.status = 404;
+        r.body = R"({"ok":false,"err":"firmware not found"})";
         return r;
     }
 

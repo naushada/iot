@@ -134,9 +134,12 @@ The average includes the time lost to dropped connections, restart and
 registration, so it is not the speed of the link.
 
 The proxy logged three connections it had to give up on (`i/o timeout`: the
-board stopped receiving). Each next request continued with `Range`:
+board stopped receiving). Each next request asked with `Range` to continue,
+but the server at that time ignored it and answered `200` with the whole file,
+so **each attempt started again from byte 0**. The package arrived in the
+attempt that was not cut.
 
-| Given up at | That request had started at byte |
+| Given up at | That request had asked to start at byte |
 |---|---|
 | 14:00:48 | 0 |
 | 14:04:56 | 1,822,617 (48%) |
@@ -149,7 +152,7 @@ a fixed 30% throughout.
 
 | Interruption | What happens |
 |---|---|
-| The connection drops | resumes from the last byte received |
+| The connection drops | resumes from the last byte received, if the server answers `Range` with `206` (the cloud does); otherwise starts again |
 | The LwM2M session drops | the download carries on; it has its own connection |
 | The board restarts or loses power | starts from the beginning |
 | 8 attempts in a row bring nothing | the update fails; a new push starts from the beginning |

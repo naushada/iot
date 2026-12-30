@@ -3,6 +3,8 @@
 
 #include <gtest/gtest.h>
 
+#include <fstream>
+
 #include <string>
 
 #include "parser.hpp"
@@ -83,4 +85,47 @@ TEST(Router, Route_handler_receives_request) {
     auto resp = r.route(make_req("POST", "/submit", "payload"));
     EXPECT_EQ(200, resp.status);
     EXPECT_EQ("payload", resp.body);
+}
+
+// A download that was cut off asks for the rest.
+TEST(Router, Firmware_download_can_be_resumed) {
+    const std::string dir = ::testing::TempDir();
+    {
+        std::ofstream f(dir + "/fw.tar", std::ios::binary);
+        f << "0123456789";
+    }
+    Router r;
+    r.set_firmware_dir("/firmware/", dir);
+    const auto get = [&r](const std::string& range) {
+        auto req = make_req("GET", "/firmware/fw.tar");
+        if (!range.empty()) req.headers["range"] = range;
+        return r.route(req);
+    };
+
+    auto whole = get("");
+    EXPECT_EQ(200, whole.status);
+    EXPECT_EQ("0123456789", whole.body);
+    EXPECT_EQ("bytes", whole.headers["Accept-Ranges"]);
+
+    auto rest = get("bytes=4-");
+    EXPECT_EQ(206, rest.status);
+    EXPECT_EQ("456789", rest.body);
+    EXPECT_EQ("bytes 4-9/10", rest.headers["Content-Range"]);
+    EXPECT_NE(std::string::npos,
+              rest.to_string().find("HTTP/1.1 206 Partial Content"));
+
+    auto middle = get("bytes=2-4");
+    EXPECT_EQ("234", middle.body);
+    EXPECT_EQ("bytes 2-4/10", middle.headers["Content-Range"]);
+    EXPECT_EQ("789", get("bytes=7-99").body);
+
+    auto past = get("bytes=10-");
+    EXPECT_EQ(416, past.status);
+    EXPECT_EQ("bytes */10", past.headers["Content-Range"]);
+
+    // Forms that are not handled get the whole file.
+    for (const char* odd : {"bytes=-3", "bytes=5-2", "bytes=0-1,4-5",
+                            "items=1-", "bytes=x-"}) {
+        EXPECT_EQ(200, get(odd).status) << odd;
+    }
 }

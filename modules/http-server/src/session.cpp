@@ -195,7 +195,8 @@ bool HttpSession::send_bytes(const char* data, std::size_t len) {
     }
     // The limit applies to each wait for room, not to the whole transfer.
     const ACE_Time_Value stall(
-        static_cast<time_t>(kSendStallLimit.count()));
+        static_cast<time_t>(
+            std::chrono::seconds(kSendStallLimit).count()));
     if (peer().send_n(data, len, &stall) != static_cast<ssize_t>(len)) {
         ACE_DEBUG((LM_WARNING,
                    ACE_TEXT("%D httpd:thread:%t %M %N:%l send of %B bytes "
