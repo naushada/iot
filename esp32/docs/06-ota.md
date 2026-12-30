@@ -15,6 +15,37 @@ board is `esp32s3-n16r8`. `core/ota/update_package.h` reads it: the manifest
 must come first, so that nothing is written for another board, and the new slot
 is selected only after the whole package has checked out.
 
+### `manifest.json`
+
+A JSON object. The package script (`esp32/scripts/package.py`) writes it:
+
+```json
+{"chip": "esp32s3", "board": "esp32s3-n16r8", "version": "0.2-33.330.147.15"}
+```
+
+| Field | Type | Meaning | The device refuses it when |
+|---|---|---|---|
+| `chip` | string | Chip the firmware is built for | it is not its own chip |
+| `board` | string | Board, including flash and PSRAM size | it is not its own board |
+| `version` | string | Version built into `firmware.bin` (`scripts/version.sh`) | it is missing or empty |
+
+All three are required. Other fields are ignored. The file is at most 1024
+bytes. It carries no checksum: the SHA-256 covers the whole package and comes
+with the request (`?sha256=` from the cloud).
+
+### The tar
+
+- ustar format, without extended headers.
+- Regular files only, none of them empty.
+- `manifest.json` first, then `firmware.bin` and `www.bin`, each exactly once.
+  Any other file, a missing one or a cut-off package is refused.
+
+| Refusal | Reason given in `/5/0/26` |
+|---|---|
+| not such a tar, bad or missing manifest, file missing or unexpected | not a complete update package |
+| `chip` or `board` differs | package is for another board |
+| an image is larger than its partition | image does not fit this board |
+
 ## Flow
 
 1. The cloud writes `/5/0/1` with
@@ -138,3 +169,9 @@ from the 4 MB layout takes one USB flash, and its settings move from `0x290000`
 to `0xc20000` (13).
 
 Version numbers and how to cut a build: [19-release.md](19-release.md).
+
+The Software page shows these: a donut of how the flash is divided and, per
+partition, its size and how much is occupied (`GET /api/v1/storage`, any signed-in
+user). Firmware slots report the image's length, the file systems their used
+bytes and NVS its used entries. The spare web partition is measured once at
+start, and shows as unknown after an update has written it.

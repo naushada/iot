@@ -362,6 +362,12 @@ Outcome Api::Handle(const Request& request, TimePoint now) {
   }
   if (path == "/api/v1/users") return {Users(request, role), {}};
   if (path == "/api/v1/update") return {Update(request, role), {}};
+  if (path == "/api/v1/storage" && method == "GET") {
+    Reply reply = link_->Call("GET", "/v1/storage", role);
+    if (reply.status != 200) return {Plain(reply), {}};
+    reply.body["ok"] = true;
+    return {Json(reply.body), {}};
+  }
   if (path == "/api/v1/log" && method == "GET") {
     const Reply reply = link_->Call("GET", "/v1/log", role);
     if (reply.status != 200) return {Plain(reply), {}};

@@ -59,6 +59,7 @@
 #if CONFIG_IDF_TARGET_ESP32S3
 #include "http_source.h"
 #include "ota_target.h"
+#include "storage_reader.h"
 #include "relay_tls.h"
 #include "tls_server.h"
 #endif
@@ -329,6 +330,11 @@ void RunCore(Device* device) {
       });
 #if CONFIG_IDF_TARGET_ESP32S3
   server.SetUpdater(&updates);
+  static const auto spare_web = iot::esp32_port::MeasureSpareWeb();
+  server.SetStorage([] {
+    return iot::esp32_port::ReadStorage(slot.web_written() ? std::nullopt
+                                                           : spare_web);
+  });
   // The cloud's push (docs/06): Object 5 asks, this thread downloads.
   static std::atomic<bool> restart{false};
   static iot::ota::CloudUpdate cloud_update(

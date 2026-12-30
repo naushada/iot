@@ -167,6 +167,9 @@ void ProtocolServer::Dispatch(const Request& request) {
     return action_(reboot ? "reboot" : "factory-reset");
   }
   if (path == "/v1/update") return Update(request);
+  if (path == "/v1/storage" && method == "GET" && storage_) {
+    return Reply(request, 200, storage::ToJson(storage_()));
+  }
   if (path == "/v1/actions/ui-served" && method == "POST") {
     Reply(request, 202, {{"accepted", true}});
     return action_("ui-served");
