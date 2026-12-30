@@ -27,6 +27,12 @@ is selected only after the whole package has checked out.
 6. The new image confirms itself after it registers with the cloud. Otherwise the
    bootloader returns to the old one.
 
+The cloud sends the two requests one at a time and resends each until the
+device answers: after 2, 4, 8 and 16 s, then again when the device next sends a
+registration update. Until then the job shows as **queued**. The device answers
+a repeated request without carrying it out again. A job ends as a success only
+when the reported version changes.
+
 | Outcome | `/5/0/5` |
 |---|---|
 | success | 1 |

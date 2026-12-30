@@ -7,9 +7,11 @@
 
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "cloud_update.h"
 #include "lwm2m_bootstrap_client.hpp"
@@ -105,6 +107,8 @@ class DeviceClient {
   std::string progress_;  // What was last notified.
   TimePoint next_progress_{};
   std::uint16_t message_id_{0};
+  // The latest requests of this session, by message id, with their answers.
+  std::deque<std::pair<std::uint16_t, std::string>> answered_;
 
   // Device-management account delivered by bootstrap.
   std::string dm_uri_;

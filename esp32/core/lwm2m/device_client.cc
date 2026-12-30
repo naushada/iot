@@ -22,6 +22,8 @@ namespace coap = ::lwm2m::coap;
 
 constexpr std::chrono::seconds kRetryDelay{10};
 constexpr std::chrono::seconds kBootstrapLimit{30};
+// Requests whose answers are kept, in case they are sent again.
+constexpr std::size_t kRemembered = 8;
 // 2024-01-01: a clock before this has not been set by SNTP yet.
 constexpr std::chrono::seconds kClockSet{1704067200};
 
@@ -219,6 +221,7 @@ void DeviceClient::StartBootstrap(TimePoint now) {
 }
 
 void DeviceClient::StartRegistration(TimePoint now) {
+  answered_.clear();  // Another server counts its message ids its own way.
   SetState("bootstrapped");
   bootstrap_.reset();
   const auto uri = ParseCoapsUri(dm_uri_);
@@ -285,7 +288,18 @@ void DeviceClient::Handle(const std::string& datagram) {
     registration_->on_response(message, coap_);
     return;
   }
+  // A request resent because its answer was lost gets the same answer and is
+  // not carried out again (RFC 7252 section 4.5).
+  const std::uint16_t msgid = message.coapheader.msgid;
+  for (const auto& [seen, answer] : answered_) {
+    if (seen == msgid) {
+      if (!answer.empty()) Send(answer);
+      return;
+    }
+  }
   const auto outcome = dm_->handle(message, coap_);
+  answered_.emplace_back(msgid, outcome.response);
+  if (answered_.size() > kRemembered) answered_.pop_front();
   if (!outcome.response.empty()) Send(outcome.response);
 }
 
