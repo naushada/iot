@@ -17,6 +17,7 @@ browser -> iot-httpd /dev/<ep>/ -> iot-relayd <-- WebSocket over TLS -- board
 1. `/dev/<ep>/` for a relay device goes to `iot-relayd` instead of a tunnel IP.
 2. With no board connected, relayd adds `{endpoint, token, expires}` to
    `cloud.relay.wanted` and answers a "waiting for device" page that reloads.
+   Only `iot-relayd` writes this key: the board writes nothing to the data store.
 3. The DM server executes `/33001/0/0` with the token, when the board is
    registered. An offline board gets it on its next registration.
 4. The board connects to `wss://<cloud host>/relay/v1`, sending its endpoint
@@ -71,7 +72,7 @@ flowchart LR
     C -- "/relay/*" --> R
     H -- "HTTP, inside the cloud" --> R
     R -. "cloud.relay.wanted" .-> D
-    D -. "watch" .-> S
+    D -. "read every tick" .-> S
     L -- "DTLS :5683, opened by the board" --> S
     T -- "WebSocket over TLS :443, opened by the board" --> C
     L -- "token" --> T
@@ -89,6 +90,7 @@ sequenceDiagram
     actor O as Operator
     participant H as iot-httpd
     participant R as iot-relayd
+    participant S as data store
     participant D as DM server
     participant L as Board LwM2M
     participant T as Board relay task
@@ -98,13 +100,16 @@ sequenceDiagram
     O->>H: GET /dev/{ep}/ with session cookie
     H->>H: check session and tenant
     H->>R: pass the request on
-    R->>D: add {endpoint, token, expires} to cloud.relay.wanted
+    R->>S: write {endpoint, token, expires} to cloud.relay.wanted
     R-->>O: "waiting for device" page, reloads itself
+    D->>S: read cloud.relay.wanted (every tick)
+    S-->>D: {endpoint, token, expires}
     D->>L: Execute /33001/0/0 (token)
     L-->>D: 2.04 Changed
     L->>T: open with token
     T->>R: TLS and WebSocket upgrade on /relay/v1 (endpoint, token)
     R->>R: check token, mark it used
+    R->>S: remove the entry from cloud.relay.wanted
     R-->>T: 101 Switching Protocols
 
     O->>H: page reloads
