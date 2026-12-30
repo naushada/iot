@@ -15,7 +15,8 @@ bool RunnerConfig::operator==(const RunnerConfig& other) const {
   return uplink == other.uplink && device.serial == other.device.serial &&
          device.bs_uri == other.device.bs_uri &&
          device.bs_psk == other.device.bs_psk &&
-         device.bs_identity == other.device.bs_identity;
+         device.bs_identity == other.device.bs_identity &&
+         device.keepalive == other.device.keepalive;
 }
 
 DeviceRunner::DeviceRunner(DataStore* store, ChannelFactory factory)

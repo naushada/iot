@@ -17,6 +17,10 @@ namespace iot {
 using LocalAddressFn =
     std::function<std::string(const std::string& host, std::uint16_t port)>;
 
+/// @brief Refuses an iot.nat.keepalive outside 0 to 3600 seconds.
+/// @param config The config store.
+void SetRunnerValidators(ConfigService* config);
+
 /// @brief Reads iot.serial, iot.bs.* and the firmware version into a client
 /// configuration.
 /// @param config The config store.

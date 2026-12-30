@@ -1,11 +1,22 @@
 #include "runner_config.h"
 
+#include <chrono>
+#include <cstdint>
 #include <string>
 
 #include "identity.h"
 #include "users.h"
 
 namespace iot {
+
+void SetRunnerValidators(ConfigService* config) {
+  config->SetValidator("iot.nat.keepalive", [](const nlohmann::json& value) {
+    const auto seconds = value.get<std::int64_t>();
+    return seconds >= 0 && seconds <= 3600
+               ? std::string()
+               : std::string("0 to 3600 seconds; 0 sends no pings");
+  });
+}
 
 RunnerConfig RunnerConfigFrom(const ConfigService& config,
                               const std::string& version,
@@ -21,6 +32,8 @@ RunnerConfig RunnerConfigFrom(const ConfigService& config,
     out.device.bs_identity = text("iot.bs.psk.identity");
   }
   out.device.version = version;
+  out.device.keepalive = std::chrono::seconds(
+      config.Value("iot.nat.keepalive").get<std::int64_t>());
   if (const auto uri = ParseCoapsUri(out.device.bs_uri)) {
     out.device.lan_ip = local_address(uri->host, uri->port);
   }
