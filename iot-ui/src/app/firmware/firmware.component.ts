@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { environment } from '../../environments/environment';
 import { SessionService } from '../../common/session.service';
+import { apiBase } from '../../common/httpsvc.service';
 
 /// Firmware upload (ESP32-S3 only, esp32/docs/06-ota.md): sends an update
 /// package to the device in pieces, then restarts it into the new slot.
@@ -71,7 +71,7 @@ interface Progress {
 export class FirmwareComponent implements OnInit, OnDestroy {
   /// What the server takes in one request.
   private static readonly PIECE = 32 * 1024;
-  private readonly url = `${environment.apiUrl}/api/v1/update`;
+  private readonly url = `${apiBase()}/api/v1/update`;
   readonly secure = window.location.protocol === 'https:';
   rows: { name: string; value: string }[] = [];
   file?: File;
@@ -180,7 +180,7 @@ export class FirmwareComponent implements OnInit, OnDestroy {
   private async restart(): Promise<void> {
     this.message = 'Installed. Restarting the device…';
     try {
-      await this.http.post(`${environment.apiUrl}/api/v1/system/reboot`, {},
+      await this.http.post(`${apiBase()}/api/v1/system/reboot`, {},
                            { withCredentials: true }).toPromise();
     } catch { /* It may be gone before it answers. */ }
     await this.wait(8000);

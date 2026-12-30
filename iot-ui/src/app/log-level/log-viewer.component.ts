@@ -6,6 +6,7 @@ import { DataStoreService } from '../../common/datastore.service';
 import { SessionService } from '../../common/session.service';
 import { ToastService } from '../../common/toast.service';
 import { environment } from '../../environments/environment';
+import { apiBase } from '../../common/httpsvc.service';
 
 @Component({
   selector: 'app-log-viewer',
@@ -124,7 +125,7 @@ export class LogViewerComponent implements OnInit, OnDestroy {
   daemonLevels: string[] = ['', 'DEBUG', 'INFO', 'WARNING', 'ERROR'];
 
   private sub = new Subscription();
-  private api = environment.apiUrl;
+  private api = apiBase();
 
   /// ESP32 build: no per-daemon levels; counters instead.
   readonly esp32 = environment.device === 'esp32';
