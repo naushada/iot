@@ -170,5 +170,8 @@ it every 30 s.
 - An 8 KB task left 4.6 KB of stack unused.
 - The HTTPS client added 115 KB to the image.
 
+Every sample, the request times and the patch used are in
+[verification/relay-probe](verification/relay-probe/README.md).
+
 Not measured: a WebSocket, large or parallel requests, and local UI sessions at
 the same time. Phase 5 measures these.
