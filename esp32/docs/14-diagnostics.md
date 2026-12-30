@@ -39,6 +39,13 @@ counter or a reading, a string is the last reason.
 | `dtls.last_error` | note | latest mbedTLS error, text and code |
 | `lwm2m.registrations`, `lwm2m.updates`, `lwm2m.failures` | counter | client progress |
 | `lwm2m.last_failure` | note | latest reason a bootstrap or registration failed |
+| `lwm2m.bs.attempts`, `lwm2m.dm.attempts` | counter | connections tried |
+| `lwm2m.bs.handshake.fail`, `lwm2m.dm.handshake.fail` | counter | no DTLS session |
+| `lwm2m.bs.ok`, `lwm2m.dm.ok` | counter | bootstraps and registrations completed |
+| `lwm2m.bs.timeouts` | counter | session up, bootstrap not finished in 30 s |
+| `lwm2m.dm.lost` | counter | DM session ended: refused, unanswered or closed |
+| `lwm2m.{bs,dm}.rx`, `.tx` | counter | LwM2M datagrams received and sent (not handshake records) |
+| `lwm2m.{bs,dm}.rx.last`, `.tx.last` | note | UTC time of the latest one; `clock not set` before SNTP |
 | `http.requests`, `http.unauthorized` | counter | UI/API traffic and rejected sessions |
 
 The table is capped at 96 names and a note at 120 characters, so it cannot grow.

@@ -17,6 +17,8 @@
 #include "lwm2m_coap_builder.hpp"
 #include "lwm2m_registration.hpp"
 #include "lwm2m_registration_server.hpp"
+#include "nlohmann/json.hpp"
+#include "stats.h"
 
 namespace {
 
@@ -70,6 +72,8 @@ TEST(Identity, MatchesTheCloudRules) {
   EXPECT_EQ(iot::ParseCoapsUri("coaps://dm").value_or(iot::Uri{}).port, 5684);
   EXPECT_FALSE(iot::ParseCoapsUri("coap://dm:5683"));
   EXPECT_FALSE(iot::ParseCoapsUri("coaps://dm:70000"));
+  EXPECT_EQ(iot::SerialFromMac({0x84, 0xc7, 0xbb, 0x0c, 0x59, 0x74}),
+            "84c7bb0c5974");
 }
 
 // Plays both cloud servers, using the real server code under apps/.
@@ -174,6 +178,44 @@ TEST(DeviceClient, BootstrapsRegistersAndAnswersARead) {
   ASSERT_TRUE(cloud.parser.parseRequest(cloud.from_device.back(), reply));
   EXPECT_EQ(reply.coapheader.code, coap::RSP_205_CONTENT);
   EXPECT_EQ(reply.payload, "9.9.9");
+}
+
+TEST(DeviceClient, CountsEachServersTraffic) {
+  iot::StatsClear();
+  FakeCloud cloud;
+  cloud.bootstrap.add_account(Account(kSerial));
+  iot::DeviceClient client({kSerial, "coaps://bs:5684", "k", "", "1.0.0", ""},
+                           &cloud, {});
+  const auto now = std::chrono::steady_clock::now();
+  for (int i = 0; i < 20 && client.state() != "registered"; ++i) {
+    client.Poll(now, kNoWait);
+  }
+
+  const auto stats = nlohmann::json::parse(iot::StatsJson());
+  for (const char* server : {"bs", "dm"}) {
+    const std::string prefix = std::string("lwm2m.") + server + ".";
+    EXPECT_EQ(stats.value(prefix + "attempts", 0), 1) << server;
+    EXPECT_EQ(stats.value(prefix + "ok", 0), 1) << server;
+    EXPECT_GT(stats.value(prefix + "tx", 0), 0) << server;
+    EXPECT_GT(stats.value(prefix + "rx", 0), 0) << server;
+    // "2026-01-01T00:00:00Z"
+    EXPECT_EQ(stats.value(prefix + "tx.last", "").size(), 20U) << server;
+    EXPECT_EQ(stats.value(prefix + "rx.last", "").size(), 20U) << server;
+  }
+  EXPECT_FALSE(stats.contains("lwm2m.bs.timeouts"));
+}
+
+TEST(DeviceClient, CountsABootstrapTimeout) {
+  iot::StatsClear();
+  FakeCloud cloud;
+  iot::DeviceClient client({"unknown", "coaps://bs:5684", "k", "", "1.0.0", ""},
+                           &cloud, {});
+  const auto now = std::chrono::steady_clock::now();
+  client.Poll(now, kNoWait);
+  client.Poll(now + seconds(31), kNoWait);
+  const auto stats = nlohmann::json::parse(iot::StatsJson());
+  EXPECT_EQ(stats.value("lwm2m.bs.timeouts", 0), 1);
+  EXPECT_FALSE(stats.contains("lwm2m.dm.attempts"));
 }
 
 TEST(DeviceClient, RetriesWhenTheEndpointIsNotProvisioned) {

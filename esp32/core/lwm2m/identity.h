@@ -4,6 +4,7 @@
 #ifndef ESP32_CORE_LWM2M_IDENTITY_H_
 #define ESP32_CORE_LWM2M_IDENTITY_H_
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -22,6 +23,12 @@ struct Uri {
 /// @param serial Device serial number.
 /// @return The first 32 hex characters of sha256(serial).
 std::string BsIdentity(const std::string& serial);
+
+/// @brief The device serial: the factory base MAC in lower-case hex
+/// (docs/04-cloud-contract.md).
+/// @param mac The six bytes of the base MAC address.
+/// @return Twelve hex characters.
+std::string SerialFromMac(const std::array<std::uint8_t, 6>& mac);
 
 /// @brief Decodes hex text such as "0a1b".
 /// @param hex An even number of hex digits.

@@ -18,6 +18,7 @@
 #include <sdkconfig.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -37,6 +38,7 @@
 #include "firewall_service.h"
 #include "http_server.h"
 #include "http_settings.h"
+#include "identity.h"
 #include "line_queue.h"
 #include "log.h"
 #include "lwip_hook.h"
@@ -132,6 +134,16 @@ std::string MacSuffix() {
   char text[8];
   std::snprintf(text, sizeof text, "%02x%02x%02x", mac[3], mac[4], mac[5]);
   return text;
+}
+
+// The serial is the factory base MAC. A value already saved is kept.
+void SeedSerial(iot::ConfigService* config) {
+  if (config->Value("iot.serial") != "") return;
+  std::array<std::uint8_t, 6> mac{};
+  if (esp_efuse_mac_get_default(mac.data()) != ESP_OK) return;
+  const auto result =
+      config->Set({{"iot.serial", iot::SerialFromMac(mac)}}, iot::Role::kAdmin);
+  if (result.status >= 300) iot::Log("serial: " + result.error);
 }
 
 // Where mDNS answers: the interfaces from which the UI can be reached.
@@ -323,6 +335,9 @@ void RunCore(Device* device) {
     const auto uplink = iot::esp32_port::ReadUplink();
     if (uplink.up()) {
       wanted.uplink = uplink.name + " " + uplink.address;
+      // lwIP does not fill in a connected socket's local address, so the
+      // socket lookup above gives 0.0.0.0 here.
+      wanted.device.lan_ip = uplink.address;
     } else {
       wanted.device.bs_uri.clear();
     }
@@ -519,6 +534,7 @@ extern "C" void app_main() {
     ESP_LOGE(kTag, "cannot read the schema");
   }
   device.store.Set("iot.version", kVersion);
+  SeedSerial(&device.config);
   device.http = iot::ReadHttpSettings(device.config);
   {
     const auto text = [](const char* key) {

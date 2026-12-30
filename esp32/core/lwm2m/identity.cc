@@ -32,6 +32,16 @@ std::string BsIdentity(const std::string& serial) {
   return out;
 }
 
+std::string SerialFromMac(const std::array<std::uint8_t, 6>& mac) {
+  constexpr const char* kDigits = "0123456789abcdef";
+  std::string out;
+  for (const std::uint8_t byte : mac) {
+    out += kDigits[byte >> 4];
+    out += kDigits[byte & 0x0F];
+  }
+  return out;
+}
+
 std::optional<std::string> HexToBytes(const std::string& hex) {
   if (hex.empty() || hex.size() % 2 != 0) return std::nullopt;
   std::string out;
