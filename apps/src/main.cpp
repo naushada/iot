@@ -67,6 +67,7 @@
 #include "psk_gen.hpp"
 #include "lua_config.hpp"
 #include "../../modules/server/lwm2m/inc/vpn_gate.hpp"  // per-device VPN switch
+#include "../../modules/server/lwm2m/inc/relay_command.h"  // remote UI relay
 
 
 std::unordered_map<std::string, UDPAdapter::Scheme_t> schemeMap = {
@@ -504,6 +505,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
         {0x10, 5,  "fuel"},     {0x11, 6, "iat"},      {0x12, 7, "maf"},
         {0x13, 8,  "dtc"},
     };
+    // Remote UI relay (esp32/docs/21): which Execute /33001/0/0 has been sent.
+    auto relayCmd = std::make_shared<::server::lwm2m::relay_command::Commander>();
     auto seqToEp    = std::make_shared<std::unordered_map<std::uint32_t, std::string>>();
     auto verMtx     = std::make_shared<std::mutex>();
     auto verSeq     = std::make_shared<std::uint32_t>(0);
@@ -634,9 +637,26 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
             (void)type;
             ctx->coapAdapter()->dmResponseHandler(
                 [epVersions, epLanIps, epGpsLat, epGpsLon, epVeh, epUpdState,
-                 epUpdResult, epUpdReason, seqToEp, verMtx, publish_regs]
+                 epUpdResult, epUpdReason, seqToEp, verMtx, publish_regs, relayCmd]
                 (const CoAPAdapter::CoAPMessage& m) {
                     const auto& tok = m.tokens;
+                    // The answer to a relay command (tag 0x20 + 24-bit seq).
+                    if (tok.size() >= 4 &&
+                        tok[0] == ::server::lwm2m::relay_command::kTokenTag) {
+                        const std::string ep = relayCmd->Answered(
+                            (static_cast<std::uint32_t>(tok[1]) << 16) |
+                            (static_cast<std::uint32_t>(tok[2]) << 8)  |
+                             static_cast<std::uint32_t>(tok[3]));
+                        if (!ep.empty() && (m.coapheader.code >> 5) != 2) {
+                            ACE_DEBUG((LM_INFO,
+                                ACE_TEXT("%D lwm2m:thread:%t %M %N:%l %C refused the "
+                                         "relay command: %u.%02u\n"),
+                                ep.c_str(),
+                                static_cast<unsigned>(m.coapheader.code >> 5),
+                                static_cast<unsigned>(m.coapheader.code & 0x1F)));
+                        }
+                        return;
+                    }
                     // Token tag selects which read reply this is: 0x06 /3/0/3 (fw
                     // version), 0x07 /4/0/4 (LAN IP), 0x08 /6/0/0 (GPS lat),
                     // 0x09 /6/0/1 (GPS lon), 0x0A..0x13 Object-33000 vehicle
@@ -724,7 +744,7 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                                        publish_regs, dsCertPush, otaSent,
                                        seqToEp, verMtx, verSeq, epVersions,
                                        epUpdState, epUpdResult, epUpdReason,
-                                       epUpdCid]() {
+                                       epUpdCid, relayCmd]() {
         // Local constexpr inside the lambda body — gcc 11 wouldn't let
         // us reference an outer-scope constexpr without an explicit
         // capture even though it's a constant expression.
@@ -756,6 +776,48 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
             // Mark the now-lapsed endpoints offline by republishing the
             // (shrunk) registered set. iot-cloudd reconciles cloud.endpoints.
             if (publish_regs) (*publish_regs)();
+        }
+
+        // Remote UI relay: every tick, not every poll, since an operator is
+        // waiting. dm only. relayd lists the boards it wants in the store.
+        if (publish_regs && dsCertPush) {
+            namespace relay = ::server::lwm2m::relay_command;
+            std::vector<data_store::Client::GetResult> got;
+            std::string wanted = "[]";
+            if (dsCertPush->get({std::string(relay::kWantedKey)}, got).ok
+                && !got.empty() && got[0].has_value) {
+                if (auto s = data_store::to_string(got[0].value)) wanted = *s;
+            }
+            std::map<std::string, std::string> registered;
+            std::map<std::string, std::pair<std::string, std::uint16_t>> peers;
+            for (const auto& reg_kv : registry->all()) {
+                const auto& reg = reg_kv.second;
+                if (reg.endpoint.empty() || reg.peerHost.empty()) continue;
+                registered[reg.endpoint] = reg.location;
+                peers[reg.endpoint] = {reg.peerHost, reg.peerPort};
+            }
+            for (const auto& cmd : relayCmd->Due(
+                     wanted, registered, std::chrono::system_clock::now(), now)) {
+                const std::string token{
+                    static_cast<char>(relay::kTokenTag),
+                    static_cast<char>((cmd.seq >> 16) & 0xFF),
+                    static_cast<char>((cmd.seq >> 8) & 0xFF),
+                    static_cast<char>(cmd.seq & 0xFF)};
+                const auto& peer = peers[cmd.endpoint];
+                for (auto& kv : a->udpAdapter()->services()) {
+                    if (kv.first == ::UDPAdapter::ServiceType_t::LwM2MClient)
+                        continue;
+                    auto ex = ::lwm2m::dmsrv::build_execute(
+                        next_msgid(), token, relay::kObject, 0, 0, cmd.token);
+                    kv.second->send_async(ex, peer.first, peer.second);
+                    // Never log the token.
+                    ACE_DEBUG((LM_INFO,
+                        ACE_TEXT("%D lwm2m:thread:%t %M %N:%l told %C to open its "
+                                 "relay connection\n"),
+                        cmd.endpoint.c_str()));
+                    break;
+                }
+            }
         }
 
         if (now - *last_poll < kPollInterval) return;

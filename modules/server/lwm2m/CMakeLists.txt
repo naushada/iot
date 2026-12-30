@@ -80,6 +80,14 @@ if(BUILD_SERVER_LWM2M_TESTS)
         GTest::gtest_main GTest::gtest pthread crypto)
     add_test(NAME cloud-credentials-tests COMMAND cloud-credentials-tests)
 
+    # Relay command scheduling (esp32/docs/21) — header-only.
+    add_executable(relay-command-tests test/relay_command_test.cc)
+    target_include_directories(relay-command-tests
+        PRIVATE ${LWM2M_SERVER_DIR}/inc ${JSON_INCLUDE_DIR})
+    target_link_libraries(relay-command-tests
+        GTest::gtest_main GTest::gtest pthread)
+    add_test(NAME relay-command-tests COMMAND relay-command-tests)
+
     # Per-device VPN switch (esp32/docs/08) — header-only helper.
     add_executable(vpn-gate-tests test/vpn_gate_test.cpp)
     target_include_directories(vpn-gate-tests
