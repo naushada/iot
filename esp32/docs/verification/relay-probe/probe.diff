@@ -1,0 +1,107 @@
+diff --git a/esp32/ports/esp32/main/CMakeLists.txt b/esp32/ports/esp32/main/CMakeLists.txt
+index 4fa02d34..3a9feea6 100644
+--- a/esp32/ports/esp32/main/CMakeLists.txt
++++ b/esp32/ports/esp32/main/CMakeLists.txt
+@@ -68,7 +68,8 @@ idf_component_register(
+         ${APPS_DIR}/inc ${APPS_DIR}/3rdparty/json/single_include
+     REQUIRES
+         lua mbedtls esp_wifi esp_netif esp_event nvs_flash spiffs lwip
+-        esp_system esp_app_format app_update esp_partition pthread heap)
++        esp_system esp_app_format app_update esp_partition pthread heap
++        esp_http_client esp_timer)
+ 
+ # The shared LwM2M sources include "coap_adapter.hpp" and "dtls_adapter.hpp";
+ # compat.h stands in for both (core/compat/compat.h).
+diff --git a/esp32/ports/esp32/main/main.cc b/esp32/ports/esp32/main/main.cc
+index 43b1b415..fbd650f9 100644
+--- a/esp32/ports/esp32/main/main.cc
++++ b/esp32/ports/esp32/main/main.cc
+@@ -2,6 +2,9 @@
+ // core (config, firewall, LwM2M client, line protocol) and the web side (device
+ // UI) as two tasks joined by line queues (docs/01, docs/12).
+ #include <esp_app_desc.h>
++#include <esp_crt_bundle.h>
++#include <esp_http_client.h>
++#include <esp_timer.h>
+ #include <esp_event.h>
+ #include <esp_heap_caps.h>
+ #include <esp_log.h>
+@@ -146,6 +149,69 @@ void SeedSerial(iot::ConfigService* config) {
+   if (result.status >= 300) iot::Log("serial: " + result.error);
+ }
+ 
++int g_connects = 0;
++
++esp_err_t ProbeEvent(esp_http_client_event_t* event) {
++  if (event->event_id == HTTP_EVENT_ON_CONNECTED) ++g_connects;
++  return ESP_OK;
++}
++
++void ProbeReport(const char* phase, int requests, int failures, int millis) {
++  std::string counters;
++  const auto stats = nlohmann::json::parse(iot::StatsJson(), nullptr, false);
++  for (const auto& [name, value] : stats.items()) {
++    if ((name.rfind("lwm2m.", 0) == 0 || name.rfind("dtls.", 0) == 0) &&
++        value.is_number()) {
++      counters += " " + name + "=" + value.dump();
++    }
++  }
++  std::printf(
++      "PROBE %s t=%lld req=%d fail=%d conn=%d ms=%d int_free=%u int_min=%u "
++      "int_block=%u heap_free=%u stack_unused=%u%s\n",
++      phase, static_cast<long long>(esp_timer_get_time() / 1000000), requests,
++      failures, g_connects, millis,
++      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
++      static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)),
++      static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
++      static_cast<unsigned>(esp_get_free_heap_size()),
++      static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)),
++      counters.c_str());
++}
++
++void RelayProbe() {
++  const auto pause = std::chrono::seconds(30);
++  for (int i = 0; i < 6; ++i) {
++    std::this_thread::sleep_for(pause);
++    ProbeReport("baseline", 0, 0, 0);
++  }
++  esp_http_client_config_t config = {};
++  config.url = "https://<cloud host>/webui/favicon.svg";
++  config.crt_bundle_attach = esp_crt_bundle_attach;
++  config.keep_alive_enable = true;
++  config.timeout_ms = 20000;
++  config.event_handler = ProbeEvent;
++  esp_http_client_handle_t client = esp_http_client_init(&config);
++  int failures = 0;
++  for (int i = 1; i <= 20; ++i) {
++    const auto start = esp_timer_get_time();
++    const esp_err_t result = esp_http_client_perform(client);
++    if (result != ESP_OK || esp_http_client_get_status_code(client) != 200) {
++      ++failures;
++      std::printf("PROBE error %s\n", esp_err_to_name(result));
++      esp_http_client_close(client);
++    }
++    ProbeReport("held", i, failures,
++                static_cast<int>((esp_timer_get_time() - start) / 1000));
++    std::this_thread::sleep_for(pause);
++  }
++  esp_http_client_cleanup(client);
++  for (int i = 0; i < 2; ++i) {
++    std::this_thread::sleep_for(pause);
++    ProbeReport("after", 0, failures, 0);
++  }
++  std::printf("PROBE done\n");
++}
++
+ // Where mDNS answers: the interfaces from which the UI can be reached.
+ std::vector<iot::posix_port::Interface> MdnsInterfaces(bool lan_only) {
+   std::vector<iot::posix_port::Interface> out;
+@@ -555,6 +621,8 @@ extern "C" void app_main() {
+   iot::esp32_port::StartWifi(CONFIG_IOT_WIFI_SSID, CONFIG_IOT_WIFI_PASSWORD);
+ 
+   iot::esp32_port::InstallFirewallHook(&device.firewall);
++  auto probe = Spawn("probe", 8192, [] { RelayProbe(); });
++  probe.detach();
+   auto core = Spawn("core", 16384, [] { RunCore(&device); });
+   auto web = Spawn("web", 16384, [] { RunWeb(&device); });
+   core.detach();
