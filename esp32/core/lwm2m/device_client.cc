@@ -1,6 +1,8 @@
 #include "device_client.h"
 
+#include <array>
 #include <cstdint>
+#include <ctime>
 #include <functional>
 #include <memory>
 #include <random>
@@ -20,6 +22,25 @@ namespace coap = ::lwm2m::coap;
 
 constexpr std::chrono::seconds kRetryDelay{10};
 constexpr std::chrono::seconds kBootstrapLimit{30};
+// 2024-01-01: a clock before this has not been set by SNTP yet.
+constexpr std::chrono::seconds kClockSet{1704067200};
+
+// The wall-clock time as UTC text, for the counters' "last" notes.
+std::string UtcNow() {
+  const auto now = std::chrono::system_clock::now();
+  if (now.time_since_epoch() < kClockSet) return "clock not set";
+  const std::time_t seconds = std::chrono::system_clock::to_time_t(now);
+  std::tm parts{};
+  gmtime_r(&seconds, &parts);
+  std::array<char, 24> text{};
+  std::strftime(text.data(), text.size(), "%Y-%m-%dT%H:%M:%SZ", &parts);
+  return text.data();
+}
+
+// Counts one event against "bs" or "dm".
+void Count(const char* server, const char* what) {
+  StatAdd(std::string("lwm2m.") + server + "." + what);
+}
 
 // Adds a read-only string resource to instance 0 of an object.
 void AddReadOnly(lwm2m::ObjectStore* store, std::uint32_t oid,
@@ -64,6 +85,19 @@ void DeviceClient::SetState(const std::string& state) {
   if (sink_) sink_(state);
 }
 
+const char* DeviceClient::Server() const {
+  return phase_ == Phase::kRegistration ? "dm" : "bs";
+}
+
+// Counts the datagrams of the LwM2M exchange; DTLS handshake records are not
+// seen here.
+bool DeviceClient::Send(const std::string& datagram) {
+  if (!channel_->Send(datagram)) return false;
+  Count(Server(), "tx");
+  StatNote(std::string("lwm2m.") + Server() + ".tx.last", UtcNow());
+  return true;
+}
+
 std::string DeviceClient::NextToken() {
   ++message_id_;
   return std::string{static_cast<char>(message_id_ >> 8),
@@ -74,6 +108,8 @@ void DeviceClient::Fail(TimePoint now, const std::string& why) {
   Log("lwm2m: " + why + "; retrying");
   StatAdd("lwm2m.failures");
   StatNote("lwm2m.last_failure", why);
+  // In this phase the device-management session was up.
+  if (phase_ == Phase::kRegistration) Count("dm", "lost");
   channel_->Close();
   registration_.reset();
   bootstrap_.reset();
@@ -91,7 +127,9 @@ void DeviceClient::StartBootstrap(TimePoint now) {
                                    : config_.bs_identity;
   Log("lwm2m: bootstrap to " + uri->host + ":" + std::to_string(uri->port) +
       ", PSK identity " + identity);
+  Count("bs", "attempts");
   if (!channel_->Connect(uri->host, uri->port, identity, config_.bs_psk)) {
+    Count("bs", "handshake.fail");
     return Fail(now, "no DTLS session with the bootstrap server");
   }
   Log("dtls: bootstrap session up");
@@ -116,12 +154,13 @@ void DeviceClient::StartBootstrap(TimePoint now) {
         dm_identity_ + ", lifetime " + std::to_string(lifetime_.count()) +
         " s, binding " + binding_);
     bootstrapped_ = true;
+    Count("bs", "ok");
   });
   bootstrapped_ = false;
   phase_ = Phase::kBootstrap;
   deadline_ = now + kBootstrapLimit;
   const std::string token = NextToken();
-  channel_->Send(bootstrap_->build_bs_request(message_id_, token));
+  Send(bootstrap_->build_bs_request(message_id_, token));
 }
 
 void DeviceClient::StartRegistration(TimePoint now) {
@@ -135,7 +174,9 @@ void DeviceClient::StartRegistration(TimePoint now) {
   SetState("dm-connecting");
   Log("lwm2m: DM connect to " + uri->host + ":" + std::to_string(uri->port) +
       ", PSK identity " + dm_identity_);
+  Count("dm", "attempts");
   if (!channel_->Connect(uri->host, uri->port, dm_identity_, dm_key_)) {
+    Count("dm", "handshake.fail");
     return Fail(now, "no DTLS session with the device-management server");
   }
   Log("dtls: DM session up");
@@ -149,18 +190,19 @@ void DeviceClient::StartRegistration(TimePoint now) {
   phase_ = Phase::kRegistration;
   next_ping_ = now + std::chrono::seconds(registration_->keepalive_seconds());
   const std::string token = NextToken();
-  channel_->Send(registration_->build_register_request(message_id_, token));
+  Send(registration_->build_register_request(message_id_, token));
 }
 
 void DeviceClient::SendUpdate() {
   Log("lwm2m: registration update sent");
   StatAdd("lwm2m.updates");
   const std::string token = NextToken();
-  channel_->Send(
-      registration_->build_update_request(message_id_, token, false));
+  Send(registration_->build_update_request(message_id_, token, false));
 }
 
 void DeviceClient::Handle(const std::string& datagram) {
+  Count(Server(), "rx");
+  StatNote(std::string("lwm2m.") + Server() + ".rx.last", UtcNow());
   CoAPAdapter::CoAPMessage message;
   if (!coap_.parseRequest(datagram, message)) return;
   const auto code = message.coapheader.code;
@@ -170,14 +212,14 @@ void DeviceClient::Handle(const std::string& datagram) {
     if (type == coap::TYPE_CON) {
       std::ostringstream reset;
       coap::emit_header(reset, message.coapheader.msgid, "", 0, coap::TYPE_RST);
-      channel_->Send(reset.str());
+      Send(reset.str());
     }
     return;
   }
 
   if (phase_ == Phase::kBootstrap && bootstrap_) {
     const std::string reply = bootstrap_->handle_bs_traffic(message, coap_);
-    if (!reply.empty()) channel_->Send(reply);
+    if (!reply.empty()) Send(reply);
     return;
   }
   if (phase_ != Phase::kRegistration || !registration_) return;
@@ -187,13 +229,16 @@ void DeviceClient::Handle(const std::string& datagram) {
     return;
   }
   const auto outcome = dm_->handle(message, coap_);
-  if (!outcome.response.empty()) channel_->Send(outcome.response);
+  if (!outcome.response.empty()) Send(outcome.response);
 }
 
 void DeviceClient::RunTimers(TimePoint now) {
   if (phase_ == Phase::kBootstrap) {
     if (bootstrapped_) return StartRegistration(now);
-    if (now >= deadline_) return Fail(now, "bootstrap timed out");
+    if (now >= deadline_) {
+      Count("bs", "timeouts");
+      return Fail(now, "bootstrap timed out");
+    }
     return;
   }
   if (phase_ != Phase::kRegistration) return;
@@ -204,6 +249,7 @@ void DeviceClient::RunTimers(TimePoint now) {
   if (registration_->state() == lwm2m::RegistrationState::Registered) {
     if (state_ != "registered") {
       StatAdd("lwm2m.registrations");
+      Count("dm", "ok");
       Log("lwm2m: registered as " + config_.serial + ", lifetime " +
           std::to_string(lifetime_.count()) + " s");
     }
@@ -223,8 +269,7 @@ void DeviceClient::RunTimers(TimePoint now) {
     SendUpdate();
   } else if (registration_->keepalive_seconds() > 0 && now >= next_ping_) {
     next_ping_ = now + std::chrono::seconds(registration_->keepalive_seconds());
-    channel_->Send(
-        lwm2m::RegistrationClient::build_keepalive_ping(++message_id_));
+    Send(lwm2m::RegistrationClient::build_keepalive_ping(++message_id_));
   }
 }
 

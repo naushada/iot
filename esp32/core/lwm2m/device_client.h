@@ -69,6 +69,8 @@ class DeviceClient {
   void Handle(const std::string& datagram);
   void RunTimers(TimePoint now);
   void SendUpdate();
+  bool Send(const std::string& datagram);
+  const char* Server() const;
   void SetState(const std::string& state);
   std::string NextToken();
 
