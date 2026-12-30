@@ -75,6 +75,15 @@ RUN mkdir -p /tmp/bcloud && cd /tmp/bcloud && \
     -DDATASTORE_LIB=/tmp/bds/libdatastore_client.a \
     && make -j2
 
+# Build iot-relayd, the remote device-UI relay (esp32/docs/21).
+RUN mkdir -p /tmp/brelay && cd /tmp/brelay && \
+    cmake /src/modules/server/relay \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DACE_ROOT=/usr/local/ACE_TAO-7.0.0 \
+    -DLUA_INCLUDE_DIR=/usr/include/lua5.3 \
+    -DBUILD_RELAY_DAEMON=ON \
+    -GNinja && ninja -j$(nproc) iot-relayd
+
 # Build vendored tinydtls — produces libtinydtls.a, which the lwm2m
 # target links. autoconf → autoheader → configure → make libtinydtls.a.
 # The repo .gitignore excludes apps/3rdparty/tinydtls/doc/, so its
@@ -148,6 +157,7 @@ COPY --from=builder /tmp/bds/ds-server /usr/local/bin/
 COPY --from=builder /tmp/bds/ds-cli /usr/local/bin/
 COPY --from=builder /tmp/bcloud/iot-cloudd /usr/local/bin/
 COPY --from=builder /tmp/bhttp/iot-httpd /usr/local/bin/
+COPY --from=builder /tmp/brelay/iot-relayd /usr/local/bin/
 COPY --from=builder /tmp/blwm2m/lwm2m /usr/local/bin/
 # bs-master-wrap: zero-touch HKDF master KMS-wrap operator tool (apps/docs/
 # tdd-bs-hkdf-zerotouch.md). Copied straight from the build dir — it is not

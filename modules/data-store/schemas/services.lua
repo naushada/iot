@@ -136,6 +136,8 @@ local keys = {
                                                write_acl = {"uid:0"} },
     ["services.cloud.iot.httpd.state"]     = {
         access  = "Viewer", type = "string",  default = "stopped" },
+    ["services.cloud.iot.relayd.state"]    = {
+        access  = "Viewer", type = "string",  default = "stopped" },
     ["services.cloud.openvpn.server.enable"] = {
         access  = "Admin", type = "boolean", default = true,
                                                depends_on = {"ds"},
