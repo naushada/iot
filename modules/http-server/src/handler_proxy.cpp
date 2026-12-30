@@ -240,7 +240,12 @@ void install_proxy_handler(Router& router, data_store::Client* ds,
             return simple(504, "text/plain", "device UI did not respond");
         }
 
-        if (cancel) return redirect("/webui/");
+        if (cancel) {
+            HttpResponse done = simple(200, "text/html; charset=utf-8",
+                                       relay::CancelledPage(prefix));
+            done.headers["Cache-Control"] = "no-store";
+            return done;
+        }
 
         // ── parse the upstream response ────────────────────────────
         std::size_t hdr_end = raw.find("\r\n\r\n");

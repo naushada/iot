@@ -39,4 +39,10 @@ TEST(RelayRoute, TheWaitingPageEscapesThePrefix) {
             std::string::npos);
 }
 
+TEST(RelayRoute, TheCancelledPageLinksBackAndEscapesThePrefix) {
+  const auto page = http_server::relay::CancelledPage("/dev/a\"<&/");
+  EXPECT_NE(page.find("href=\"/dev/a&quot;&lt;&amp;/\""), std::string::npos);
+  EXPECT_EQ(page.find("<form"), std::string::npos);
+}
+
 }  // namespace

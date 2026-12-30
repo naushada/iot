@@ -109,10 +109,10 @@ def relay(token):
     board.close()
     status, _, _ = request("GET", "/dev/aa/", cookie=cookie)
     check(status == 503, "after the board drops, the operator waits again")
-    status, headers, _ = request("POST", "/dev/aa/__relay/cancel",
-                                 cookie=cookie)
-    check(status == 302 and headers.get("Location") == "/webui/",
-          "cancelling returns to the cloud UI")
+    status, _, body = request("POST", "/dev/aa/__relay/cancel",
+                              cookie=cookie)
+    check(status == 200 and "Cancelled." in body and 'href="/dev/aa/"' in body,
+          "cancelling says so and offers to try again")
 
 
 if __name__ == "__main__":
