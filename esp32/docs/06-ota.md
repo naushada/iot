@@ -83,6 +83,50 @@ The same package can be uploaded from the device's Software page.
 - The image is confirmed once the device has joined a network and served the
   web UI. A cloud-pushed image still has to register.
 
+## Measured: a pushed update on a weak link
+
+One run on an ESP32-S3 (N16R8), 2026-12-30, from `0.2-33.328.146.12.1` to
+`0.2-33.330.147.14`, downloading over HTTPS from a cloud behind Caddy. Times
+are UTC, from the cloud's logs.
+
+| Measure | Value |
+|---|---|
+| Package | 3,819,520 bytes |
+| Command sent to accepted | about 1 s (Write and Execute both answered first time) |
+| Command sent to new version reported | about 14.6 minutes (13:57:27 to 14:12:04, sampled every 20 s) |
+| Average rate over that time | about 4.4 KB/s (35 kbit/s) |
+| Ping from a computer on the same network, at the start | average 51 ms, 10% loss |
+| Signal at the access point | not read during this run; -86 dBm about 2 hours earlier, before the board was moved |
+| Result | installed, registered, kept |
+
+The average includes the time lost to dropped connections, restart and
+registration, so it is not the speed of the link.
+
+The proxy logged three connections it had to give up on (`i/o timeout`: the
+board stopped receiving). Each next request continued with `Range`:
+
+| Given up at | That request had started at byte |
+|---|---|
+| 14:00:48 | 0 |
+| 14:04:56 | 1,822,617 (48%) |
+| 14:06:43 | 2,098,065 (55%) |
+
+The board's earlier firmware did not report progress, so the cloud page showed
+a fixed 30% throughout.
+
+### What a download survives
+
+| Interruption | What happens |
+|---|---|
+| The connection drops | resumes from the last byte received |
+| The LwM2M session drops | the download carries on; it has its own connection |
+| The board restarts or loses power | starts from the beginning |
+| 8 attempts in a row bring nothing | the update fails; a new push starts from the beginning |
+
+The position and the running hash are kept only in memory.
+
+Not measured: rollback, a restart during a download, and links slower than this.
+
 ## Partitions (16 MB, ESP32-S3)
 
 `ports/esp32/partitions_s3.csv`: NVS, OTA data, two 4 MB application slots, a
