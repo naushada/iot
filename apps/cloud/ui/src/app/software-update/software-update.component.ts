@@ -7,7 +7,7 @@ import { ToastService } from '../../common/toast.service';
 
 interface FwPkg { pkg: string; version: string; arch: string; ipk_url: string; sha256: string; }
 interface Ep { endpoint: string; tun_ip: string; proxy_port: number; registered: boolean; installed_version?: string; }
-interface UpdStatus { serial: string; state: number; result: number; version: string; pkg?: string; ts: number; reason?: string; received?: number; total?: number; }
+interface UpdStatus { serial: string; state: number; result: number; version: string; pkg?: string; ts: number; reason?: string; received?: number; total?: number; delivered?: boolean; }
 
 @Component({
   selector: 'app-software-update',
@@ -147,14 +147,19 @@ interface UpdStatus { serial: string; state: number; result: number; version: st
             <clr-dg-cell><code>{{ s.serial }}</code></clr-dg-cell>
             <clr-dg-cell>{{ s.pkg || '—' }}</clr-dg-cell>
             <clr-dg-cell>
-              <app-status-badge [label]="phaseLabel(s)"
-                [state]="phaseState(s)"></app-status-badge>
+              <clr-icon *ngIf="waiting(s)" [attr.shape]="waiting(s) === 'queued' ? 'clock' : 'disconnect'"
+                size="16"></clr-icon>
+              <app-status-badge [label]="waiting(s) || phaseLabel(s)"
+                [state]="waiting(s) ? 'idle' : phaseState(s)"></app-status-badge>
             </clr-dg-cell>
             <clr-dg-cell>
+              <span class="pbar-pct" *ngIf="waiting(s)">—</span>
+              <ng-container *ngIf="!waiting(s)">
               <div class="pbar"><span [style.width.%]="progressPct(s)"
                 [class.err]="s.result>=5"></span></div>
               <span class="pbar-pct">{{ progressPct(s) }}%</span>
               <div class="hint" *ngIf="s.state===1 && s.total">{{ kb(s.received) }} of {{ kb(s.total) }} KB</div>
+              </ng-container>
             </clr-dg-cell>
             <clr-dg-cell>
               <app-status-badge [label]="resultLabel(s.result)"
@@ -337,6 +342,15 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
   // For the others progress is PHASE-based: the coarse Object-5 state.
   // 100% once the device reports success or its installed version matches the
   // target; a failed job freezes the bar (rendered red) at the phase it died.
+  // Why an unfinished job is not moving, or '' when it is: not yet at the
+  // device, or at a device that has since gone quiet.
+  waiting(s: UpdStatus): string {
+    if (s.result !== 0) return '';
+    if (s.delivered === false) return 'queued';
+    const ep = this.endpoints.find(e => e.endpoint === s.serial);
+    return ep && !ep.registered ? 'waiting for device' : '';
+  }
+
   progressPct(s: UpdStatus): number {
     if (s.result === 1) return 100;
     const ep = this.endpoints.find(e => e.endpoint === s.serial);

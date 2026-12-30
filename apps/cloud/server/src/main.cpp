@@ -424,7 +424,10 @@ bool reconcile_registrations(data_store::Client& ds,
                 if (uit != updReports.end() &&
                     uit->second.cid == std::to_string(
                         row.value("cid", row.value("ts", 0)))) {
-                    if (uit->second.result != 0) {           // terminal on-device
+                    // Only failures end a job here. Success is the version
+                    // moving, below: a device keeps reporting the "1" of its
+                    // previous update until a new one is under way.
+                    if (uit->second.result > 1) {            // terminal on-device
                         row["state"]  = 0;
                         row["result"] = uit->second.result;
                         if (!uit->second.reason.empty())
@@ -1477,6 +1480,8 @@ int main(int argc, char** argv) {
                                 status.push_back({{"serial", serial}, {"state", 1},
                                     {"result", 0}, {"version", ver}, {"pkg", pkg},
                                     {"ts", cid}, {"cid", cid},
+                                    // Set by lwm2m-dm once the device answers.
+                                    {"delivered", false},
                                     {"baseline", cur ? cur->installed_version
                                                      : std::string()}});
                             }

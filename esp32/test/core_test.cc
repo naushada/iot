@@ -249,8 +249,9 @@ TEST(Relay, IgnoresARepeatUnlessTheAttemptFailed) {
 // Executes /33001/0/0 on a registered client and returns the response code.
 int ExecuteOpen(FakeCloud* cloud, iot::DeviceClient* client,
                 const std::string& token) {
+  static std::uint16_t next = 1000;  // Each is a new request.
   std::ostringstream wire;
-  coap::emit_header(wire, 8, "r", coap::METHOD_POST, coap::TYPE_CON);
+  coap::emit_header(wire, ++next, "r", coap::METHOD_POST, coap::TYPE_CON);
   std::uint16_t previous = 0;
   for (const char* segment : {"33001", "0", "0"}) {
     coap::emit_option(wire, coap::OPT_URI_PATH, segment, previous);
@@ -290,12 +291,15 @@ TEST(DeviceClient, OpensTheRelayTowardsItsOwnServer) {
   EXPECT_EQ(fake.asked.size(), 1U);
 }
 
-// A request on a resource of instance 0; returns the response code.
+// A request on a resource of instance 0; returns the response code. Without a
+// message id it gets a new one, as the cloud gives each new request.
 int Request(FakeCloud* cloud, iot::DeviceClient* client, std::uint8_t method,
             const char* object, const char* resource,
-            const std::string& payload) {
+            const std::string& payload, std::uint16_t msgid = 0) {
+  static std::uint16_t next = 100;
   std::ostringstream wire;
-  coap::emit_header(wire, 9, "u", method, coap::TYPE_CON);
+  coap::emit_header(wire, msgid != 0 ? msgid : ++next, "u", method,
+                    coap::TYPE_CON);
   std::uint16_t previous = 0;
   for (const char* segment : {object, "0", resource}) {
     coap::emit_option(wire, coap::OPT_URI_PATH, segment, previous);
@@ -402,9 +406,16 @@ TEST(DeviceClient, TakesAFirmwarePushOnObject5) {
   EXPECT_EQ(Request(&cloud, &client, coap::METHOD_PUT, "5", "1",
                     "https://cloud/p.tar?sha256=ab"),
             coap::RSP_204_CHANGED);
-  EXPECT_EQ(Request(&cloud, &client, coap::METHOD_POST, "5", "2", ""),
+  EXPECT_EQ(Request(&cloud, &client, coap::METHOD_POST, "5", "2", "", 7),
             coap::RSP_204_CHANGED);
   EXPECT_EQ(update.GetState(), iot::ota::CloudUpdate::State::kDownloading);
+
+  // The answer was lost and the cloud resends: the same answer, not a refusal
+  // for starting twice. A new request to start is refused.
+  EXPECT_EQ(Request(&cloud, &client, coap::METHOD_POST, "5", "2", "", 7),
+            coap::RSP_204_CHANGED);
+  EXPECT_NE(Request(&cloud, &client, coap::METHOD_POST, "5", "2", ""),
+            coap::RSP_204_CHANGED);
 }
 
 TEST(DeviceClient, CountsEachServersTraffic) {

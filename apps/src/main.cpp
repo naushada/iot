@@ -67,6 +67,7 @@
 #include "psk_gen.hpp"
 #include "lua_config.hpp"
 #include "../../modules/server/lwm2m/inc/vpn_gate.hpp"  // per-device VPN switch
+#include "../../modules/server/lwm2m/inc/ota_delivery.h"  // update commands
 #include "../../modules/server/lwm2m/inc/relay_command.h"  // remote UI relay
 
 
@@ -513,6 +514,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
     };
     // Remote UI relay (esp32/docs/21): which Execute /33001/0/0 has been sent.
     auto relayCmd = std::make_shared<::server::lwm2m::relay_command::Commander>();
+    auto otaDelivery = std::make_shared<::server::lwm2m::ota_delivery::Delivery>(
+        [] { return next_msgid(); });
     auto seqToEp    = std::make_shared<std::unordered_map<std::uint32_t, std::string>>();
     auto verMtx     = std::make_shared<std::mutex>();
     auto verSeq     = std::make_shared<std::uint32_t>(0);
@@ -642,12 +645,74 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
         // echoes our token (0x06 tag + 24-bit seq); map the seq back to its
         // endpoint, record the plain-text payload (the Firmware Version
         // string), and republish so iot-cloudd + the UI pick it up.
+        // A device took, or refused, an update command: only now is the job
+        // consumed and may what the device reports be counted against it.
+        auto* dsOta = ds.client();
+        auto otaDone = std::make_shared<
+            std::function<void(const ::server::lwm2m::ota_delivery::Outcome&)>>(
+            [dsOta, epUpdState, epUpdResult, epUpdReason, epUpdCid,
+             epUpdProgress, verMtx, publish_regs]
+            (const ::server::lwm2m::ota_delivery::Outcome& done) {
+                using Kind = ::server::lwm2m::ota_delivery::Outcome::Kind;
+                if (done.kind == Kind::kNone || !dsOta) return;
+                const bool refused = done.kind == Kind::kRefused;
+                {
+                    std::lock_guard<std::mutex> lk(*verMtx);
+                    // A failure of an earlier campaign is not this one's.
+                    epUpdState->erase(done.endpoint);
+                    epUpdResult->erase(done.endpoint);
+                    epUpdReason->erase(done.endpoint);
+                    epUpdProgress->erase(done.endpoint);
+                    (*epUpdCid)[done.endpoint] = done.cid;
+                    if (refused) {
+                        (*epUpdResult)[done.endpoint] = "8";  // update failed
+                        (*epUpdReason)[done.endpoint] =
+                            "the device refused the command (" +
+                            std::to_string(done.code >> 5) + ".0" +
+                            std::to_string(done.code & 0x1F) + ")";
+                    }
+                }
+                auto read_array = [dsOta](const char* key) {
+                    nlohmann::json out = nlohmann::json::array();
+                    std::vector<data_store::Client::GetResult> got;
+                    if (dsOta->get({std::string(key)}, got).ok && !got.empty()
+                        && got[0].has_value) {
+                        if (auto text = data_store::to_string(got[0].value)) {
+                            auto parsed = nlohmann::json::parse(*text, nullptr, false);
+                            if (parsed.is_array()) out = std::move(parsed);
+                        }
+                    }
+                    return out;
+                };
+                nlohmann::json remaining = nlohmann::json::array();
+                for (const auto& j : read_array("cloud.update.pending")) {
+                    if (j.value("endpoint", "") == done.endpoint &&
+                        j.value("url", "") == done.url)
+                        continue;
+                    remaining.push_back(j);
+                }
+                dsOta->set("cloud.update.pending",
+                           data_store::Value{remaining.dump()});
+                if (!refused) {
+                    nlohmann::json status = read_array("cloud.update.status");
+                    for (auto& row : status)
+                        if (row.value("serial", "") == done.endpoint)
+                            row["delivered"] = true;
+                    dsOta->set("cloud.update.status",
+                               data_store::Value{status.dump()});
+                }
+                if (publish_regs) (*publish_regs)();
+                ACE_DEBUG((LM_INFO,
+                    ACE_TEXT("%D lwm2m:thread:%t %M %N:%l OTA command %C by %C\n"),
+                    refused ? "refused" : "accepted", done.endpoint.c_str()));
+            });
+
         for (auto& [type, ctx] : services) {
             (void)type;
             ctx->coapAdapter()->dmResponseHandler(
                 [epVersions, epLanIps, epGpsLat, epGpsLon, epVeh, epUpdState,
                  epUpdResult, epUpdReason, seqToEp, verMtx, publish_regs, relayCmd,
-                 epUpdProgress, obsSeqToEp]
+                 epUpdProgress, obsSeqToEp, otaDelivery, otaDone]
                 (const CoAPAdapter::CoAPMessage& m) {
                     const auto& tok = m.tokens;
                     // The answer to a relay command (tag 0x20 + 24-bit seq).
@@ -667,8 +732,24 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                         }
                         return;
                     }
+                    // The answer to an update's Write or Execute.
+                    if (tok.size() >= 4 && tok[0] ==
+                            ::server::lwm2m::ota_delivery::kTokenTag) {
+                        (*otaDone)(otaDelivery->Answered(
+                            (static_cast<std::uint32_t>(tok[1]) << 16) |
+                            (static_cast<std::uint32_t>(tok[2]) << 8)  |
+                             static_cast<std::uint32_t>(tok[3]),
+                            m.coapheader.code));
+                        return;
+                    }
                     // A download-progress notification (tag 0x17).
-                    if (tok.size() >= 4 && tok[0] == 0x17) {
+                    if (tok.size() >= 4 && tok[0] ==
+                            ::server::lwm2m::ota_delivery::kObserveTag) {
+                        otaDelivery->Answered(
+                            (static_cast<std::uint32_t>(tok[1]) << 16) |
+                            (static_cast<std::uint32_t>(tok[2]) << 8)  |
+                             static_cast<std::uint32_t>(tok[3]),
+                            m.coapheader.code);
                         bool moved = false;
                         {
                             std::lock_guard<std::mutex> lk(*verMtx);
@@ -762,20 +843,14 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
     // tunnel, which resumes the push.
     auto* dsCertPush = ds.client();
 
-    // OTA: the campaign id (cloud.update.pending "cid") we last pushed to each
-    // endpoint, so the Object-5 write+execute fires at-most-once PER CAMPAIGN —
-    // re-running opkg every tick would be wrong, but a NEW push (operator
-    // re-pushes the same or a new version → fresh cid from cloud.update.seq)
-    // MUST re-send. Bounded to one entry per endpoint (overwritten), unlike the
-    // old grow-only endpoint@version set that made a same-version re-push a
-    // no-op until this daemon restarted.
-    auto otaSent = std::make_shared<std::map<std::string, std::string>>();
+    // Jobs already reported as not worth sending, so each is logged once.
+    auto otaDeferred = std::make_shared<std::set<std::string>>();
 
     app->udpAdapter()->on_tick_server([registry, wapp_srv, last_poll,
-                                       publish_regs, dsCertPush, otaSent,
+                                       publish_regs, dsCertPush, otaDeferred,
                                        seqToEp, verMtx, verSeq, epVersions,
                                        epUpdState, epUpdResult, epUpdReason,
-                                       epUpdCid, relayCmd, epUpdProgress,
+                                       relayCmd, otaDelivery, epUpdProgress,
                                        obsSeqToEp, epObsSeq]() {
         // Local constexpr inside the lambda body — gcc 11 wouldn't let
         // us reference an outer-scope constexpr without an explicit
@@ -847,6 +922,115 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                         ACE_TEXT("%D lwm2m:thread:%t %M %N:%l told %C to open its "
                                  "relay connection\n"),
                         cmd.endpoint.c_str()));
+                    break;
+                }
+            }
+        }
+
+        // OTA: send a pending update over Object 5 (Write /5/0/1, Execute
+        // /5/0/2, Observe /5/0/27), resending each until the device answers.
+        // Every tick, not once a poll: resends are seconds apart.
+        if (dsCertPush) {
+            namespace ota = ::server::lwm2m::ota_delivery;
+            std::map<std::string, ota::Device> devices;
+            std::map<std::string, std::pair<std::string, std::uint16_t>> peers;
+            for (const auto& reg_kv : registry->all()) {
+                const auto& reg = reg_kv.second;
+                if (reg.endpoint.empty() || reg.peerHost.empty()) continue;
+                devices[reg.endpoint] = {reg.location,
+                    static_cast<std::int64_t>(
+                        reg.expiresAt.time_since_epoch().count())};
+                peers[reg.endpoint] = {reg.peerHost, reg.peerPort};
+            }
+            std::vector<ota::Job> jobs;
+            std::vector<data_store::Client::GetResult> pg;
+            if (dsCertPush->get({std::string("cloud.update.pending")}, pg).ok
+                && !pg.empty() && pg[0].has_value) {
+                if (auto s = data_store::to_string(pg[0].value)) {
+                    auto arr = nlohmann::json::parse(*s, nullptr, false);
+                    if (arr.is_array()) for (const auto& job : arr) {
+                        if (!job.is_object()) continue;
+                        const std::string ep  = job.value("endpoint", "");
+                        const std::string url = job.value("url", "");
+                        const std::string ver = job.value("version", "");
+                        // Campaign id: a fresh push (operator re-pushes → new
+                        // cloud.update.seq) yields a new cid, so even a
+                        // same-version re-push re-sends. Fallback to version
+                        // for pre-cid pending rows.
+                        const std::string cid = job.contains("cid")
+                            ? std::to_string(job.value("cid", 0)) : ver;
+                        if (ep.empty() || url.empty()) continue;
+
+                        // Downgrade guard: never push a job that is not
+                        // strictly NEWER (semver major.minor.patch) than the
+                        // device's last-read /3/0/3, or that is the very build
+                        // installed. A same-semver REBUILD (only the suffix
+                        // differs) still goes. Installed unknown → DEFER (fail
+                        // closed): the cloud Reads /3/0/3 right after
+                        // registration. A blind push is what once shipped a
+                        // 1.2.0 bundle to a 1.3.0 unit and wedged opkg.
+                        std::string installed;
+                        {
+                            std::lock_guard<std::mutex> lk(*verMtx);
+                            auto vit = epVersions->find(ep);
+                            if (vit != epVersions->end()) installed = vit->second;
+                        }
+                        auto semv = [](const std::string& v) -> long {
+                            long a = 0, b = 0, c = 0;
+                            std::sscanf(v.c_str(), "%ld.%ld.%ld", &a, &b, &c);
+                            return a * 1000000L + b * 1000L + c;
+                        };
+                        if (!ver.empty() &&
+                            (installed.empty() || ver == installed ||
+                             semv(ver) < semv(installed))) {
+                            if (!installed.empty() &&
+                                otaDeferred->insert(ep + "/" + cid).second) {
+                                ACE_DEBUG((LM_INFO,
+                                    ACE_TEXT("%D lwm2m:thread:%t %M %N:%l deferring "
+                                             "OTA to %C: ver=%C is a downgrade of / "
+                                             "identical build to installed=%C\n"),
+                                    ep.c_str(), ver.c_str(), installed.c_str()));
+                            }
+                            continue;
+                        }
+                        jobs.push_back({ep, cid, url});
+                    }
+                }
+            }
+            for (const auto& req : otaDelivery->Due(jobs, devices, now)) {
+                const bool observe = req.step == ota::Step::kObserve;
+                const std::string token{
+                    static_cast<char>(observe ? ota::kObserveTag : ota::kTokenTag),
+                    static_cast<char>((req.seq >> 16) & 0xFF),
+                    static_cast<char>((req.seq >> 8) & 0xFF),
+                    static_cast<char>(req.seq & 0xFF)};
+                if (observe) {
+                    std::lock_guard<std::mutex> lk(*verMtx);
+                    auto old = epObsSeq->find(req.endpoint);
+                    if (old != epObsSeq->end() && old->second != req.seq)
+                        obsSeqToEp->erase(old->second);
+                    (*epObsSeq)[req.endpoint] = req.seq;
+                    (*obsSeqToEp)[req.seq] = req.endpoint;
+                }
+                const auto& peer = peers[req.endpoint];
+                for (auto& kv : a->udpAdapter()->services()) {
+                    if (kv.first == ::UDPAdapter::ServiceType_t::LwM2MClient)
+                        continue;
+                    const std::string frame =
+                        req.step == ota::Step::kWrite
+                            ? ::lwm2m::dmsrv::build_write(req.msgid, token, 5, 0, 1,
+                                  /*cf text/plain*/0, req.url, false)
+                        : req.step == ota::Step::kExecute
+                            ? ::lwm2m::dmsrv::build_execute(req.msgid, token,
+                                  5, 0, 2, "")
+                            : ::lwm2m::dmsrv::build_observe(req.msgid, token,
+                                  5, 0, 27);
+                    kv.second->send_async(frame, peer.first, peer.second);
+                    ACE_DEBUG((LM_INFO,
+                        ACE_TEXT("%D lwm2m:thread:%t %M %N:%l OTA %C to %C mid=%u\n"),
+                        req.step == ota::Step::kWrite ? "write /5/0/1"
+                            : observe ? "observe /5/0/27" : "execute /5/0/2",
+                        req.endpoint.c_str(), static_cast<unsigned>(req.msgid)));
                     break;
                 }
             }
@@ -1090,180 +1274,6 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                             /*oid*/ 5, /*iid*/ 0, /*rid*/ ur.rid,
                             /*accept*/ -1);
                         ctx->send_async(ureq, reg.peerHost, reg.peerPort);
-                    }
-                }
-
-                // OTA: push a pending firmware update over Object 5 (Package
-                // URI WRITE /5/0/1 then Update EXECUTE /5/0/2), at-most-once
-                // per endpoint+version. The device pulls the .ipk from the
-                // cloud feed and applies it via opkg. Runs before the cert
-                // continue so it reaches already-connected devices.
-                if (dsCertPush) {
-                    std::vector<data_store::Client::GetResult> pg;
-                    if (dsCertPush->get({std::string("cloud.update.pending")}, pg).ok
-                        && !pg.empty() && pg[0].has_value) {
-                        if (auto s = data_store::to_string(pg[0].value)) {
-                            try {
-                                auto arr = nlohmann::json::parse(*s);
-                                if (arr.is_array()) for (const auto& job : arr) {
-                                    if (job.value("endpoint", "") != reg.endpoint) continue;
-                                    std::string url = job.value("url", "");
-                                    std::string ver = job.value("version", "");
-                                    // Campaign id: a fresh push (operator re-pushes
-                                    // → new cloud.update.seq) yields a new cid, so
-                                    // even a same-version re-push re-sends. Fallback
-                                    // to version for pre-cid pending rows.
-                                    std::string cid = job.contains("cid")
-                                        ? std::to_string(job.value("cid", 0))
-                                        : ver;
-                                    if (url.empty()) break;
-                                    auto prev = otaSent->find(reg.endpoint);
-                                    if (prev != otaSent->end() && prev->second == cid) break;
-
-                                    // Downgrade guard: never push a job that is not
-                                    // strictly NEWER (semver major.minor.patch) than
-                                    // the device's last-read /3/0/3 version. Stops the
-                                    // cloud re-installing the SAME build or clobbering
-                                    // a freshly-flashed unit with a stale-but-same/older
-                                    // bundle (the downgrade loop). +build metadata is
-                                    // ignored. Unknown installed version → DEFER (fail
-                                    // closed): the cloud Reads /3/0/3 right after
-                                    // registration, so a later pass pushes once the
-                                    // version is known. A blind push ~2 s after register
-                                    // is exactly what shipped a 1.2.0 bundle to a 1.3.0
-                                    // unit and wedged opkg on the cross-version deps.
-                                    {
-                                        std::string installed;
-                                        {
-                                            std::lock_guard<std::mutex> lk(*verMtx);
-                                            auto vit = epVersions->find(reg.endpoint);
-                                            if (vit != epVersions->end()) installed = vit->second;
-                                        }
-                                        auto semv = [](const std::string& v) -> long {
-                                            long a = 0, b = 0, c = 0;
-                                            std::sscanf(v.c_str(), "%ld.%ld.%ld", &a, &b, &c);
-                                            return a * 1000000L + b * 1000L + c;
-                                        };
-                                        // Defer only a strict semver DOWNGRADE (the
-                                        // 1.2.0→1.3.0 opkg wedge) or the EXACT same build
-                                        // already installed (full version incl. +gitsha
-                                        // matches — avoids a re-push loop). A same-semver
-                                        // REBUILD (1.3.3 vs 1.3.3+abc123 → different build)
-                                        // must still push: only the +gitsha changes per
-                                        // build, and the device-side guard already permits
-                                        // the re-install. installed unknown → defer (fail
-                                        // closed; the cloud Reads /3/0/3 then retries).
-                                        if (!ver.empty() &&
-                                            (installed.empty() ||
-                                             ver == installed ||
-                                             semv(ver) < semv(installed))) {
-                                            ACE_DEBUG((LM_INFO,
-                                                ACE_TEXT("%D lwm2m:thread:%t %M %N:%l deferring OTA to "
-                                                         "%C: ver=%C is a downgrade of / identical "
-                                                         "build to installed=%C\n"),
-                                                reg.endpoint.c_str(), ver.c_str(),
-                                                installed.empty() ? "?(unread)" : installed.c_str()));
-                                            break;
-                                        }
-                                    }
-                                    std::string utok{static_cast<char>(0x05)};
-                                    auto w = ::lwm2m::dmsrv::build_write(
-                                        next_msgid(), utok, /*oid*/5, /*iid*/0,
-                                        /*rid*/1, /*cf text/plain*/0, url, false);
-                                    ctx->send_async(w, reg.peerHost, reg.peerPort);
-                                    auto ex = ::lwm2m::dmsrv::build_execute(
-                                        next_msgid(), utok, 5, 0, 2, "");
-                                    ctx->send_async(ex, reg.peerHost, reg.peerPort);
-                                    // Ask to be told how the download goes. Sent
-                                    // once: notifications then keep coming.
-                                    {
-                                        std::uint32_t oseq;
-                                        {
-                                            std::lock_guard<std::mutex> lk(*verMtx);
-                                            oseq = (++(*verSeq)) & 0x00FFFFFFu;
-                                            auto old = epObsSeq->find(reg.endpoint);
-                                            if (old != epObsSeq->end())
-                                                obsSeqToEp->erase(old->second);
-                                            (*epObsSeq)[reg.endpoint] = oseq;
-                                            (*obsSeqToEp)[oseq] = reg.endpoint;
-                                        }
-                                        std::string otok;
-                                        otok.push_back(static_cast<char>(0x17));
-                                        otok.push_back(static_cast<char>((oseq >> 16) & 0xFF));
-                                        otok.push_back(static_cast<char>((oseq >> 8)  & 0xFF));
-                                        otok.push_back(static_cast<char>( oseq        & 0xFF));
-                                        auto ob = ::lwm2m::dmsrv::build_observe(
-                                            next_msgid(), otok, 5, 0, 27);
-                                        ctx->send_async(ob, reg.peerHost, reg.peerPort);
-                                    }
-                                    (*otaSent)[reg.endpoint] = cid;
-                                    // Drop the cached Object-5 readback and stamp
-                                    // the campaign id: the caches refill only from
-                                    // POST-push polls (the stager resets result/
-                                    // reason at start), so a stale failure from a
-                                    // previous campaign is never attributed to
-                                    // this one. Republished below so the stale
-                                    // fields leave cloud.lwm2m.registrations too.
-                                    {
-                                        std::lock_guard<std::mutex> lk(*verMtx);
-                                        epUpdState->erase(reg.endpoint);
-                                        epUpdResult->erase(reg.endpoint);
-                                        epUpdReason->erase(reg.endpoint);
-                                        epUpdProgress->erase(reg.endpoint);
-                                        (*epUpdCid)[reg.endpoint] = cid;
-                                    }
-                                    if (publish_regs) (*publish_regs)();
-                                    ACE_DEBUG((LM_INFO,
-                                        ACE_TEXT("%D lwm2m:thread:%t %M %N:%l pushed OTA "
-                                                 "update to %C ver=%C peer=%C:%u\n"),
-                                        reg.endpoint.c_str(), ver.c_str(),
-                                        reg.peerHost.c_str(),
-                                        static_cast<unsigned>(reg.peerPort)));
-                                    // One-shot: consume the job. Remove it from
-                                    // cloud.update.pending so the cloud NEVER
-                                    // re-pushes on a later registration or after a
-                                    // cloud restart (otaSent is in-memory and was
-                                    // lost on restart → the old re-push "on its
-                                    // own"). The cloud only pushes as a direct
-                                    // result of an operator queueing a job;
-                                    // delivery consumes it. The operator re-pushes
-                                    // to retry a missed device.
-                                    {
-                                        nlohmann::json remaining =
-                                            nlohmann::json::array();
-                                        for (const auto& j : arr) {
-                                            if (j.value("endpoint", "") ==
-                                                    reg.endpoint &&
-                                                j.value("url", "") == url)
-                                                continue;   // drop the delivered one
-                                            remaining.push_back(j);
-                                        }
-                                        dsCertPush->set(
-                                            "cloud.update.pending",
-                                            data_store::Value{remaining.dump()});
-                                    }
-                                    // Reflect "updating" in cloud.update.status.
-                                    std::vector<data_store::Client::GetResult> sg;
-                                    nlohmann::json st = nlohmann::json::array();
-                                    if (dsCertPush->get({std::string("cloud.update.status")}, sg).ok
-                                        && !sg.empty() && sg[0].has_value)
-                                        if (auto ss = data_store::to_string(sg[0].value))
-                                            try { auto p = nlohmann::json::parse(*ss);
-                                                  if (p.is_array()) st = p; }
-                                            catch (const std::exception&) {}
-                                    bool found = false;
-                                    for (auto& row : st)
-                                        if (row.value("serial", "") == reg.endpoint) {
-                                            row["state"] = 3; found = true; break;
-                                        }
-                                    if (!found) st.push_back({{"serial", reg.endpoint},
-                                        {"state", 3}, {"result", 0}, {"version", ver}, {"ts", 0}});
-                                    dsCertPush->set("cloud.update.status",
-                                                    data_store::Value{st.dump()});
-                                    break;
-                                }
-                            } catch (const std::exception&) {}
-                        }
                     }
                 }
 
