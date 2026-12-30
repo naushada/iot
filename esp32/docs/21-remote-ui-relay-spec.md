@@ -132,8 +132,13 @@ stateDiagram-v2
 ## Messages
 
 Binary WebSocket frames: a 4-byte request id, then the raw HTTP/1.1 request or
-response bytes. Limits as the board's web server: 16 KB body, 32 KB upload.
-Firmware upload does not go through the relay (06 covers updates).
+response bytes. To the board at most 40 KB, which covers its 16 KB body and
+32 KB upload limits; from the board at most 1 MB. Firmware upload does not go
+through the relay (06 covers updates).
+
+`cloud.relay.wanted` holds live tokens. Only `cloud-svc` processes may read it.
+Commissioning mode (`cloud.dev.mode`) bypasses that rule, so `iot-httpd` must
+also refuse the key in `db/get` and `db/set` for every user (phase 2).
 
 ## Object 33001, Relay
 

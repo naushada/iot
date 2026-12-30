@@ -308,6 +308,17 @@ return {
         write_acl = {"gid:cloud-svc"},
         read_acl  = {"gid:cloud-svc"},
     },
+    -- Remote UI relay (esp32/docs/21). Boards iot-relayd is waiting for, as
+    -- [{endpoint, token, expires}]. The tokens let their holder connect as
+    -- that board: only the cloud-svc processes may read them, and iot-httpd
+    -- must never serve this key through db/get.
+    ["cloud.relay.wanted"] = {
+        access    = "Admin",
+        type      = "string",
+        default   = "[]",
+        write_acl = {"gid:cloud-svc"},
+        read_acl  = {"gid:cloud-svc"},
+    },
     -- Zero-touch bootstrap (HKDF tier) — apps/docs/tdd-bs-hkdf-zerotouch.md.
     -- The HKDF master that lets the BS server re-derive any device's BS PSK
     -- from its serial, so no per-device row has to be pre-created here. Stored
