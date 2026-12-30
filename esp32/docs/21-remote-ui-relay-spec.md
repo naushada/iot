@@ -137,7 +137,8 @@ response bytes. To the board at most 40 KB, which covers its 16 KB body and
 through the relay (06 covers updates).
 
 `cloud.relay.wanted` holds live tokens. Only `cloud-svc` processes may read it.
-Commissioning mode (`cloud.dev.mode`) bypasses that rule, so `iot-httpd` must
+Commissioning mode bypasses that rule, and is on unless both `cloud.dev.mode`
+and `iot.dev.mode` (also loaded on the cloud) are false. So `iot-httpd` must
 also refuse the key in `db/get` and `db/set` for every user (phase 2).
 
 ## Object 33001, Relay

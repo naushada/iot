@@ -12,7 +12,7 @@ RUN cmake -S modules/server/relay -B /build -DBUILD_SERVER_RELAY_TESTS=ON \
  && cmake --build /build -j"$(nproc)" \
  && ctest --test-dir /build --output-on-failure
 RUN cd modules/server/relay \
- && find inc src test -name '*.h' -o -name '*.cc' \
+ && find inc src test daemon -name '*.h' -o -name '*.cc' \
     | xargs clang-format --style='{BasedOnStyle: Google, DerivePointerAlignment: false, PointerAlignment: Left}' --dry-run --Werror \
  && cpplint --quiet --recursive --root=/src \
-    --filter=-build/include_subdir,-legal/copyright,-build/c++11 inc src test
+    --filter=-build/include_subdir,-legal/copyright,-build/c++11 inc src test daemon
