@@ -52,8 +52,10 @@ add_library(core STATIC
     core/ota/cloud_update.cc
     core/ota/update_package.cc
     core/ota/update_service.cc
+    core/storage/storage.cc
     ${SHARED_SOURCES})
 target_include_directories(core PUBLIC
+    core/storage
     core/app core/compat core/config core/lwm2m core/mdns core/net
     core/ota core/protocol
     core/store hal web
@@ -94,6 +96,7 @@ add_executable(core_test
     test/radio_settings_test.cc
     test/routing_view_test.cc
     test/stats_test.cc
+    test/storage_test.cc
     test/ui_access_test.cc
     test/uplink_test.cc
     test/web_test.cc

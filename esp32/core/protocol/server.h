@@ -7,10 +7,12 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <utility>
 
 #include "config_service.h"
 #include "data_store.h"
 #include "nlohmann/json.hpp"
+#include "storage.h"
 #include "update_service.h"
 
 namespace iot {
@@ -44,6 +46,10 @@ class ProtocolServer {
   /// @param updater Must outlive this object.
   void SetUpdater(ota::UpdateService* updater) { updater_ = updater; }
 
+  /// @brief Offers the flash's figures; without this /v1/storage is not there.
+  /// @param reader Reads them; called on the thread that calls Handle().
+  void SetStorage(storage::Reader reader) { storage_ = std::move(reader); }
+
   /// @brief Forgets all watches; call when the web side restarts.
   void Reset() { watched_.clear(); }
 
@@ -72,6 +78,7 @@ class ProtocolServer {
   Writer writer_;
   Action action_;
   ota::UpdateService* updater_{nullptr};
+  storage::Reader storage_;
   std::set<std::string> watched_;
   std::mutex mutex_;
   std::set<std::string> changed_;

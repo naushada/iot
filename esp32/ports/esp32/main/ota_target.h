@@ -24,6 +24,10 @@ class OtaTarget : public ota::UpdateTarget {
   bool End(ota::Part part) override;
   bool Select() override;
 
+  /// @brief Whether an update has written the spare UI partition.
+  /// @return True once it has.
+  bool web_written() const { return web_written_ > 0; }
+
  private:
   esp_ota_handle_t handle_{0};
   bool open_{false};

@@ -20,7 +20,7 @@ set(SHARED_SOURCES
 set(TLS_SOURCES)
 if(IDF_TARGET STREQUAL "esp32s3")
     set(TLS_SOURCES ${ESP32_DIR}/ports/posix/tls_server.cc ota_target.cc
-        relay_tls.cc http_source.cc)
+        relay_tls.cc http_source.cc storage_reader.cc)
 endif()
 
 idf_component_register(
@@ -34,6 +34,7 @@ idf_component_register(
         ${ESP32_DIR}/core/ota/cloud_update.cc
         ${ESP32_DIR}/core/ota/update_package.cc
         ${ESP32_DIR}/core/ota/update_service.cc
+        ${ESP32_DIR}/core/storage/storage.cc
         ${ESP32_DIR}/core/config/lua_file.cc
         ${ESP32_DIR}/core/config/users.cc
         ${ESP32_DIR}/core/protocol/line.cc
@@ -69,12 +70,14 @@ idf_component_register(
         ${ESP32_DIR}/core/app ${ESP32_DIR}/core/compat ${ESP32_DIR}/core/config
         ${ESP32_DIR}/core/lwm2m ${ESP32_DIR}/core/mdns ${ESP32_DIR}/core/net
         ${ESP32_DIR}/core/protocol ${ESP32_DIR}/core/ota
+        ${ESP32_DIR}/core/storage
         ${ESP32_DIR}/core/store ${ESP32_DIR}/hal ${ESP32_DIR}/web
         ${ESP32_DIR}/ports/posix
         ${APPS_DIR}/inc ${APPS_DIR}/3rdparty/json/single_include
     REQUIRES
         lua mbedtls esp-tls esp_http_client esp_wifi esp_netif esp_event nvs_flash spiffs lwip
-        esp_system esp_app_format app_update esp_partition pthread heap)
+        esp_system esp_app_format app_update esp_partition pthread heap
+        bootloader_support spi_flash)
 
 # The shared LwM2M sources include "coap_adapter.hpp" and "dtls_adapter.hpp";
 # compat.h stands in for both (core/compat/compat.h).

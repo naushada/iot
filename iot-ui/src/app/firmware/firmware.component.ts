@@ -57,6 +57,8 @@ interface Progress {
         <div class="warn" *ngIf="progress.error">{{ progress.error }}</div>
       </div>
       <p class="note" *ngIf="message" [class.warn]="failed">{{ message }}</p>
+
+      <app-storage></app-storage>
     </div>
   `,
   styles: [`
