@@ -135,10 +135,11 @@ stateDiagram-v2
 | Case | What happens |
 |---|---|
 | Board offline | stays `Waiting`; the command goes at the next registration |
-| Execute lost | the DM server sends it again |
+| Execute lost | the DM server sends it again after 5 s |
+| Execute answered, board does not connect | sent again every 30 s while waited for; the board ignores a repeat it is already acting on |
 | Token wrong, used or expired | relayd refuses the upgrade |
 | Connection drops | a new token and a new Execute |
-| Relay disabled on the board | the Execute is refused and the page says so |
+| Relay disabled on the board | the Execute is refused; the DM server logs it (the page does not say so yet) |
 
 ## Decisions
 
@@ -149,7 +150,7 @@ stateDiagram-v2
 | Token | 32 random bytes, one connection, one board | no device key leaves the DM path |
 | Queue | expires 5 minutes after the last click; the operator can cancel | nothing connects long after anyone wanted it |
 | Cloud host | from the DM URI, never from the command | a bad command cannot redirect the board |
-| Opt-in | `iot.relay.enable`, default `false`; refused while a default password is set | the UI becomes reachable from the internet |
+| Board switch | `iot.relay.enable`, default `true`; never connects while a default password is set | the UI must be reachable from the cloud; a default password must not be |
 
 ## Messages
 
