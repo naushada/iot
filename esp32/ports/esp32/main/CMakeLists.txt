@@ -19,7 +19,8 @@ set(SHARED_SOURCES
 # HTTPS needs the PSRAM of the ESP32-S3 (docs/16-https.md).
 set(TLS_SOURCES)
 if(IDF_TARGET STREQUAL "esp32s3")
-    set(TLS_SOURCES ${ESP32_DIR}/ports/posix/tls_server.cc ota_target.cc)
+    set(TLS_SOURCES ${ESP32_DIR}/ports/posix/tls_server.cc ota_target.cc
+        relay_tls.cc)
 endif()
 
 idf_component_register(
@@ -49,6 +50,9 @@ idf_component_register(
         ${ESP32_DIR}/core/net/firewall.cc
         ${ESP32_DIR}/core/net/firewall_service.cc
         ${ESP32_DIR}/core/net/mbedtls_channel.cc
+        ${ESP32_DIR}/core/net/websocket_client.cc
+        ${ESP32_DIR}/ports/posix/relay_bridge.cc
+        ${ESP32_DIR}/ports/posix/relay_client.cc
         ${ESP32_DIR}/core/net/routing_view.cc
         ${ESP32_DIR}/core/net/uplink.cc
         ${ESP32_DIR}/web/api.cc
@@ -68,7 +72,7 @@ idf_component_register(
         ${ESP32_DIR}/ports/posix
         ${APPS_DIR}/inc ${APPS_DIR}/3rdparty/json/single_include
     REQUIRES
-        lua mbedtls esp_wifi esp_netif esp_event nvs_flash spiffs lwip
+        lua mbedtls esp-tls esp_wifi esp_netif esp_event nvs_flash spiffs lwip
         esp_system esp_app_format app_update esp_partition pthread heap)
 
 # The shared LwM2M sources include "coap_adapter.hpp" and "dtls_adapter.hpp";

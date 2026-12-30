@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <fstream>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -150,7 +151,9 @@ HttpServer::~HttpServer() {
   std::vector<int> open;
   for (const auto& [fd, connection] : connections_) open.push_back(fd);
   connections_.clear();  // Streams say goodbye while their sockets are open.
-  for (const int fd : open) ::close(fd);
+  for (const int fd : open) {
+    if (fd >= 0) ::close(fd);
+  }
   if (listener_ >= 0) ::close(listener_);
   if (secure_listener_ >= 0) ::close(secure_listener_);
 }
@@ -204,6 +207,15 @@ void HttpServer::Accept(int listener, bool secure) {
     }
   }
   connections_[fd] = {std::move(stream), "", std::nullopt, Clock::now()};
+}
+
+void HttpServer::Inject(std::unique_ptr<Stream> stream) {
+  const int key = next_relayed_;
+  next_relayed_ = key == std::numeric_limits<int>::min() ? -1 : key - 1;
+  Connection& connection = connections_[key];
+  connection = {std::move(stream), "", std::nullopt, Clock::now(), true};
+  // The whole request is there: answered now, held, or not a request.
+  if (!Serve(key, &connection) || !connection.held) connections_.erase(key);
 }
 
 void HttpServer::Send(int fd, const Connection& connection,
@@ -346,6 +358,13 @@ bool HttpServer::Serve(int fd, Connection* connection) {
   request.body = input.substr(end + 4, length);
   request.secure = connection->stream != nullptr;
 
+  // Updates have their own way (docs/06); they are too large for the relay.
+  if (connection->relayed && request.method != "GET" &&
+      request.path == "/api/v1/update") {
+    Send(fd, *connection, Plain(403, "not through the relay"));
+    return false;
+  }
+
   if (request.path.rfind("/api/", 0) != 0) {
     const web::Response response = request.method == "GET"
                                        ? File(Decode(request.path))
@@ -378,8 +397,9 @@ void HttpServer::Run(int wake_fd, const std::function<bool()>& pump) {
     std::vector<pollfd> waiters;
     if (listener_ >= 0) waiters.push_back({listener_, POLLIN, 0});
     const auto secure = static_cast<std::size_t>(std::count_if(
-        connections_.begin(), connections_.end(),
-        [](const auto& entry) { return entry.second.stream != nullptr; }));
+        connections_.begin(), connections_.end(), [](const auto& entry) {
+          return entry.second.stream != nullptr && !entry.second.relayed;
+        }));
     if (secure_listener_ >= 0 && secure < kMaxSecure) {
       waiters.push_back({secure_listener_, POLLIN, 0});
     }
@@ -387,9 +407,9 @@ void HttpServer::Run(int wake_fd, const std::function<bool()>& pump) {
     if (wake_fd >= 0) waiters.push_back({wake_fd, POLLIN, 0});
     const std::size_t first_connection = waiters.size();
     for (const auto& [fd, connection] : connections_) {
-      waiters.push_back({fd, POLLIN, 0});
+      if (!connection.relayed) waiters.push_back({fd, POLLIN, 0});
     }
-    ::poll(waiters.data(), waiters.size(), 200);
+    ::poll(waiters.data(), waiters.size(), static_cast<int>(interval_.count()));
     for (std::size_t i = 0; i < listeners; ++i) {
       if ((waiters[i].revents & POLLIN) != 0) {
         Accept(waiters[i].fd, waiters[i].fd == secure_listener_);
@@ -423,7 +443,7 @@ void HttpServer::Run(int wake_fd, const std::function<bool()>& pump) {
       if (done) finished.push_back(fd);
     }
     for (const int fd : finished) {
-      if (connections_.erase(fd) != 0) ::close(fd);
+      if (connections_.erase(fd) != 0 && fd >= 0) ::close(fd);
     }
     api_->Tick(now);
   }

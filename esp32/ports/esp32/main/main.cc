@@ -46,6 +46,8 @@
 #include "mdns_server.h"
 #include "netif_uplink.h"
 #include "radio_settings.h"
+#include "relay_bridge.h"
+#include "relay_client.h"
 #include "responder.h"
 #include "router.h"
 #include "routing_view.h"
@@ -55,6 +57,7 @@
 #include "udp_socket.h"
 #if CONFIG_IDF_TARGET_ESP32S3
 #include "ota_target.h"
+#include "relay_tls.h"
 #include "tls_server.h"
 #endif
 #include "ui_access.h"
@@ -87,6 +90,8 @@ struct Device {
   std::string host_label;
   iot::esp32_port::LineQueue to_core;
   iot::esp32_port::LineQueue to_web;
+  // Relayed requests, between the relay task and the web task.
+  iot::posix_port::RelayBridge relay;
   iot::DataStore store;
   iot::ConfigService config{&store, "/data/config.lua"};
   iot::FirewallService firewall{&config,
@@ -319,6 +324,12 @@ void RunCore(Device* device) {
       });
 #if CONFIG_IDF_TARGET_ESP32S3
   server.SetUpdater(&updates);
+  // The cloud relay (docs/21): the client core asks, this thread connects.
+  static iot::posix_port::RelayClient relay(&runner.GetRelay(), &device->relay,
+                                            iot::esp32_port::DialTls);
+  Spawn("relay", 10240, [] { relay.Run(); }).detach();
+  runner.GetRelay().SetConnector(
+      [](const iot::RelayTarget& target) { relay.Connect(target); });
 #endif
   while (true) {
 #if CONFIG_IDF_TARGET_ESP32S3
@@ -472,6 +483,12 @@ void RunWeb(Device* device) {
   bool told = false;
   server.Run(-1, [&] {
     const auto now = std::chrono::steady_clock::now();
+    while (auto request = device->relay.Next()) {
+      server.Inject(std::move(request));
+    }
+    // Relayed requests arrive in memory, so poll() cannot wake for them.
+    server.SetInterval(
+        std::chrono::milliseconds(device->relay.IsOpen() ? 20 : 200));
     // The core keeps a new image once the UI has been served.
     if (!told && server.Served()) {
       told = link.Call("POST", "/v1/actions/ui-served", "viewer").status == 202;

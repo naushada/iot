@@ -66,6 +66,17 @@ class HttpServer {
   /// @return True on success.
   bool ListenSecure(std::uint16_t port, StreamFactory wrap);
 
+  /// @brief Takes a connection that has no socket: a relayed request, already
+  /// complete in the stream. Served like any other, except that the peer
+  /// filter does not apply and firmware upload is refused.
+  /// @param stream Gives the request and takes the response; destroyed once
+  /// the response is written, which for a long-poll is later.
+  void Inject(std::unique_ptr<Stream> stream);
+
+  /// @brief Sets how long Run() waits with nothing to read, 200 ms at first.
+  /// @param interval Longest wait between two calls of pump.
+  void SetInterval(std::chrono::milliseconds interval) { interval_ = interval; }
+
   /// @brief Serves until `pump` returns false.
   /// @param wake_fd A descriptor that becomes readable when the core has
   /// something to say, so the loop wakes at once; -1 to wake every 200 ms.
@@ -78,6 +89,7 @@ class HttpServer {
     std::string input;
     std::optional<web::Held> held;
     std::chrono::steady_clock::time_point since;
+    bool relayed{false};
   };
 
   static int Bind(std::uint16_t port);
@@ -98,6 +110,8 @@ class HttpServer {
   int secure_listener_{-1};
   std::uint16_t https_port_{0};
   StreamFactory wrap_;
+  std::chrono::milliseconds interval_{200};
+  int next_relayed_{-1};  // Relayed connections have negative keys.
   std::map<int, Connection> connections_;
 };
 
