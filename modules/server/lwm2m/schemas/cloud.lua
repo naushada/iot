@@ -308,6 +308,12 @@ return {
         write_acl = {"gid:cloud-svc"},
         read_acl  = {"gid:cloud-svc"},
     },
+    -- Devices with the UI relay switched off, a JSON array of serials. The
+    -- relay is on for every device not listed.
+    ["cloud.relay.disabled.endpoints"] = {
+        type    = "string",
+        default = "[]",
+    },
     -- Remote UI relay (esp32/docs/21). Boards iot-relayd is waiting for, as
     -- [{endpoint, token, expires}]. The tokens let their holder connect as
     -- that board: only the cloud-svc processes may read them, and iot-httpd

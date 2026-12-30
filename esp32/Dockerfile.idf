@@ -35,10 +35,12 @@ RUN curl -fsSL https://www.lua.org/ftp/lua-5.4.7.tar.gz -o /tmp/lua.tgz \
  && tar -xzf /tmp/lua.tgz -C /tmp \
  && cp /tmp/lua-5.4.7/src/*.c /tmp/lua-5.4.7/src/*.h esp32/ports/esp32/components/lua/src/ \
  && sed -i 's/^#define LUA_32BITS.*/#define LUA_32BITS 1/' esp32/ports/esp32/components/lua/src/luaconf.h
-# The "www" partition: the UI, gzip-compressed, plus the schema.
+# The "www" partition: the UI, gzip-compressed, plus the schema. index.html
+# stays plain: the cloud rewrites its <base href> when relaying (esp32/docs/21).
 COPY --from=ui /ui/dist/iot-ui-esp32 /ui-dist
 RUN mkdir /www && cd /ui-dist \
  && find . -type f | while read f; do mkdir -p "/www/$(dirname "$f")"; gzip -9 -n -c "$f" > "/www/$f.gz"; done \
+ && rm /www/./index.html.gz && cp index.html /www/index.html \
  && cp /src/esp32/config/schema.lua /www/schema.lua \
  && du -sh /www
 ENV WWW_DIR=/www

@@ -23,6 +23,28 @@ browser -> iot-httpd /dev/<ep>/ -> iot-relayd <-- WebSocket over TLS -- board
 5. relayd passes browser requests down and replies back, matched by an id.
 6. After 5 minutes without a browser request, relayd closes the connection.
 
+In the cloud the relay is on for every device; the Features tab switches it off
+per device (`cloud.relay.disabled.endpoints`). It is used when the device has no
+tunnel; a tunnel, when up, is used instead. The board's own `iot.relay.enable`
+still decides whether it connects.
+
+## Cloud deployment
+
+`iot-relayd` runs from the cloud image in `iot-cloudd`'s network namespace (see
+`apps/cloud/docker-compose.yml`) and publishes no port. The TLS proxy in front
+must send `/relay/*` to it. With Caddy on a network shared with `iot-cloudd`:
+
+```
+in-iot.duckdns.org {
+    handle /relay/* {
+        reverse_proxy iot-cloudd:8081
+    }
+    handle {
+        reverse_proxy iot-cloudd:8080   # iot-httpd, HTTP_PORT
+    }
+}
+```
+
 ## Components
 
 Solid lines carry data. Dotted lines are the data store.

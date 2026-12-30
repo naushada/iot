@@ -133,17 +133,18 @@ interface EpCred {
                  the tunnel is up, even if the device's LwM2M registration has
                  lapsed. Registration status is shown separately in the State
                  column. -->
-            <!-- VPN switched off for the device (Features tab): greyed out. -->
-            <button class="btn btn-sm" disabled *ngIf="!vpnOn(e.endpoint)"
-                    title="VPN is off for this device. Switch it on in Features.">
+            <!-- Features tab: greyed out unless the VPN or the relay is on. A
+                 relay device has no tunnel: the page waits for it to connect. -->
+            <button class="btn btn-sm" disabled *ngIf="!vpnOn(e.endpoint) && !relayOn(e.endpoint)"
+                    title="VPN and relay are off for this device. Switch one on in Features.">
               Launch UI <clr-icon shape="pop-out" size="12"></clr-icon>
             </button>
             <a class="btn btn-sm" target="_blank" rel="noopener"
                [href]="launchUrl(e.endpoint)"
-               *ngIf="vpnOn(e.endpoint) && e.dev_tun_ip">
+               *ngIf="relayOn(e.endpoint) || (vpnOn(e.endpoint) && e.dev_tun_ip)">
               Launch UI <clr-icon shape="pop-out" size="12"></clr-icon>
             </a>
-            <span *ngIf="vpnOn(e.endpoint) && !e.dev_tun_ip" class="hint">VPN down</span>
+            <span *ngIf="vpnOn(e.endpoint) && !relayOn(e.endpoint) && !e.dev_tun_ip" class="hint">VPN down</span>
           </clr-dg-cell>
           <clr-dg-cell *ngIf="isAdmin">
             <button class="btn btn-sm btn-outline" (click)="editPsk(e.endpoint)">Edit</button>
@@ -221,6 +222,9 @@ export class EndpointListComponent implements OnInit, OnDestroy {
   // Serials with VPN switched on (Features tab). A device not listed is off.
   private vpnOnSet = new Set<string>();
   vpnOn(ep: string): boolean { return this.vpnOnSet.has(ep); }
+  // Serials with the relay switched on, likewise.
+  private relayOnSet = new Set<string>();
+  relayOn(ep: string): boolean { return this.relayOnSet.has(ep); }
   creds: EpCred[] = [];
   // Live wall-clock (unix s), ticked every second so the "Next Heart Beat in"
   // countdown re-renders without re-fetching the endpoint list.
@@ -302,6 +306,10 @@ export class EndpointListComponent implements OnInit, OnDestroy {
     this.startLongPoll();
     this.http.getVpnDevices().subscribe({
       next: (rows) => { this.vpnOnSet = new Set(rows.filter(r => r.enabled).map(r => r.endpoint)); },
+      error: () => {}
+    });
+    this.http.getRelayDevices().subscribe({
+      next: (rows) => { this.relayOnSet = new Set(rows.filter(r => r.enabled).map(r => r.endpoint)); },
       error: () => {}
     });
     this.http.dbGet(['cloud.dev.mode', 'cloud.endpoint.credentials',

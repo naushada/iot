@@ -258,6 +258,7 @@ case "${1:-start}" in
         $CR exec iot-ds-server ds-cli get services.ds.state \
             services.cloud.iot.cloudd.state \
             services.cloud.iot.httpd.state \
+            services.cloud.iot.relayd.state \
             services.cloud.openvpn.server.state \
             services.cloud.lwm2m.bs.state \
             services.cloud.lwm2m.dm.state 2>&1
