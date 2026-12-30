@@ -1,18 +1,41 @@
 #include "worker.hpp"
 
+#include <utility>
+
+#include <ace/Log_Msg.h>
+#include <ace/Message_Block.h>
+
 namespace http_server {
+
+namespace {
+
+/// A queued job. An MB_STOP block ends the worker that takes it.
+class JobBlock : public ACE_Message_Block {
+public:
+    explicit JobBlock(WorkerPool::Job fn) : job(std::move(fn)) {}
+    JobBlock() { msg_type(ACE_Message_Block::MB_STOP); }
+
+    WorkerPool::Job job;
+};
+
+}  // namespace
 
 WorkerPool::WorkerPool(std::size_t threads) : m_threads(threads) {}
 
 WorkerPool::~WorkerPool() { stop(); }
 
 void WorkerPool::start() {
-    if (m_threads == 0 || m_started) return;
-    m_started = true;
-    m_pool.reserve(m_threads);
-    for (std::size_t i = 0; i < m_threads; ++i) {
-        m_pool.emplace_back([this] { run(); });
+    std::lock_guard<std::mutex> lk(m_mtx);
+    if (m_threads == 0 || m_started || m_stop) return;
+    if (activate(THR_NEW_LWP | THR_JOINABLE,
+                 static_cast<int>(m_threads)) == -1) {
+        ACE_ERROR((LM_ERROR,
+                   ACE_TEXT("%D httpd:thread:%t %M %N:%l worker activate "
+                            "failed: %p\n"),
+                   ACE_TEXT("activate")));
+        return;  // submit() then runs jobs inline
     }
+    m_started = true;
 }
 
 void WorkerPool::stop() {
@@ -20,29 +43,23 @@ void WorkerPool::stop() {
         std::lock_guard<std::mutex> lk(m_mtx);
         if (m_stop) return;
         m_stop = true;
+        if (!m_started) return;
+        // One per worker, behind every job already queued.
+        for (std::size_t i = 0; i < m_threads; ++i) putq(new JobBlock());
     }
-    m_cv.notify_all();
-    for (auto& t : m_pool) {
-        if (t.joinable()) t.join();
-    }
-    m_pool.clear();
+    wait();
 }
 
 void WorkerPool::submit(Job job) {
-    // No pool (or not started) → run inline so the caller is agnostic.
-    if (m_threads == 0 || !m_started) {
-        job();
-        return;
-    }
     {
         std::lock_guard<std::mutex> lk(m_mtx);
-        if (m_stop) {           // shutting down — best-effort inline.
-            job();
+        if (m_started && !m_stop) {
+            putq(new JobBlock(std::move(job)));
             return;
         }
-        m_jobs.push(std::move(job));
     }
-    m_cv.notify_one();
+    // No pool, not started or shutting down → run on the caller's thread.
+    job();
 }
 
 void WorkerPool::post_to_reactor(Job fn) {
@@ -61,17 +78,14 @@ void WorkerPool::drain_reactor() {
     for (auto& j : jobs) j();
 }
 
-void WorkerPool::run() {
+int WorkerPool::svc() {
     for (;;) {
-        Job job;
-        {
-            std::unique_lock<std::mutex> lk(m_mtx);
-            m_cv.wait(lk, [this] { return m_stop || !m_jobs.empty(); });
-            if (m_stop && m_jobs.empty()) return;
-            job = std::move(m_jobs.front());
-            m_jobs.pop();
-        }
-        job();
+        ACE_Message_Block* mb = nullptr;
+        if (getq(mb) == -1) return 0;
+        const bool stop = mb->msg_type() == ACE_Message_Block::MB_STOP;
+        if (!stop) static_cast<JobBlock*>(mb)->job();
+        mb->release();
+        if (stop) return 0;
     }
 }
 

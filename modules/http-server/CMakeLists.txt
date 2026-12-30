@@ -133,7 +133,7 @@ if(BUILD_HTTP_SERVER_TESTS)
         GTest::gtest_main GTest::gtest OpenSSL::SSL OpenSSL::Crypto)
     add_test(NAME http-tls-tests COMMAND http-tls-tests)
 
-    # Worker-pool tests: pure C++17 threads, no ACE.
+    # Worker-pool tests: ACE_Task pool, no ds-server needed.
     add_executable(http-worker-tests
         test/worker_test.cpp
         src/worker.cpp)
@@ -141,8 +141,17 @@ if(BUILD_HTTP_SERVER_TESTS)
         PRIVATE ${HTTP_MODULE_DIR}/inc
         PRIVATE ${HTTP_MODULE_DIR}/src)
     target_link_libraries(http-worker-tests
-        GTest::gtest_main GTest::gtest pthread)
+        GTest::gtest_main GTest::gtest ACE pthread)
     add_test(NAME http-worker-tests COMMAND http-worker-tests)
+
+    # Session tests: real loopback sockets and a reactor, no ds-server.
+    add_executable(http-session-tests test/session_test.cc)
+    target_include_directories(http-session-tests
+        PRIVATE ${HTTP_MODULE_DIR}/inc
+        PRIVATE ${HTTP_MODULE_DIR}/src)
+    target_link_libraries(http-session-tests
+        http_server_lib GTest::gtest_main GTest::gtest)
+    add_test(NAME http-session-tests COMMAND http-session-tests)
 
     # D4 — handler tests: needs ds-server + datastore_client + ACE.
     # Only built when data-store is available.

@@ -1,5 +1,5 @@
 /// WorkerPool tests — verify jobs run, run concurrently, and that
-/// threads==0 falls back to inline. Pure C++17, no ACE.
+/// threads==0 falls back to inline. Needs ACE only.
 
 #include "worker.hpp"
 

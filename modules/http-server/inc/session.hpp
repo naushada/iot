@@ -36,11 +36,11 @@ public:
     int handle_input(ACE_HANDLE fd) override;
     int handle_close(ACE_HANDLE fd, ACE_Reactor_Mask mask) override;
 
-    // Send the worker-computed response and re-arm (keep-alive) or tear down
-    // the connection. Queued by the worker via WorkerPool::post_to_reactor()
-    // and run on the reactor thread by WorkerPool::drain_reactor() — replaces
-    // the old notify()/handle_exception() handoff, whose wakeups were lossy.
-    void deliver_response();
+    // Re-arm (keep-alive) or tear down the connection after a worker has sent
+    // the response; `sent` false closes it. Queued by the worker via
+    // WorkerPool::post_to_reactor() and run on the reactor thread by
+    // WorkerPool::drain_reactor().
+    void complete_response(bool sent);
 
 private:
     const Router& m_router;
@@ -57,11 +57,14 @@ private:
     SessionStore* m_auth = nullptr;
 
     // Per-request state for the async path. Only one request is in flight
-    // per connection (the handler is suspended while a worker runs), so a
-    // plain member is race-free: the worker writes m_response then notifies
-    // the reactor, which reads it in handle_exception.
+    // per connection (the handler is suspended while a worker owns it), so
+    // plain members are race-free: the worker writes and sends m_response,
+    // then hands the connection back through the reactor queue.
     std::string m_response;
     bool        m_keep_alive = false;
+
+    // A send gives up after this long with the peer accepting nothing.
+    static constexpr std::chrono::seconds kSendStallLimit{60};
 
     // Idle timeout tracking.  Keep-alive connections that haven't sent a
     // request in kIdleTimeoutSec seconds are closed.  Reset on each request.
@@ -71,10 +74,14 @@ private:
 
     // Push response bytes to the peer: straight through on plain HTTP, or
     // encrypted via the TLS engine (then drained to the socket) on https.
-    void send_bytes(const char* data, std::size_t len);
+    // False if the peer did not take them all.
+    bool send_bytes(const char* data, std::size_t len);
 
-    // Send m_response and apply keep-alive: returns 0 to stay registered,
-    // -1 to close (reactor then calls handle_close).
+    // Send m_response on the calling thread and release it.
+    bool send_response();
+
+    // Inline path: send, then return 0 to stay registered or -1 to close
+    // (the reactor then calls handle_close).
     int finish_response();
 };
 
