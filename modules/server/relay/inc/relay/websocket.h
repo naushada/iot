@@ -59,6 +59,13 @@ class Decoder {
   /// @return True after the first bad frame.
   bool failed() const { return failed_; }
 
+  /// @brief Reports a message that has started to arrive and is not complete.
+  /// Meaningful once Next() has returned nullopt.
+  /// @return True while part of a message is held.
+  bool receiving() const {
+    return !input_.empty() || partial_opcode_.has_value();
+  }
+
  private:
   std::optional<Message> Fail();
 

@@ -314,6 +314,15 @@ return {
         type    = "string",
         default = "[]",
     },
+    -- How long iot-relayd waits for a board's reply, in seconds: counted again
+    -- while part of a reply is arriving (answer.sec), and never more than
+    -- answer.max.sec in all. iot-httpd waits just over the latter.
+    ["cloud.relay.answer.sec"] = {
+        access = "Admin", type = "integer", default = 70, min = 10, max = 3600,
+    },
+    ["cloud.relay.answer.max.sec"] = {
+        access = "Admin", type = "integer", default = 600, min = 10, max = 3600,
+    },
     -- Remote UI relay (esp32/docs/21). Boards iot-relayd is waiting for, as
     -- [{endpoint, token, expires}]. The tokens let their holder connect as
     -- that board: only the cloud-svc processes may read them, and iot-httpd

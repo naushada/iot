@@ -12,8 +12,9 @@ export interface Cached<T> {
 /// data store key nor part of /status (.claude/skills/iot-ui/SKILL.md). A page
 /// paints from the cache at once; the device may take many seconds to answer.
 export class CachedResource<T> {
-  /// Longer than this and the page offers a retry.
-  private static readonly PATIENCE_MS = 60000;
+  /// Longer than this and the page offers a retry. The same as the cloud relay
+  /// waits for a board on a weak link.
+  private static readonly PATIENCE_MS = 10 * 60000;
 
   private readonly state =
     new BehaviorSubject<Cached<T>>({ loading: false, failed: false });

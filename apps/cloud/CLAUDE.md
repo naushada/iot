@@ -438,7 +438,7 @@ http.listen.scheme       → "http" | "https"
 http.tls.cert            → TLS cert PEM path (required for https)
 http.tls.key             → TLS key PEM path (required for https)
 http.tls.ca              → CA bundle PEM path (optional — enables mTLS)
-http.workers             → Handler thread pool (0 = inline; schema default 4 —
+http.workers             → Handler thread pool (0 = inline; schema default 16 —
                            enough for the cloud-ui long-polls). ds-ONLY: no CLI
                            arg / env — the compose used to pass http-workers=
                            which silently overrode this key, so the UI showed 0

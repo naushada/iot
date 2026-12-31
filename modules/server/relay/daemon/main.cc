@@ -9,6 +9,7 @@
 #include <ace/Reactor.h>
 #include <ace/Time_Value.h>
 
+#include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <cstdlib>
@@ -21,6 +22,8 @@
 
 namespace {
 
+constexpr const char* kAnswerKey = "cloud.relay.answer.sec";
+constexpr const char* kAnswerMaxKey = "cloud.relay.answer.max.sec";
 constexpr const char* kWantedKey = "cloud.relay.wanted";
 constexpr const char* kStateKey = "services.cloud.iot.relayd.state";
 
@@ -41,6 +44,17 @@ std::string Argument(int argc, char** argv, const std::string& name,
 std::uint16_t Port(const std::string& text) {
   const auto value = std::strtol(text.c_str(), nullptr, 10);
   return value > 0 && value <= 65535 ? static_cast<std::uint16_t>(value) : 0;
+}
+
+// An integer key, or the default when it is unset.
+std::chrono::seconds Seconds(data_store::Client* store, const char* key,
+                             std::chrono::seconds fallback) {
+  std::vector<data_store::Client::GetResult> got;
+  if (store->get({key}, got).ok && !got.empty() && got[0].has_value) {
+    const auto value = data_store::to_int32(got[0].value);
+    if (value && *value > 0) return std::chrono::seconds(*value);
+  }
+  return fallback;
 }
 
 }  // namespace
@@ -89,7 +103,16 @@ int main(int argc, char** argv) {
              ACE_TEXT("%D relayd: boards on %d, proxy on 127.0.0.1:%d\n"),
              config.board_port, config.proxy_port));
 
+  // The waits are read again now and then, so a change needs no restart.
+  constexpr std::chrono::seconds kReread{10};
+  auto read_at = std::chrono::steady_clock::time_point{};
   while (stop_requested == 0) {
+    const auto now = std::chrono::steady_clock::now();
+    if (now - read_at >= kReread) {
+      read_at = now;
+      server.SetLimits(Seconds(&store, kAnswerKey, iot::relay::kAnswerLimit),
+                       Seconds(&store, kAnswerMaxKey, iot::relay::kAnswerCap));
+    }
     ACE_Time_Value wait(1);
     reactor->handle_events(wait);
     server.Tick();

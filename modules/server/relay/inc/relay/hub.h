@@ -16,8 +16,12 @@
 
 namespace iot::relay {
 
-/// A board has this long to answer; iot-httpd gives up after 75 s.
-constexpr std::chrono::seconds kAnswerLimit{70};
+/// A board has this long to answer, counted again from whenever part of a
+/// reply arrives from it: on a weak link a large file takes minutes.
+constexpr std::chrono::seconds kAnswerLimit{70};  ///< The default.
+/// No request waits longer than this, whatever arrives; iot-httpd gives up
+/// just after.
+constexpr std::chrono::minutes kAnswerCap{10};  ///< The default.
 /// Requests one board may have unanswered.
 constexpr std::size_t kMaxPending = 16;
 
@@ -61,6 +65,14 @@ class Hub {
   /// @param tokens Where tokens come from.
   explicit Hub(HubIo* io, Wanted::TokenSource tokens = RandomToken);
 
+  /// @brief Changes the waits, for requests from now on.
+  /// @param answer Without any of the reply arriving.
+  /// @param cap In all; raised to `answer` if below it.
+  void SetLimits(std::chrono::seconds answer, std::chrono::seconds cap) {
+    answer_ = answer;
+    cap_ = cap < answer ? answer : cap;
+  }
+
   /// @brief Takes over a stored waiting list, after a restart.
   /// @param wanted_json The value of cloud.relay.wanted.
   /// @param now Current time.
@@ -92,6 +104,12 @@ class Hub {
   /// @return False if it is not a frame; the connection should be closed.
   bool BoardMessage(const std::string& endpoint, const std::string& message);
 
+  /// @brief Part of a message has arrived from a board: it is still sending, so
+  /// its waiting requests get more time.
+  /// @param endpoint The board.
+  /// @param now Current time.
+  void BoardReceiving(const std::string& endpoint, Now now);
+
   /// @brief A board's connection ended.
   /// @param endpoint The board.
   void BoardClosed(const std::string& endpoint);
@@ -106,6 +124,7 @@ class Hub {
     std::uint64_t browser;
     std::string endpoint;
     Sessions::TimePoint deadline;
+    Sessions::TimePoint cap;  ///< The deadline never passes this.
   };
 
   void Drop(const std::string& endpoint);
@@ -113,6 +132,8 @@ class Hub {
 
   HubIo* io_;
   Wanted wanted_;
+  std::chrono::seconds answer_{kAnswerLimit};
+  std::chrono::seconds cap_{kAnswerCap};
   Sessions sessions_;
   std::map<std::uint32_t, Pending> pending_;  // By frame id.
   std::uint32_t next_id_{0};

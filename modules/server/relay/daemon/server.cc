@@ -210,7 +210,11 @@ class Connection final : public ACE_Event_Handler {
         Fail();
       }
     }
-    if (decoder_.failed()) Fail();
+    if (decoder_.failed()) {
+      Fail();
+    } else if (!retired_ && decoder_.receiving()) {
+      server_->hub_.BoardReceiving(endpoint_, Server::Time());
+    }
   }
 
   Server* server_;

@@ -42,6 +42,13 @@ class Server final : public HubIo {
   /// @return False if either cannot be opened.
   bool Listen(const ServerConfig& config);
 
+  /// @brief Changes how long a board's reply is waited for (Hub::SetLimits).
+  /// @param answer Without any of the reply arriving.
+  /// @param cap In all.
+  void SetLimits(std::chrono::seconds answer, std::chrono::seconds cap) {
+    hub_.SetLimits(answer, cap);
+  }
+
   /// @brief Takes over the stored waiting list.
   /// @param wanted_json The value of cloud.relay.wanted.
   void Load(const std::string& wanted_json);
