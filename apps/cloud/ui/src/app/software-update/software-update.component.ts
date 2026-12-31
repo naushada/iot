@@ -155,9 +155,9 @@ interface UpdStatus { serial: string; state: number; result: number; version: st
             <clr-dg-cell>
               <span class="pbar-pct" *ngIf="waiting(s)">—</span>
               <ng-container *ngIf="!waiting(s)">
-              <div class="pbar"><span [style.width.%]="progressPct(s)"
-                [class.err]="s.result>=5"></span></div>
-              <span class="pbar-pct">{{ progressPct(s) }}%</span>
+              <div class="pbar"><span [style.width.%]="s.result>=5 ? 100 : progressPct(s)"
+                [class.err]="s.result>=5" [class.busy]="s.result<5 && progressPct(s)===null"></span></div>
+              <span class="pbar-pct" *ngIf="s.result<5">{{ progressPct(s)===null ? 'computing…' : progressPct(s) + '%' }}</span>
               <div class="hint" *ngIf="s.state===1 && s.total && !finishing(s)">{{ kb(s.received) }} of {{ kb(s.total) }} KB</div>
               <div class="hint" *ngIf="finishing(s)==='flashing'">Flashing…</div>
               <div class="hint" *ngIf="finishing(s)==='restarting'">Downloaded and checked. Restarting…</div>
@@ -204,6 +204,8 @@ interface UpdStatus { serial: string; state: number; result: number; version: st
     .pbar > span { display: block; height: 100%; background: #0072a3;
       transition: width 0.3s ease; border-radius: 4px; }
     .pbar > span.err { background: #c92100; }
+    .pbar span.busy { width: 35%; animation: pbar-busy 1.4s ease-in-out infinite; }
+    @keyframes pbar-busy { from { margin-left: 0; } 50% { margin-left: 65%; } to { margin-left: 0; } }
     .pbar-pct { margin-left: 6px; font-size: 12px; color: #607d8b; vertical-align: middle; }
     .dropzone { display: flex; align-items: center; gap: 12px; padding: 18px;
       border: 2px dashed #b0bec5; border-radius: 8px; color: #607d8b;
@@ -352,10 +354,6 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
     return received >= 0.99 * s.total ? 'flashing' : '';
   }
 
-  // A device that notifies its download (ESP32, /5/0/27) gives a real figure.
-  // For the others progress is PHASE-based: the coarse Object-5 state.
-  // 100% once the device reports success or its installed version matches the
-  // target; a failed job freezes the bar (rendered red) at the phase it died.
   // Why an unfinished job is not moving, or '' when it is: not yet at the
   // device, or at a device that has since gone quiet.
   waiting(s: UpdStatus): string {
@@ -365,15 +363,17 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
     return ep && !ep.registered ? 'waiting for device' : '';
   }
 
-  progressPct(s: UpdStatus): number {
+  /// Only what was measured: a device that notifies its download (ESP32,
+  /// /5/0/27) gives byte counts, and success or the target version running
+  /// means 100%. Anything else is null, shown as "computing…".
+  progressPct(s: UpdStatus): number | null {
     if (s.result === 1) return 100;
     const ep = this.endpoints.find(e => e.endpoint === s.serial);
     if (ep?.installed_version && ep.installed_version === s.version) return 100;
-    if (s.result >= 5) return s.state >= 2 ? 80 : 30;
     if (s.state === 1 && s.total) {
       return Math.min(99, Math.floor(100 * (s.received || 0) / s.total));
     }
-    return [0, 30, 65, 90][s.state] ?? 0;
+    return null;
   }
 
   pushUpdate(): void {
