@@ -1,6 +1,6 @@
 # TDD: give each device's UI its own origin
 
-Status: **implemented and tested locally, not deployed** (2026-12-31). Part of
+Status: **implemented, deployed and checked on a real board** (2026-12-31). Part of
 the security review in #628. How the proxy works:
 [device-ui-proxy.md](device-ui-proxy.md).
 
@@ -170,7 +170,7 @@ upgrading.
 
 ## Deploying
 
-Not yet done. For the cloud at `in-iot.duckdns.org`, add to its Caddyfile (the
+Done on 2026-12-31. For the cloud at `in-iot.duckdns.org`, add to its Caddyfile (the
 global block goes first in the file):
 
 ```
@@ -201,7 +201,8 @@ docker exec iot-ds-server ds-cli --socket=/var/run/iot/data_store.sock \
 docker restart iot-httpd
 ```
 
-Then check Launch UI with a real board, over both the tunnel and the relay.
+Then check Launch UI with a real board, over both the tunnel and the relay. So far
+it has been checked over the relay.
 
 `duckdns.org` is on the Public Suffix List, so `in-iot.duckdns.org` counts as a
 registered domain of its own with Let's Encrypt's limit of 50 new certificates
