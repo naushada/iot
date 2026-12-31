@@ -1,0 +1,62 @@
+name: Build ESP32-S3 firmware
+
+# Builds the update package iot-esp32s3-<version>.tar (esp32/docs/19-release.md),
+# the file the device UI's Firmware page and the cloud's Software page take, with
+# its .sha256.
+#
+# WHERE IT IS KEPT:
+#   - every run -> a GitHub Actions artifact
+#   - on a `v*` tag -> a GitHub Release asset
+#
+# No Wi-Fi network or password is built in: a new board starts its own access
+# point. No secrets are needed.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  firmware:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    permissions:
+      contents: write   # to attach the package to the release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the version counts commits
+
+      - name: Fetch the JSON library   # the one submodule the firmware uses
+        run: git submodule update --init apps/3rdparty/json
+
+      # The last part of the version counts builds on one machine
+      # (scripts/version.sh). Runs here start at 1001, so a build from here is
+      # never taken for one made on a developer's machine.
+      - name: Set the build number
+        run: echo "$((1000 + GITHUB_RUN_NUMBER - 1))" > esp32/.build-number
+
+      - name: Build
+        run: esp32/build.sh esp32 esp32s3
+
+      - name: Collect the package
+        run: |
+          mkdir -p dist
+          cp -v esp32/dist/esp32s3/iot-esp32s3-*.tar dist/
+          (cd dist && for f in *.tar; do sha256sum "$f" > "$f.sha256"; done)
+          ls -l dist/
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iot-esp32s3
+          path: dist/
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/iot-esp32s3-*.tar
+            dist/iot-esp32s3-*.tar.sha256
