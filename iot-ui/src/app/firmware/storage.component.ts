@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
-import { apiBase } from '../../common/httpsvc.service';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { DataStoreService } from '../../common/datastore.service';
 
 /// Flash partitions on the System page (ESP32-S3): a donut of how the flash is
 /// divided, and a row per partition with how full it is.
@@ -25,6 +25,15 @@ interface Slice {
 @Component({
   selector: 'app-storage',
   template: `
+    <div class="page">
+    <h3>System</h3>
+    <p class="note" *ngIf="loading && !partitions.length">
+      <span class="spinner spinner-inline"></span> Loading…
+    </p>
+    <div *ngIf="failed && !partitions.length">
+      <p class="note">The device did not answer.</p>
+      <button type="button" class="btn btn-sm" (click)="retry()">Retry</button>
+    </div>
     <ng-container *ngIf="partitions.length">
       <h4>Flash partitions</h4>
       <div class="chart">
@@ -69,11 +78,15 @@ interface Slice {
         <clr-dg-footer>{{ partitions.length }} partitions</clr-dg-footer>
       </clr-datagrid>
     </ng-container>
+    </div>
   `,
   styles: [`
-    :host { display: block; margin-top: 24px;
+    :host { display: block;
             --firmware: #257de0; --web: #f47230; --system: #00b894; --free: #d9d9d9; }
     :host-context(body.dark-theme) { --firmware: #338ced; --web: #e76624; --system: #00a888; --free: #4a4a4a; }
+    .page { padding: 24px; }
+    h3 { font-size: 16px; font-weight: 600; color: #333; margin: 0 0 20px 0; }
+    .note { color: #888; }
     .chart { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; margin: 12px 0; }
     svg { width: 180px; height: 180px; }
     .slice { fill: none; stroke-width: 6; }
@@ -92,22 +105,31 @@ interface Slice {
     .fill { display: block; height: 100%; background: var(--firmware); border-radius: 0 4px 4px 0; }
   `]
 })
-export class StorageComponent implements OnInit {
+export class StorageComponent implements OnInit, OnDestroy {
   flash = 0;
   partitions: Partition[] = [];
   slices: Slice[] = [];
   summary = '';
 
-  constructor(private http: HttpClient) {}
+  loading = false;
+  failed = false;
+  private sub?: Subscription;
+
+  constructor(private ds: DataStoreService) {}
 
   ngOnInit(): void {
-    // Read once: it changes only with an update, which reloads the page.
-    // Firmware without this endpoint just shows nothing.
-    this.http.get<any>(`${apiBase()}/api/v1/storage`, { withCredentials: true }).subscribe({
-      next: (r) => this.show(r.flash, r.partitions),
-      error: () => {},
+    this.sub = this.ds.storage.changes.subscribe((s) => {
+      this.loading = s.loading;
+      this.failed = s.failed;
+      if (s.data) this.show(s.data.flash, s.data.partitions);
     });
+    // Read once: it changes only with an update, which reloads the page.
+    this.ds.storage.ensure();
   }
+
+  ngOnDestroy(): void { this.sub?.unsubscribe(); }
+
+  retry(): void { this.ds.storage.refresh(); }
 
   text(bytes: number): string {
     if (bytes >= 1024 * 1024) return `${+(bytes / 1024 / 1024).toFixed(2)} MB`;

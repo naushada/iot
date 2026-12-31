@@ -147,6 +147,16 @@ export class HttpsvcService {
 
   // ── User management ───────────────────────────────────────────────
 
+  /// ESP32 only: the flash and its partitions.
+  getStorage(): Observable<any> {
+    return this.http.get<any>(`${this.api}/api/v1/storage`, { withCredentials: true });
+  }
+
+  /// ESP32 only: the running firmware and any update under way.
+  getFirmware(): Observable<any> {
+    return this.http.get<any>(`${this.api}/api/v1/update`, { withCredentials: true });
+  }
+
   listUsers(): Observable<UserListResponse> {
     return this.http.get<UserListResponse>(
       `${this.api}/api/v1/users`, { withCredentials: true });

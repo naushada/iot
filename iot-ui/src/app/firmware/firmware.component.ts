@@ -2,6 +2,8 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { SessionService } from '../../common/session.service';
 import { apiBase } from '../../common/httpsvc.service';
+import { DataStoreService } from '../../common/datastore.service';
+import { Subscription } from 'rxjs';
 
 /// Firmware upload (ESP32-S3 only, esp32/docs/06-ota.md): sends an update
 /// package to the device in pieces, then restarts it into the new slot.
@@ -22,7 +24,11 @@ interface Progress {
     <div class="page">
       <h3>Firmware</h3>
 
-      <clr-datagrid>
+      <p class="note warn" *ngIf="unreachable">
+        The device did not answer.
+        <button type="button" class="btn btn-sm" (click)="refresh()">Retry</button>
+      </p>
+      <clr-datagrid [clrDgLoading]="loading">
         <clr-dg-column>Property</clr-dg-column>
         <clr-dg-column>Value</clr-dg-column>
         <clr-dg-row *clrDgItems="let r of rows">
@@ -80,9 +86,13 @@ export class FirmwareComponent implements OnInit, OnDestroy {
   progress?: Progress;
   message = '';
   private alive = true;
-  private timer?: ReturnType<typeof setInterval>;
+  private timer?: ReturnType<typeof setTimeout>;
+  private sub?: Subscription;
+  loading = false;
+  unreachable = false;
 
-  constructor(private http: HttpClient, private session: SessionService) {}
+  constructor(private http: HttpClient, private session: SessionService,
+              private ds: DataStoreService) {}
 
   get isAdmin(): boolean { return this.session.isAdmin; }
 
@@ -94,14 +104,31 @@ export class FirmwareComponent implements OnInit, OnDestroy {
   kb(bytes: number): number { return Math.round(bytes / 1024); }
 
   ngOnInit(): void {
+    this.sub = this.ds.firmware.changes.subscribe((s) => {
+      this.loading = s.loading && !s.data;
+      this.unreachable = s.failed;
+      if (s.data && !this.busy) this.show(s.data);
+      // The next poll is timed from the answer, so requests never pile up.
+      if (this.timer) clearTimeout(this.timer);
+      if (!s.loading) this.schedule();
+    });
     this.refresh();
-    // Shows an update that something else started.
-    this.timer = setInterval(() => { if (!this.busy) this.refresh(); }, 2000);
   }
 
   ngOnDestroy(): void {
     this.alive = false;
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) clearTimeout(this.timer);
+    this.sub?.unsubscribe();
+  }
+
+  /// Quickly while an update is under way; otherwise only often enough to
+  /// notice one that the cloud started.
+  private schedule(): void {
+    const stage = this.progress?.stage || 'idle';
+    const running = !['idle', 'installed', 'failed', 'stalled'].includes(stage);
+    this.timer = setTimeout(() => {
+      if (this.busy) this.schedule(); else this.refresh();
+    }, running ? 2000 : 30000);
   }
 
   pick(event: Event): void {
@@ -109,20 +136,18 @@ export class FirmwareComponent implements OnInit, OnDestroy {
     this.message = '';
   }
 
-  private refresh(): void {
-    this.http.get<any>(this.url, { withCredentials: true }).subscribe({
-      next: (r) => {
-        this.progress = r.progress;
-        this.rows = [
-          { name: 'Version', value: r.version },
-          { name: 'Board', value: r.board },
-          { name: 'Running slot', value: r.running },
-          { name: 'Other slot', value: r.other_version || 'empty' },
-          { name: 'State', value: r.pending ? 'not yet confirmed' : 'confirmed' },
-          { name: 'Last update', value: this.lastUpdate(r) },
-        ];
-      }
-    });
+  refresh(): void { this.ds.firmware.refresh(); }
+
+  private show(r: any): void {
+    this.progress = r.progress;
+    this.rows = [
+      { name: 'Version', value: r.version },
+      { name: 'Board', value: r.board },
+      { name: 'Running slot', value: r.running },
+      { name: 'Other slot', value: r.other_version || 'empty' },
+      { name: 'State', value: r.pending ? 'not yet confirmed' : 'confirmed' },
+      { name: 'Last update', value: this.lastUpdate(r) },
+    ];
   }
 
   /// When the last update was installed, and whether it was undone.
