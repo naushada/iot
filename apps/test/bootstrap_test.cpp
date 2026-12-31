@@ -111,6 +111,32 @@ TEST(Bootstrap, REQ_BS_006_missing_ep_returns_4_00) {
     EXPECT_EQ(0x80, response_code(r.frames[0]));   // 4.00 Bad Request
 }
 
+TEST(Bootstrap, AnotherDevicesAccountIsRefused) {
+    bs::Server srv;
+    srv.add_account(make_account("victim"));
+    bool looked_up = false;
+    srv.provisioning_resolver([&looked_up](const std::string&) {
+        looked_up = true;
+        return std::optional<bs::AccountProvisioning>();
+    });
+    srv.identity_check([](const std::string& id, const std::string& ep) {
+        return id == "id-of-" + ep;
+    });
+    CoAPAdapter coap;
+    auto msg = make_bs_request("victim");
+
+    for (const std::string id : {std::string("id-of-attacker"), std::string()}) {
+        auto r = srv.handle(msg, coap, id);
+        ASSERT_TRUE(r.handled);
+        ASSERT_EQ(1u, r.frames.size());  // no keys, no writes
+        EXPECT_EQ(0x83, static_cast<std::uint8_t>(r.frames[0][1]));
+    }
+    EXPECT_FALSE(looked_up);
+
+    auto own = srv.handle(msg, coap, "id-of-victim");
+    EXPECT_GT(own.frames.size(), 1u);
+}
+
 TEST(Bootstrap, ignores_non_bs_uri) {
     bs::Server srv;
     CoAPAdapter coap;

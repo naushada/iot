@@ -48,6 +48,7 @@ add_library(http_server_lib STATIC
     src/handler_shell.cpp
     src/shell.cpp
     src/auth.cpp
+    src/device_origin.cc
     src/tls.cpp
     src/worker.cpp)
 
@@ -180,6 +181,16 @@ if(BUILD_HTTP_SERVER_TESTS)
             GTest::gtest_main GTest::gtest)
         add_test(NAME http-cloud-api-tests COMMAND http-cloud-api-tests)
     endif()
+
+    # Device UI hosts, login handoff and Origin check: OpenSSL only.
+    add_executable(http-device-origin-tests
+        test/device_origin_test.cc
+        src/device_origin.cc)
+    target_include_directories(http-device-origin-tests
+        PRIVATE ${HTTP_MODULE_DIR}/inc)
+    target_link_libraries(http-device-origin-tests
+        GTest::gtest_main GTest::gtest OpenSSL::Crypto pthread)
+    add_test(NAME http-device-origin-tests COMMAND http-device-origin-tests)
 
     # Where /dev/<ep>/ goes: tunnel or relay. Header-only.
     add_executable(http-relay-route-tests test/relay_route_test.cc)

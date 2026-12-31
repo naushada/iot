@@ -445,6 +445,10 @@ class DTLSAdapter {
         void note_peer_activity(const session_t& s);   ///< rx(): record/refresh tracking
         void note_peer_connected(const session_t& s);  ///< event cb: handshake done → untrack
         void note_peer_gone(const session_t& s);       ///< event cb: closed/alert → untrack
+        /// Key callback: the identity this peer's handshake is using.
+        void note_identity(const session_t& s, const std::string& identity);
+        /// The identity of the peer's completed handshake, or empty.
+        std::string verified_identity(const session_t& s) const;
         void reap_stale_peers();                       ///< reset peers stuck half-open past timeout
 
     private:
@@ -452,6 +456,10 @@ class DTLSAdapter {
         dtls_context_t *m_dtls_ctx;
         std::unordered_map<std::string, std::string> device_credentials;
         PskResolver m_psk_resolver;
+        /// By "ip:port". An identity counts only once its handshake finishes,
+        /// which needs the key.
+        std::unordered_map<std::string, std::string> m_pendingIdentity;
+        std::unordered_map<std::string, std::string> m_verifiedIdentity;
         std::int32_t dtlsFd;
         std::shared_ptr<CoAPAdapter> m_coapAdapter;
         session_t m_session;

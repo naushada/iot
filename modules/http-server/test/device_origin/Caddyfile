@@ -1,0 +1,18 @@
+# As the cloud's TLS proxy would be set up, with a local CA.
+{
+	on_demand_tls {
+		ask http://127.0.0.1:8000/internal/tls-ask
+	}
+}
+
+iot.test {
+	tls internal
+	reverse_proxy 127.0.0.1:8000
+}
+
+*.iot.test {
+	tls internal {
+		on_demand
+	}
+	reverse_proxy 127.0.0.1:8000
+}

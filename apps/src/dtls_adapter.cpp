@@ -82,6 +82,7 @@ std::int32_t dtlsReadCb(dtls_context_t *ctx, session_t *session, uint8 *data, si
         dtls_debug("dtlsReadCb --> Received deciphered message of length: %d\n", len);
         DTLSAdapter &inst = *static_cast<DTLSAdapter *>(dtls_get_app_data(ctx));
         inst.session(*session);
+        inst.coapAdapter()->peerIdentity(inst.verified_identity(*session));
         std::string deciphered(reinterpret_cast<const char*>(data), len);
         std::vector<std::string> out;
         auto rsp = inst.coapAdapter()->processRequest(inst.isClient(), session, deciphered, out);
@@ -195,7 +196,6 @@ std::int32_t dtlsEventCb(dtls_context_t *ctx, session_t *session, dtls_alert_lev
 }
 
 std::int32_t dtlsGetPskInfoCb(dtls_context_t *ctx, const session_t *session, dtls_credentials_type_t type, const unsigned char *identity, size_t identity_len, unsigned char *result, size_t result_length) {
-    (void)session;
     std::string in(reinterpret_cast<const char*>(identity), identity_len);
     DTLSAdapter &inst = *static_cast<DTLSAdapter *>(dtls_get_app_data(ctx));
     // BUG-001 / NFR-SEC-001: do not log identity bytes or the PSK on
@@ -276,6 +276,7 @@ std::int32_t dtlsGetPskInfoCb(dtls_context_t *ctx, const session_t *session, dtl
                     ::fclose(f);
                 }
             }
+            if (session) inst.note_identity(*session, in);
             ::memcpy(result, bin.data(), bin.size());
             return static_cast<std::int32_t>(bin.size());
         }
@@ -410,11 +411,29 @@ void DTLSAdapter::note_peer_activity(const session_t& s) {
         m_halfOpen.emplace(key, HalfOpenPeer{ dtls_now_ms(), s });
 }
 
+void DTLSAdapter::note_identity(const session_t& s,
+                                const std::string& identity) {
+    if (isClient()) return;
+    m_pendingIdentity[dtls_session_key(s)] = identity;
+}
+
+std::string DTLSAdapter::verified_identity(const session_t& s) const {
+    const auto it = m_verifiedIdentity.find(dtls_session_key(s));
+    return it == m_verifiedIdentity.end() ? std::string() : it->second;
+}
+
 void DTLSAdapter::note_peer_connected(const session_t& s) {
+    const auto pending = m_pendingIdentity.find(dtls_session_key(s));
+    if (pending != m_pendingIdentity.end()) {
+        m_verifiedIdentity[pending->first] = pending->second;
+        m_pendingIdentity.erase(pending);
+    }
     m_halfOpen.erase(dtls_session_key(s));       // handshake completed — not stale
 }
 
 void DTLSAdapter::note_peer_gone(const session_t& s) {
+    m_pendingIdentity.erase(dtls_session_key(s));
+    m_verifiedIdentity.erase(dtls_session_key(s));
     m_halfOpen.erase(dtls_session_key(s));       // peer closed/invalidated — untrack
 }
 

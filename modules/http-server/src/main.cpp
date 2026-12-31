@@ -102,6 +102,29 @@ DsHttpCfg read_ds_http_cfg(data_store::Client& ds) {
     return c;
 }
 
+// cloud.proxy.ui.*, with `domain_arg` (ui-domain=) ahead of the stored domain.
+http_server::origin::Config read_ui_origin(data_store::Client& ds,
+                                           const std::string& domain_arg,
+                                           bool tls) {
+    namespace origin = http_server::origin;
+    origin::Config c;
+    c.tls = tls;
+    std::string domain = domain_arg;
+    std::vector<data_store::Client::GetResult> got;
+    if (ds.get({origin::kDomainKey, origin::kSharedKey}, got).ok) {
+        for (const auto& g : got) {
+            if (!g.has_value) continue;
+            if (g.key == origin::kDomainKey && domain.empty()) {
+                if (auto s = data_store::to_string(g.value)) domain = *s;
+            } else if (g.key == origin::kSharedKey) {
+                if (auto b = data_store::to_bool(g.value)) c.shared_allowed = *b;
+            }
+        }
+    }
+    c.domain = origin::HostName(domain);
+    return c;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -264,6 +287,15 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ── Device UI hosts (apps/docs/tdd-device-ui-origin-isolation.md) ──
+    // Read once: the login check and the router must agree on which hosts are
+    // devices'.
+    const http_server::origin::Config ui_origin = read_ui_origin(
+        ds, arg_value(argc, argv, "ui-domain"), httpScheme == "https");
+    if (ui_origin.isolated()) {
+        auth_store.set_cookie_name("__Host-" + auth_store.cookie_name());
+    }
+
     // ── Remote shell (device-ui Terminal) ─────────────────────
     // forkpty-backed shell behind /api/v1/shell/* (Admin-gated + the
     // http.shell.enabled master switch, both re-checked per request). The
@@ -332,7 +364,7 @@ int main(int argc, char** argv) {
 
     // Per-device UI reverse proxy at /dev/<ep>/ (cloud-only effect; on a device
     // there is no cloud.endpoints so any /dev/ hit just 502s).
-    http_server::install_proxy_handler(router, &ds, &auth_store);
+    http_server::install_proxy_handler(router, &ds, &auth_store, ui_origin);
     // Device-ui Terminal: /api/v1/shell/* (Admin + http.shell.enabled gated).
     http_server::install_shell_handlers(router, &ds, &auth_store, &shell_mgr);
 

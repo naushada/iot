@@ -63,6 +63,13 @@ public:
         m_resolver = std::move(r);
     }
 
+    /// Says whether the peer that proved `identity` may call itself
+    /// `endpoint`. When set, a request it refuses, or one from an unknown
+    /// peer, is answered 4.03 before anything is looked up.
+    using IdentityCheck = std::function<bool(const std::string& identity,
+                                             const std::string& endpoint)>;
+    void identity_check(IdentityCheck c) { m_identity_check = std::move(c); }
+
     /// Register one provisioning record.
     void add_account(AccountProvisioning a);
 
@@ -71,11 +78,15 @@ public:
 
     /// Inspect a parsed CoAP message. Returns handled=false for non-/bs
     /// messages so the caller can pass them to the next handler.
-    Result handle(const CoAPAdapter::CoAPMessage& msg, CoAPAdapter& coap);
+    /// `peerIdentity` is the PSK identity of the DTLS session the message
+    /// arrived on; empty without one.
+    Result handle(const CoAPAdapter::CoAPMessage& msg, CoAPAdapter& coap,
+                  const std::string& peerIdentity = std::string());
 
 private:
     std::unordered_map<std::string, AccountProvisioning> m_accounts;
     ProvisioningResolver                                 m_resolver;
+    IdentityCheck                                        m_identity_check;
 };
 
 }} // namespace lwm2m::bootstrap

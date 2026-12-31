@@ -61,6 +61,13 @@ public:
 
     explicit RegistrationServer(std::shared_ptr<ClientRegistry> reg);
 
+    /// Says whether the peer that proved `identity` may act for
+    /// `endpoint`. When set, it guards Register, Update and Deregister; a
+    /// refused or unknown peer is answered 4.03 and nothing changes.
+    using IdentityCheck = std::function<bool(const std::string& identity,
+                                             const std::string& endpoint)>;
+    void identity_check(IdentityCheck c) { m_identity_check = std::move(c); }
+
     /// Inspect a parsed CoAP message and produce the response if it's a
     /// /rd-family request. Non-/rd messages return `kind == None` and an
     /// empty response so the caller can pass the message to the next
@@ -71,7 +78,8 @@ public:
     RegistrationOutcome handle(const CoAPAdapter::CoAPMessage& msg,
                                CoAPAdapter& coapHelper,
                                const std::string& peerHost,
-                               std::uint16_t peerPort);
+                               std::uint16_t peerPort,
+                               const std::string& peerIdentity = std::string());
 
     void on_event(EventCb cb) { m_event = std::move(cb); }
     std::shared_ptr<ClientRegistry> registry() { return m_registry; }
@@ -92,6 +100,7 @@ public:
 private:
     std::shared_ptr<ClientRegistry> m_registry;
     EventCb                         m_event;
+    IdentityCheck                   m_identity_check;
     std::atomic<bool>               m_disabled{false};
 };
 

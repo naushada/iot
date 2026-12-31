@@ -316,6 +316,11 @@ class CoAPAdapter {
             return(m_lwm2mAdapter);
         }
 
+        /// PSK identity of the session the next processRequest() is for.
+        void peerIdentity(std::string identity) {
+            m_peerIdentity = std::move(identity);
+        }
+
         /// L3: optional Registration handler. When set, processRequest()
         /// forwards /rd-family CoAP messages here before falling back to
         /// the legacy buildRegistrationAck path. Set by the wrapping
@@ -417,6 +422,7 @@ class CoAPAdapter {
 
     private:
         std::shared_ptr<lwm2m::RegistrationServer>    m_regServer;
+        std::string m_peerIdentity;
         std::shared_ptr<lwm2m::SendServer>            m_sendServer;
         SendReportCb                                  m_sendReportCb;
         std::shared_ptr<lwm2m::bootstrap::Server>     m_bsServer;

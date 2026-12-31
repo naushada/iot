@@ -109,7 +109,8 @@ int HttpSession::handle_input(ACE_HANDLE /*fd*/) {
     // When auth is enabled, protect all /api/v1/* routes except /api/v1/auth/*.
     // 401 responses are short-lived and sent inline even when a worker pool is
     // configured — no point off-loading them.
-    if (m_auth && m_auth->enabled() && !is_public_route(req.path)) {
+    if (m_auth && m_auth->enabled() && !is_public_route(req.path) &&
+        !m_router.is_device_host(req)) {
         // Use the configured cookie name (e.g. the cloud's "iot-cloud-session"),
         // not the default — else the gate looks for the wrong cookie and 401s
         // every /api/* request even with a valid session.

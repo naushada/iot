@@ -5,6 +5,9 @@
 #   esp32/build.sh linux
 #   esp32/test/cloud/e2e.sh
 #
+# A second board with its own key that bootstraps under the first one's serial
+# must be refused.
+#
 # Passes when a login to the device UI's API can commission the device, the UI
 # then reports "registered", the DM server lists it in
 # cloud.lwm2m.registrations with the version it read from /3/0/3, and a
@@ -21,10 +24,13 @@ SOCK=/var/run/iot/data_store.sock
 SERIAL=a1b2c3d4e5f60718                       # test values only
 BS_PSK=000102030405060708090a0b0c0d0e0f
 DM_PSK=f0e0d0c0b0a090807060504030201000
+# A second commissioned board, which will claim to be the first.
+OTHER=ffeeddccbbaa99887766
+OTHER_PSK=11112222333344445555666677778888
 LIFETIME=45                                   # Update is then due after 15 s
 
 cleanup() {
-    "$CE" rm -f "$RUN-node" "$RUN-dm" "$RUN-bs" "$RUN-ds" >/dev/null 2>&1 || true
+    "$CE" rm -f "$RUN-imp" "$RUN-node" "$RUN-dm" "$RUN-bs" "$RUN-ds" >/dev/null 2>&1 || true
     "$CE" volume rm "$RUN" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT INT TERM
@@ -32,7 +38,7 @@ trap cleanup EXIT INT TERM
 ds() { "$CE" exec --user cloud-svc:cloud-svc "$RUN-ds" ds-cli --socket=$SOCK "$@"; }
 fail() {
     echo "FAIL: $1" >&2
-    for c in node bs dm ds; do
+    for c in imp node bs dm ds; do
         echo "----- $c -----" >&2
         "$CE" logs "$RUN-$c" 2>&1 | tail -25 >&2 || true
     done
@@ -55,7 +61,7 @@ wait_for() {
 wait_for 20 "data store is up" ds get cloud.dm.uri
 
 ds set cloud.endpoint.credentials \
-    "[{\"serial\":\"$SERIAL\",\"bs.psk.key\":\"$BS_PSK\",\"dm.psk.id\":\"rpi$SERIAL@cloud.local\",\"dm.psk.key\":\"$DM_PSK\",\"vpn.ca.cert\":\"CA\",\"vpn.client.cert\":\"CERT\",\"vpn.client.key\":\"KEY\"}]" >/dev/null
+    "[{\"serial\":\"$SERIAL\",\"bs.psk.key\":\"$BS_PSK\",\"dm.psk.id\":\"rpi$SERIAL@cloud.local\",\"dm.psk.key\":\"$DM_PSK\",\"vpn.ca.cert\":\"CA\",\"vpn.client.cert\":\"CERT\",\"vpn.client.key\":\"KEY\"},{\"serial\":\"$OTHER\",\"bs.psk.key\":\"$OTHER_PSK\",\"dm.psk.id\":\"rpi$OTHER@cloud.local\",\"dm.psk.key\":\"$DM_PSK\"}]" >/dev/null
 ds set cloud.dm.uri coaps://127.0.0.1:5683 >/dev/null
 ds set cloud.dm.lifetime $LIFETIME >/dev/null
 
@@ -67,7 +73,7 @@ for tier in bs:5684 dm:5683; do
 done
 sleep 2
 
-WWW="$(cd "$(dirname "$0")/../.." && pwd)/dist/linux/www"
+WWW=${WWW_DIR:-"$(cd "$(dirname "$0")/../.." && pwd)/dist/linux/www"}
 [ -f "$WWW/index.html" ] || { echo "build the UI first: esp32/build.sh linux" >&2; exit 1; }
 "$CE" run -d --name "$RUN-node" --network "container:$RUN-ds" -v "$WWW:/www:ro" "$NODE" \
     /build/esp32-core --schema /src/esp32/config/schema.lua --data /tmp \
@@ -117,5 +123,24 @@ wait_for 70 "certificates pushed once VPN is switched on" pushed
 sleep $((LIFETIME + 5))
 wait_for 1 "still listed after one lifetime" listed "$SERIAL"
 if "$CE" logs "$RUN-node" 2>&1 | grep -q "conn.state failed"; then fail "the session dropped"; fi
+# The other board connects with its own identity and key, and says it is the
+# first one. It must be given nothing.
+"$CE" run -d --name "$RUN-imp" --network "container:$RUN-ds" -v "$WWW:/www:ro" "$NODE" \
+    /build/esp32-core --schema /src/esp32/config/schema.lua --data /tmp \
+    --web /build/esp32-web --www /www --port 8089 >/dev/null
+imp() { "$CE" exec "$RUN-imp" curl -sf -b /tmp/cookies -c /tmp/cookies "$@"; }
+imp_post() { imp -H 'Content-Type: application/json' -d "$2" "http://127.0.0.1:8089$1"; }
+wait_for 20 "log in to the second device" imp_post /api/v1/auth/login '{"id":"admin","password":"admin"}'
+other_id=$(printf %s "$OTHER" | sha256sum | cut -c1-32)
+imp_post /api/v1/db/set "{\"pairs\":[{\"key\":\"iot.serial\",\"value\":\"$SERIAL\"},{\"key\":\"iot.bs.psk.override\",\"value\":true},{\"key\":\"iot.bs.psk.identity\",\"value\":\"$other_id\"},{\"key\":\"iot.bs.uri\",\"value\":\"coaps://127.0.0.1:5684\"},{\"key\":\"iot.bs.psk.key\",\"value\":\"$OTHER_PSK\"}]}" >/dev/null ||
+    fail "the second device refused the settings"
+refused() { "$CE" logs "$RUN-bs" 2>&1 | grep -q "refused ep=$SERIAL"; }
+wait_for 40 "bootstrap refuses a board claiming another's serial" refused
+sleep 10
+if imp http://127.0.0.1:8089/api/v1/status | grep -q '"conn_state":"registered"'; then
+    fail "the second device registered as the first"
+fi
+echo "ok: the second device did not register"
+wait_for 5 "the first device is still listed" listed "$SERIAL"
 ds get cloud.lwm2m.registrations
 echo PASS

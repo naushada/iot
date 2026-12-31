@@ -237,11 +237,17 @@ std::string make_set_cookie(const std::string& token,
         << "; HttpOnly"
         << "; SameSite=Strict"
         << "; Max-Age=" << max_age_sec;
+    // A browser keeps a __Host- cookie only when it is Secure, and then no
+    // other host, a device's included, can set or shadow it.
+    if (cookie_name.rfind("__Host-", 0) == 0) oss << "; Secure";
     return oss.str();
 }
 
 std::string make_clear_cookie(const std::string& cookie_name) {
-    return cookie_name + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0";
+    std::string out =
+        cookie_name + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0";
+    if (cookie_name.rfind("__Host-", 0) == 0) out += "; Secure";
+    return out;
 }
 
 // ── Auth guard ─────────────────────────────────────────────────────

@@ -106,7 +106,8 @@ const AccountProvisioning* Server::find(const std::string& endpoint) const {
 }
 
 Server::Result Server::handle(const CoAPAdapter::CoAPMessage& msg,
-                              CoAPAdapter& coap) {
+                              CoAPAdapter& coap,
+                              const std::string& peerIdentity) {
     Result r;
     const std::string uri = join_uri(msg, coap);
     if (uri != "/bs") return r;     // handled stays false
@@ -125,6 +126,13 @@ Server::Result Server::handle(const CoAPAdapter::CoAPMessage& msg,
         return r;
     }
     r.endpoint = ep;
+
+    // Before the resolver: it hands out the keys of whoever `ep` names.
+    if (m_identity_check && !m_identity_check(peerIdentity, ep)) {
+        r.handled = true;
+        r.frames.push_back(build_ack(msg, /*4.03 Forbidden*/ 0x83));
+        return r;
+    }
 
     // Prefer the live resolver (cloud BS synthesises the DM account from
     // cloud.endpoint.credentials per /bs); fall back to the statically

@@ -271,3 +271,43 @@ TEST(RegistrationServer, D3_event_fired_on_create_update_remove) {
     EXPECT_EQ(RegistrationOutcome::Updated, kinds[1]);
     EXPECT_EQ(RegistrationOutcome::Removed, kinds[2]);
 }
+
+/* ─────────────── ep= must belong to the session's identity ─────────────── */
+
+TEST(RegistrationServer, AnotherDevicesNameIsRefused) {
+    auto registry = std::make_shared<ClientRegistry>();
+    RegistrationServer srv(registry);
+    srv.identity_check([](const std::string& id, const std::string& ep) {
+        return id == "id-of-" + ep;
+    });
+    CoAPAdapter coap;
+    auto reg = make_msg(2, {"rd"}, {"ep=victim", "lt=120"});
+
+    auto refused = srv.handle(reg, coap, "10.0.0.6", 1, "id-of-attacker");
+    EXPECT_EQ(0x83, response_code(refused.response));
+    EXPECT_EQ(0u, registry->size());
+    // Nor without a DTLS identity at all.
+    EXPECT_EQ(0x83, response_code(srv.handle(reg, coap, "10.0.0.6", 1).response));
+    EXPECT_EQ(0u, registry->size());
+
+    auto own = srv.handle(reg, coap, "10.0.0.5", 2, "id-of-victim");
+    ASSERT_EQ(RegistrationOutcome::Created, own.kind);
+
+    // The location is a guessable counter: Update and Deregister are checked too.
+    const std::string id = own.location.substr(own.location.rfind('/') + 1);
+    auto update = make_msg(2, {"rd", id}, {"lt=999"});
+    auto remove = make_msg(4, {"rd", id}, {});
+    EXPECT_EQ(0x83, response_code(srv.handle(update, coap, "10.0.0.6", 1,
+                                             "id-of-attacker").response));
+    EXPECT_EQ(0x83, response_code(srv.handle(remove, coap, "10.0.0.6", 1,
+                                             "id-of-attacker").response));
+    const auto* held = registry->find(own.location);
+    ASSERT_NE(nullptr, held);
+    EXPECT_EQ(120u, held->lifetime);
+    EXPECT_EQ("10.0.0.5", held->peerHost);
+
+    EXPECT_EQ(RegistrationOutcome::Updated,
+              srv.handle(update, coap, "10.0.0.5", 2, "id-of-victim").kind);
+    EXPECT_EQ(RegistrationOutcome::Removed,
+              srv.handle(remove, coap, "10.0.0.5", 2, "id-of-victim").kind);
+}

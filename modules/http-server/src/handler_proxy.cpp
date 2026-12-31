@@ -1,8 +1,15 @@
 /// Per-device UI reverse proxy (design: apps/docs/tdd-device-ui-path-proxy.md).
 ///
-/// Serves each device's web UI through the cloud's single origin under
-/// /dev/<endpoint>/..., proxied over the VPN tun to dev_tun_ip:<ui_port>.
-/// Replaces the per-device published-port + nftables DNAT approach.
+/// Serves each device's web UI through the cloud, proxied over the VPN tun to
+/// dev_tun_ip:<ui_port> or through iot-relayd (relay_route.h).
+///
+/// With cloud.proxy.ui.domain set, each device has its own host, so its pages
+/// cannot use the operator's console session
+/// (apps/docs/tdd-device-ui-origin-isolation.md). /dev/<ep>/ on the console then
+/// only hands the operator over to that host, where the device is served from /.
+///
+/// Without a domain it is refused, unless cloud.proxy.ui.shared.origin accepts
+/// serving devices under /dev/<endpoint>/ on the console's origin.
 ///
 /// Three rewrites make the device SPA (built with <base href="/">, empty
 /// apiUrl, relative <script> tags) work under the prefix with no per-device
@@ -25,6 +32,8 @@
 #include <chrono>
 #include <cctype>
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -157,54 +166,101 @@ HttpResponse redirect(const std::string& location) {
     return r;
 }
 
-} // namespace
-
-void install_proxy_handler(Router& router, data_store::Client* ds,
-                           SessionStore* auth) {
-    router.set_proxy(kPrefix, [ds, auth](const HttpParser::Request& req)
-                                   -> HttpResponse {
-        // ── cloud auth gate ────────────────────────────────────────
-        // /dev/* is reachable on the public origin, so require a valid cloud
-        // operator session (the browser already holds it from the cloud UI).
-        if (auth && auth->enabled()) {
-            std::string tok = extract_session_cookie(req.headers,
-                                                     auth->cookie_name());
-            if (tok.empty() || !auth->validate(tok)) {
-                return redirect("/webui/");   // bounce to the cloud login
-            }
+// A device's Set-Cookie kept to its own host: without Domain, and never one of
+// the names this server uses. Nothing to set for those.
+std::optional<std::string> host_only_cookie(const std::string& value) {
+    std::string out;
+    std::size_t i = 0;
+    bool first = true;
+    while (i <= value.size()) {
+        std::size_t semi = value.find(';', i);
+        if (semi == std::string::npos) semi = value.size();
+        std::string part = value.substr(i, semi - i);
+        const std::size_t s = part.find_first_not_of(' ');
+        part = (s == std::string::npos) ? std::string() : part.substr(s);
+        std::string key = part.substr(0, part.find('='));
+        for (auto& c : key) c = static_cast<char>(
+            std::tolower(static_cast<unsigned char>(c)));
+        if (first && key.rfind("__host-", 0) == 0) return std::nullopt;
+        if (!part.empty() && (first || key != "domain")) {
+            if (!out.empty()) out += "; ";
+            out += part;
         }
+        first = false;
+        i = semi + 1;
+    }
+    return out;
+}
 
-        // ── split /dev/<epseg>/<tail> from the full request target ─
-        // Use the raw (encoded) segment for the browser-facing prefix (base
-        // href / cookie Path), and the decoded name for the cloud.endpoints
-        // lookup.
-        std::string after = req.url.substr(std::string(kPrefix).size());
-        std::size_t slash = after.find('/');
-        std::string epseg = (slash == std::string::npos) ? after
-                                                          : after.substr(0, slash);
-        std::string tail  = (slash == std::string::npos) ? "/"
-                                                         : after.substr(slash);
-        if (tail.empty()) tail = "/";
-        if (epseg.empty()) return simple(404, "text/plain", "no endpoint");
-
-        const std::string ep     = url_decode(epseg);
-        const std::string prefix = std::string(kPrefix) + epseg + "/";  // /dev/<epseg>/
-
-        // ── resolve endpoint -> tunnel or relay (SSRF-safe) ────────
-        // Only the caller's tenant's devices: another's looks unknown.
-        const std::string tenant = (auth && auth->enabled())
-                                       ? request_tenant(req.headers, auth)
-                                       : std::string("*");
-        const auto route = relay::Choose(
-            scope_endpoints_json(ds_str(ds, "cloud.endpoints", "[]"), tenant),
-            ds_str(ds, relay::kDisabledKey, "[]"), ep);
-        if (route.kind == relay::Route::Kind::kUnknown) {
-            return simple(404, "text/plain", "endpoint not found");
+std::string url_encode(const std::string& s) {
+    static constexpr char kDigits[] = "0123456789ABCDEF";
+    std::string out;
+    for (const char c : s) {
+        const auto u = static_cast<unsigned char>(c);
+        if (std::isalnum(u) || c == '-' || c == '_' || c == '.' || c == '~') {
+            out += c;
+        } else {
+            out += '%';
+            out += kDigits[u >> 4];
+            out += kDigits[u & 0x0f];
         }
-        if (route.kind == relay::Route::Kind::kUnreachable) {
-            return simple(502, "text/plain",
-                          "device tunnel is down (no route to " + ep + ")");
-        }
+    }
+    return out;
+}
+
+std::string header(const HttpParser::Request& req, const char* name) {
+    const auto it = req.headers.find(name);
+    return it == req.headers.end() ? std::string() : it->second;
+}
+
+// What the browser used. A proxy in front says so; otherwise it is our own.
+std::string scheme(const HttpParser::Request& req, const origin::Config& config) {
+    const std::string forwarded = header(req, "x-forwarded-proto");
+    if (forwarded == "http" || forwarded == "https") return forwarded;
+    return config.tls ? "https" : "http";
+}
+
+// The device whose host has this label, or empty.
+std::string endpoint_for(data_store::Client* ds, const origin::Config& config,
+                         const std::string& label) {
+    const auto rows = json::parse(ds_str(ds, "cloud.endpoints", "[]"),
+                                  nullptr, false);
+    if (!rows.is_array()) return {};
+    for (const auto& row : rows) {
+        if (!row.is_object()) continue;
+        const auto name = row.find("endpoint");
+        if (name == row.end() || !name->is_string()) continue;
+        const auto ep = name->get<std::string>();
+        if (origin::Label(ep) == label) return ep;
+    }
+    return {};
+}
+
+relay::Route choose(data_store::Client* ds, const std::string& tenant,
+                    const std::string& ep) {
+    return relay::Choose(
+        scope_endpoints_json(ds_str(ds, "cloud.endpoints", "[]"), tenant),
+        ds_str(ds, relay::kDisabledKey, "[]"), ep);
+}
+
+HttpResponse no_route(const relay::Route& route, const std::string& ep) {
+    return route.kind == relay::Route::Kind::kUnknown
+               ? simple(404, "text/plain", "endpoint not found")
+               : simple(502, "text/plain",
+                        "device tunnel is down (no route to " + ep + ")");
+}
+
+bool reachable(const relay::Route& route) {
+    return route.kind == relay::Route::Kind::kTunnel ||
+           route.kind == relay::Route::Kind::kRelay;
+}
+
+// Send one request on to a device and rewrite its reply. `tail` is the path on
+// the device and `prefix` the browser's path to the device's "/".
+HttpResponse forward(const HttpParser::Request& req, data_store::Client* ds,
+                     SessionStore* auth, const relay::Route& route,
+                     const std::string& ep, const std::string& tail,
+                     const std::string& prefix, bool isolated) {
         const bool relayed = route.kind == relay::Route::Kind::kRelay;
         const std::string ip = relayed ? "127.0.0.1" : route.tunnel_ip;
         const auto ui_port = static_cast<std::uint16_t>(
@@ -222,9 +278,13 @@ void install_proxy_handler(Router& router, data_store::Client* ds,
             // A browser must not name the board or the action itself.
             if (is_hop_header(h.first) || relay::IsRelayHeader(h.first))
                 continue;
+            // They would name this device's host, which it does not know.
+            if (isolated && (h.first == "origin" || h.first == "referer"))
+                continue;
             if (h.first == "cookie") {
                 std::string c = auth ? strip_cookie(h.second, auth->cookie_name())
                                      : h.second;
+                c = strip_cookie(c, origin::kSessionCookie);
                 if (!c.empty()) out += "Cookie: " + c + "\r\n";
                 continue;
             }
@@ -314,6 +374,16 @@ void install_proxy_handler(Router& router, data_store::Client* ds,
                 if (val.find("text/html") != std::string::npos) is_html = true;
                 continue;
             }
+            // Each of these would reach beyond this device's host.
+            if (isolated && (lkey == "clear-site-data" ||
+                             lkey == "strict-transport-security" ||
+                             lkey == "content-security-policy")) {
+                continue;
+            }
+            if (lkey == "set-cookie" && isolated) {
+                if (auto own = host_only_cookie(val)) r.headers["Set-Cookie"] = *own;
+                continue;
+            }
             if (lkey == "set-cookie") {
                 // Rewrite Path so the device cookie is scoped to /dev/<ep>/.
                 std::string nv = val;
@@ -330,10 +400,10 @@ void install_proxy_handler(Router& router, data_store::Client* ds,
                 r.headers["Set-Cookie"] = nv;
                 continue;
             }
-            if (lkey == "location" && !val.empty() && val[0] == '/' &&
+            if (!isolated && lkey == "location" && !val.empty() && val[0] == '/' &&
                 val.rfind(std::string(kPrefix), 0) != 0) {
                 // prefix server-relative redirects
-                r.headers["Location"] = "/dev/" + epseg + val;
+                r.headers["Location"] = prefix.substr(0, prefix.size() - 1) + val;
                 continue;
             }
             r.headers[key] = val;
@@ -353,10 +423,197 @@ void install_proxy_handler(Router& router, data_store::Client* ds,
         }
         r.body = std::move(body);
         return r;
+}
+
+const char* const kRefusedPage =
+    "<!doctype html><meta charset=\"utf-8\"><title>Not available</title>"
+    "<p>This cloud does not open device pages: they would share its own web "
+    "address, and a tampered device could then act as you.</p>"
+    "<p>Set <code>cloud.proxy.ui.domain</code> and restart, or accept the risk "
+    "with <code>cloud.proxy.ui.shared.origin</code>.</p>";
+
+// /dev/<ep>/... on the console.
+HttpResponse console_request(const HttpParser::Request& req,
+                             data_store::Client* ds, SessionStore* auth,
+                             const origin::Config& config,
+                             origin::Handoff& handoff) {
+    // ── cloud auth gate ────────────────────────────────────────
+    // /dev/* is reachable on the public origin, so require a valid cloud
+    // operator session (the browser already holds it from the cloud UI).
+    std::string token;
+    const bool gated = auth && auth->enabled();
+    if (gated) {
+        token = extract_session_cookie(req.headers, auth->cookie_name());
+        if (token.empty() || !auth->validate(token)) {
+            return redirect("/webui/");   // bounce to the cloud login
+        }
+    }
+    if (!config.isolated() && !config.shared_allowed) {
+        return simple(403, "text/html; charset=utf-8", kRefusedPage);
+    }
+
+    // ── split /dev/<epseg>/<tail> from the full request target ─
+    // Use the raw (encoded) segment for the browser-facing prefix (base
+    // href / cookie Path), and the decoded name for the cloud.endpoints
+    // lookup.
+    std::string after = req.url.substr(std::string(kPrefix).size());
+    std::size_t slash = after.find('/');
+    std::string epseg = (slash == std::string::npos) ? after
+                                                      : after.substr(0, slash);
+    std::string tail  = (slash == std::string::npos) ? "/"
+                                                     : after.substr(slash);
+    if (tail.empty()) tail = "/";
+    if (epseg.empty()) return simple(404, "text/plain", "no endpoint");
+
+    const std::string ep = url_decode(epseg);
+    // Only the caller's tenant's devices: another's looks unknown.
+    const std::string tenant =
+        gated ? request_tenant(req.headers, auth) : std::string("*");
+    const auto route = choose(ds, tenant, ep);
+    if (!reachable(route)) return no_route(route, ep);
+
+    if (!config.isolated()) {
+        return forward(req, ds, auth, route, ep, tail,
+                       std::string(kPrefix) + epseg + "/", false);
+    }
+
+    // ── hand the operator over to the device's host ────────────
+    if (req.method != "GET") {
+        return simple(405, "text/plain", "open the device with a GET");
+    }
+    const std::string label = origin::Label(ep);
+    const std::string host = scheme(req, config) + "://" + label + "." +
+                             config.domain +
+                             origin::HostPort(header(req, "host"));
+    HttpResponse r;
+    if (gated) {
+        const std::string code = handoff.Mint(
+            {label, ep, tenant, token}, tail, std::chrono::steady_clock::now());
+        r = redirect(host + origin::kSessionPath + "?code=" + code);
+    } else {
+        r = redirect(host + tail);
+    }
+    r.headers["Cache-Control"] = "no-store";
+    return r;
+}
+
+// Any request for a name under the domain: the device, and nothing else.
+HttpResponse device_request(const HttpParser::Request& req,
+                            data_store::Client* ds, SessionStore* auth,
+                            const origin::Config& config,
+                            origin::Handoff& handoff) {
+    const std::string host = header(req, "host");
+    const std::string label = origin::HostLabel(host, config.domain);
+    const auto now = std::chrono::steady_clock::now();
+    const bool gated = auth && auth->enabled();
+
+    if (req.path == origin::kSessionPath) {
+        const auto code = req.query.find("code");
+        const auto opened = code == req.query.end()
+                                ? std::nullopt
+                                : handoff.Redeem(code->second, label, now);
+        if (!opened) {
+            return simple(403, "text/plain",
+                          "this link has been used or has expired: open the "
+                          "device from the cloud again");
+        }
+        HttpResponse r = redirect(opened->path);
+        r.headers["Set-Cookie"] =
+            std::string(origin::kSessionCookie) + "=" + opened->token +
+            "; Path=/; HttpOnly; Secure; SameSite=Strict";
+        r.headers["Cache-Control"] = "no-store";
+        return r;
+    }
+
+    std::string ep;
+    std::string tenant = "*";
+    if (gated) {
+        const auto grant = handoff.Find(
+            extract_session_cookie(req.headers, origin::kSessionCookie), label,
+            now);
+        if (grant && auth->validate(grant->console_token)) {
+            ep = grant->endpoint;
+            tenant = grant->tenant;
+        } else {
+            // A page load goes back to the console for a new session.
+            const std::string known = endpoint_for(ds, config, label);
+            if (!known.empty() && req.method == "GET" &&
+                header(req, "accept").find("text/html") != std::string::npos) {
+                return redirect(scheme(req, config) + "://" + config.domain +
+                                origin::HostPort(host) + kPrefix +
+                                url_encode(known) + req.url);
+            }
+            return simple(401, "application/json",
+                          R"({"ok":false,"err":"open the device from the cloud"})");
+        }
+    } else {
+        ep = endpoint_for(ds, config, label);
+    }
+
+    // Device hosts are one site to the browser, so another device's page
+    // could post here with this session's cookie.
+    if (req.method != "GET" && req.method != "HEAD" &&
+        origin::ForeignOrigin(req.headers)) {
+        return simple(403, "text/plain", "cross-origin request refused");
+    }
+
+    const auto route = choose(ds, tenant, ep);
+    if (!reachable(route)) return no_route(route, ep);
+    HttpResponse r = forward(req, ds, auth, route, ep, req.url, "/", true);
+    r.headers["Content-Security-Policy"] = "frame-ancestors 'self'";
+    return r;
+}
+
+} // namespace
+
+void install_proxy_handler(Router& router, data_store::Client* ds,
+                           SessionStore* auth, origin::Config config) {
+    const auto shared = std::make_shared<const origin::Config>(std::move(config));
+    const auto handoff = std::make_shared<origin::Handoff>();
+
+    router.set_proxy(kPrefix, [ds, auth, shared, handoff](
+                                  const HttpParser::Request& req) {
+        return console_request(req, ds, auth, *shared, *handoff);
     });
 
+    if (shared->isolated()) {
+        router.set_device_hosts(
+            [shared](const HttpParser::Request& req) {
+                return origin::IsDeviceHost(header(req, "host"), shared->domain);
+            },
+            [ds, auth, shared, handoff](const HttpParser::Request& req) {
+                return device_request(req, ds, auth, *shared, *handoff);
+            });
+        // Device hosts are the same site as the console, so SameSite does not
+        // keep their pages out: refuse their changes, and framing.
+        router.set_console_policy(
+            [](const HttpParser::Request& req) {
+                return req.method != "GET" && req.method != "HEAD" &&
+                       origin::ForeignOrigin(req.headers);
+            },
+            {{"Content-Security-Policy", "frame-ancestors 'none'"}});
+        // Asked by the TLS proxy before it gets a certificate for a host. A
+        // request it forwarded from outside carries X-Forwarded-For.
+        router.add("GET", "/internal/tls-ask",
+                   [ds, shared](const HttpParser::Request& req) {
+            const auto it = req.query.find("domain");
+            const bool known =
+                header(req, "x-forwarded-for").empty() &&
+                it != req.query.end() &&
+                origin::IsDeviceHost(it->second, shared->domain) &&
+                !endpoint_for(ds, *shared,
+                              origin::HostLabel(it->second, shared->domain))
+                     .empty();
+            return simple(known ? 200 : 404, "text/plain", "");
+        });
+    }
+
     ACE_DEBUG((LM_INFO, ACE_TEXT("%D httpd:thread:%t %M %N:%l device-UI reverse "
-                                 "proxy installed at %C<ep>/\n"), kPrefix));
+                                 "proxy at %C<ep>/, device hosts under '%C', "
+                                 "shared origin %C\n"),
+               kPrefix, shared->domain.c_str(),
+               !shared->isolated() && shared->shared_allowed ? "allowed"
+                                                             : "not used"));
 }
 
 } // namespace http_server

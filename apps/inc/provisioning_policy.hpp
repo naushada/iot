@@ -133,6 +133,22 @@ BsAccountPlan plan_bs_account(const std::string& ep,
                               const std::string& global_dm_uri,
                               const std::string& master_hex);
 
+/// Whether the holder of `identity` may name itself `ep` in /bs?ep= or
+/// /rd?ep=. The DTLS handshake proves only the identity, and `ep` selects whose
+/// accounts are handed out and whose registration is made, so the two must
+/// belong to the same device. Follows the order of resolve_bs_psk /
+/// resolve_dm_psk (`bootstrap_tier` picks which), so the answer is about the
+/// credential that opened the session:
+///   * an identity matching a commissioned row may use that row's serial or
+///     identity, and only if /bs would pick that same row for `ep`;
+///   * otherwise the key was derived from the serial in the identity (zero
+///     touch), and `ep` must be that serial.
+/// Empty arguments are refused.
+bool identity_owns_endpoint(const std::string& credentials_json,
+                            const std::string& identity,
+                            const std::string& ep,
+                            bool bootstrap_tier);
+
 } // namespace iot
 
 #endif /* __iot_provisioning_policy_hpp__ */

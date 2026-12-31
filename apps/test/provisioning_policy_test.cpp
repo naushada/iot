@@ -282,3 +282,63 @@ TEST(PlanBsAccount, DefaultZeroTouchAndRejects) {
     EXPECT_FALSE(iot::plan_bs_account(kSerial, "[]", "[]", "coaps://h:5683", "").ok);
     EXPECT_FALSE(iot::plan_bs_account(kSerial, "[]", "[]", /*no dm.uri*/"", kMaster).ok);
 }
+
+// ── identity_owns_endpoint: ep= must be the device that holds the key ────
+
+namespace {
+
+// Two commissioned boards, shaped like the cloud's rows.
+const char* kTwoBoards =
+    R"([{"serial":"100000003d1f9c2e","bs.psk.key":"aa","dm.psk.key":"bb",)"
+    R"("identity":"rpi100000003d1f9c2e@cloud.local",)"
+    R"("dm.psk.id":"rpi100000003d1f9c2e@cloud.local"},)"
+    R"({"serial":"0123456789ab","bs.psk.key":"cc","dm.psk.key":"dd",)"
+    R"("identity":"rpi0123456789ab@cloud.local",)"
+    R"("dm.psk.id":"rpi0123456789ab@cloud.local"}])";
+const char* kOtherSerial = "0123456789ab";
+const char* kOwnDm = "rpi100000003d1f9c2e@cloud.local";
+
+}  // namespace
+
+TEST(IdentityOwnsEndpoint, ABoardMayNameItself) {
+    // What a board really sends: sha256(serial) to BS, the DM identity to DM.
+    EXPECT_TRUE(iot::identity_owns_endpoint(kTwoBoards, kSha256Id, kSerial, true));
+    EXPECT_TRUE(iot::identity_owns_endpoint(kTwoBoards, kOwnDm, kSerial, false));
+    // iot.bs.psk.override: the DM-style identity at the BS handshake.
+    EXPECT_TRUE(iot::identity_owns_endpoint(kTwoBoards, kOwnDm, kSerial, true));
+}
+
+TEST(IdentityOwnsEndpoint, AndNoOther) {
+    EXPECT_FALSE(iot::identity_owns_endpoint(kTwoBoards, kSha256Id, kOtherSerial, true));
+    EXPECT_FALSE(iot::identity_owns_endpoint(kTwoBoards, kOwnDm, kOtherSerial, true));
+    EXPECT_FALSE(iot::identity_owns_endpoint(kTwoBoards, kOwnDm, kOtherSerial, false));
+    EXPECT_FALSE(iot::identity_owns_endpoint(kTwoBoards, kOwnDm, "unknown", false));
+}
+
+TEST(IdentityOwnsEndpoint, NothingIsRefused) {
+    EXPECT_FALSE(iot::identity_owns_endpoint(kTwoBoards, "", kSerial, true));
+    EXPECT_FALSE(iot::identity_owns_endpoint(kTwoBoards, kSha256Id, "", true));
+    EXPECT_FALSE(iot::identity_owns_endpoint("[]", "", "", false));
+}
+
+TEST(IdentityOwnsEndpoint, ZeroTouchNamesTheSerialTheKeyCameFrom) {
+    EXPECT_TRUE(iot::identity_owns_endpoint("[]", kSerial, kSerial, true));
+    EXPECT_TRUE(iot::identity_owns_endpoint("[]", kOwnDm, kSerial, false));
+    EXPECT_TRUE(iot::identity_owns_endpoint(
+        "[]", "rpi100000003d1f9c2e@acme.cloud.local", kSerial, false));
+    EXPECT_FALSE(iot::identity_owns_endpoint("[]", kSerial, kOtherSerial, true));
+    EXPECT_FALSE(iot::identity_owns_endpoint("[]", kOwnDm, kOtherSerial, false));
+    EXPECT_FALSE(iot::identity_owns_endpoint("damaged", "junk", kSerial, false));
+}
+
+TEST(IdentityOwnsEndpoint, ARowNamingAnotherBoardCannotBeUsedToReachIt) {
+    // An earlier row already answers for the name a later row claims.
+    const std::string rows =
+        R"([{"serial":"victim","bs.psk.key":"aa"},)"
+        R"({"serial":"mine","identity":"victim","bs.psk.key":"bb",)"
+        R"("dm.psk.id":"rpimine@cloud.local","dm.psk.key":"cc"}])";
+    EXPECT_FALSE(iot::identity_owns_endpoint(rows, "rpimine@cloud.local",
+                                             "victim", true));
+    EXPECT_TRUE(iot::identity_owns_endpoint(rows, "rpimine@cloud.local",
+                                            "mine", true));
+}
