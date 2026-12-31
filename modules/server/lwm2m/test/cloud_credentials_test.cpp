@@ -98,15 +98,16 @@ TEST(CloudCredentials, RejectsNonArray) {
     EXPECT_THROW(upsert_credential("{}", "S", "b", "d"), std::runtime_error);
 }
 
-TEST(CloudCredentials, BsInstanceKeyedByRawSerial) {
+TEST(CloudCredentials, BsInstanceKeyedByHashedSerial) {
     auto arr = upsert_credential("[]", "SER1", "bbbb", "dddd");
     arr = upsert_credential(arr, "SER2", "eeee", "ffff");
     auto pairs = credentials_for_instance(arr, /*is_bs*/true);
     ASSERT_EQ(2u, pairs.size());
-    // BS identity is the RAW serial (what the device sends on the wire).
-    EXPECT_EQ("SER1", pairs[0].identity);
+    // BS identity is the first 32 hex digits of sha256(serial), which is what
+    // the device sends on the wire.
+    EXPECT_EQ("1bf1c3aab5236eabd5c5ab5fa66f432d", pairs[0].identity);
     EXPECT_EQ("bbbb", pairs[0].key_hex);
-    EXPECT_EQ("SER2", pairs[1].identity);
+    EXPECT_EQ("660ec5ad27f35e093f3af09b9a2feb06", pairs[1].identity);
     EXPECT_EQ("eeee", pairs[1].key_hex);
 }
 
