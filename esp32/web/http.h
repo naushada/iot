@@ -34,6 +34,8 @@ struct Response {
   /// never has to fit in RAM.
   std::string file;
   std::string encoding;  ///< Content-Encoding of `file`, such as "gzip".
+  /// The content never changes under this name, so the browser may keep it.
+  bool immutable{false};
 };
 
 }  // namespace iot::web

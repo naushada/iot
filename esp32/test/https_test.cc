@@ -135,6 +135,7 @@ std::string FetchPlain(const std::string& request) {
 TEST(Https, ServesAndRedirects) {
   const std::string directory = Directory("iot-https-test");
   std::ofstream(directory + "/index.html") << "<p>hello</p>";
+  std::ofstream(directory + "/main.0630aa65da56f73b.js") << "run();";
   iot::posix_port::TlsServer tls;
   ASSERT_TRUE(tls.Init(directory));
   // Static files and redirects never reach the core.
@@ -153,6 +154,12 @@ TEST(Https, ServesAndRedirects) {
   const std::string page = FetchSecure("GET / HTTP/1.1\r\nHost: d\r\n\r\n");
   EXPECT_NE(page.find("200"), std::string::npos) << page;
   EXPECT_NE(page.find("<p>hello</p>"), std::string::npos) << page;
+  // The page is fetched afresh each time; a file named by its hash is kept.
+  EXPECT_EQ(page.find("Cache-Control"), std::string::npos) << page;
+  const std::string script =
+      FetchSecure("GET /main.0630aa65da56f73b.js HTTP/1.1\r\nHost: d\r\n\r\n");
+  EXPECT_NE(script.find("max-age=31536000, immutable"), std::string::npos)
+      << script;
 
   const std::string moved =
       FetchPlain("GET /a?b=1 HTTP/1.1\r\nHost: 10.20.0.1:80\r\n\r\n");

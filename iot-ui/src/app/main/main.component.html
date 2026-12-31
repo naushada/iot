@@ -163,6 +163,12 @@
       <app-software-update *ngIf="selectedMenu==='software' && !esp32"></app-software-update>
       <app-firmware *ngIf="selectedMenu==='software' && esp32"></app-firmware>
 
+      <!-- System: the hardware itself (ESP32 only) -->
+      <div class="content-area" *ngIf="selectedMenu==='system' && esp32">
+        <h3>System</h3>
+        <app-storage></app-storage>
+      </div>
+
       <!-- Containers (single-container runtime; Admin-only) -->
       <app-containers *ngIf="selectedMenu==='containers' && isAdmin"></app-containers>
 
