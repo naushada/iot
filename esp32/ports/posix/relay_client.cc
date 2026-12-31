@@ -152,6 +152,9 @@ Relay::Link RelayClient::Serve(Stream* stream, const RelayTarget& target) {
     while (const auto response = bridge_->Take()) {
       busy = true;
       if (!send(Frame(*response))) return Relay::Link::kFailed;
+      // A large reply can take longer than the silence limit on a weak link,
+      // and nothing is read meanwhile: that time is not the cloud's silence.
+      heard = Clock::now();
     }
     const int count = stream->Read(chunk.data(), chunk.size());
     if (count < 0) return Relay::Link::kFailed;

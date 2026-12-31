@@ -16,7 +16,8 @@ namespace {
 
 class TlsStream final : public posix_port::Stream {
  public:
-  explicit TlsStream(esp_tls_t* tls) : tls_(tls) {}
+  TlsStream(esp_tls_t* tls, std::chrono::seconds stall)
+      : tls_(tls), stall_(stall) {}
   TlsStream(const TlsStream&) = delete;
   TlsStream& operator=(const TlsStream&) = delete;
   ~TlsStream() override { esp_tls_conn_destroy(tls_); }
@@ -32,14 +33,13 @@ class TlsStream final : public posix_port::Stream {
 
   bool Write(const char* data, std::size_t size) override {
     // A peer that takes nothing for this long is gone.
-    constexpr std::chrono::seconds kStall{20};
-    auto deadline = std::chrono::steady_clock::now() + kStall;
+    auto deadline = std::chrono::steady_clock::now() + stall_;
     std::size_t done = 0;
     while (done < size) {
       const auto count = esp_tls_conn_write(tls_, data + done, size - done);
       if (count > 0) {
         done += static_cast<std::size_t>(count);
-        deadline = std::chrono::steady_clock::now() + kStall;
+        deadline = std::chrono::steady_clock::now() + stall_;
       } else if ((count != ESP_TLS_ERR_SSL_WANT_READ &&
                   count != ESP_TLS_ERR_SSL_WANT_WRITE) ||
                  std::chrono::steady_clock::now() > deadline) {
@@ -53,11 +53,13 @@ class TlsStream final : public posix_port::Stream {
 
  private:
   esp_tls_t* tls_;
+  std::chrono::seconds stall_;
 };
 
 }  // namespace
 
-std::unique_ptr<posix_port::Stream> DialTls(const std::string& host) {
+std::unique_ptr<posix_port::Stream> DialTls(const std::string& host,
+                                            std::chrono::seconds stall) {
   esp_tls_cfg_t config = {};
   config.crt_bundle_attach = esp_crt_bundle_attach;
   // A weak Wi-Fi link takes long over the handshake.
@@ -72,7 +74,7 @@ std::unique_ptr<posix_port::Stream> DialTls(const std::string& host) {
     esp_tls_conn_destroy(tls);
     return nullptr;
   }
-  return std::make_unique<TlsStream>(tls);
+  return std::make_unique<TlsStream>(tls, stall);
 }
 
 }  // namespace iot::esp32_port

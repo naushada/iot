@@ -11,6 +11,9 @@ return {
     -- let the cloud open the UI over a connection the board makes (docs/21);
     -- never while the admin password is the built-in one
     ["iot.relay.enable"] = { access = "admin", type = "boolean", default = true },
+    -- seconds the relay connection may take nothing before the board drops it,
+    -- 5 to 3600: a weak Wi-Fi link stalls for tens of seconds
+    ["iot.relay.stall.sec"] = { access = "engineer", type = "integer", default = 120 },
     ["iot.bs.uri"] = { access = "engineer", type = "string", default = "" },
     -- seconds between the pings that hold the NAT mapping open, 0 to 3600;
     -- 0 = none, then only registration updates (lifetime - 30 s) hold it: set
@@ -53,6 +56,7 @@ return {
     ["iot.hostname"] = { type = "string" },
     ["iot.dev.mode"] = { type = "boolean" },
     ["iot.relay.enable"] = { type = "boolean" },
+    ["iot.relay.stall.sec"] = { type = "integer" },
     ["iot.bs.uri"] = { type = "string" },
     ["iot.nat.keepalive"] = { type = "integer" },
     ["iot.bs.psk.key"] = { type = "opaque", secret = true },

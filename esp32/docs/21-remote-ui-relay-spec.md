@@ -147,6 +147,20 @@ stateDiagram-v2
 | Connection drops | a new token and a new Execute |
 | Relay disabled on the board | the Execute is refused; the DM server logs it (the page does not say so yet) |
 
+## Waits on a weak link
+
+A large file can take minutes to leave a board on poor Wi-Fi, so each side
+gives up on a lack of progress, not on the time taken. All are settings:
+
+| Key | Where | Default | Meaning |
+|---|---|---|---|
+| `iot.relay.stall.sec` | board | 120 | the connection takes nothing for this long |
+| `cloud.relay.answer.sec` | cloud | 70 | none of a reply arrives for this long |
+| `cloud.relay.answer.max.sec` | cloud | 600 | a request's longest wait in all; iot-httpd waits 5 s more |
+
+A request waiting on a board holds one iot-httpd worker, which is why
+`http.workers` defaults to 16.
+
 ## Decisions
 
 | Item | Choice | Why |

@@ -22,6 +22,7 @@
 #include "relay_route.h"
 #include "tenant_scope.hpp"
 
+#include <chrono>
 #include <cctype>
 #include <cstdint>
 #include <string>
@@ -117,7 +118,8 @@ std::string strip_cookie(const std::string& cookie_hdr, const std::string& name)
 // Open a connection to dev_tun_ip:port, send `request`, read the full response
 // until EOF (we send Connection: close). Returns false on connect/timeout error.
 bool upstream_exchange(const std::string& ip, std::uint16_t port,
-                       const std::string& request, std::string& response) {
+                       const std::string& request, std::string& response,
+                       std::chrono::seconds wait) {
     ACE_INET_Addr addr(port, ip.c_str());
     ACE_SOCK_Connector conn;
     ACE_SOCK_Stream stream;
@@ -129,7 +131,7 @@ bool upstream_exchange(const std::string& ip, std::uint16_t port,
         return false;
     }
     char buf[8192];
-    ACE_Time_Value rt(75, 0);  // recv timeout > the longest device long-poll
+    ACE_Time_Value rt(static_cast<time_t>(wait.count()), 0);
     for (;;) {
         ssize_t n = stream.recv(buf, sizeof(buf), &rt);
         if (n > 0) { response.append(buf, static_cast<std::size_t>(n)); continue; }
@@ -236,7 +238,12 @@ void install_proxy_handler(Router& router, data_store::Client* ds,
 
         // ── exchange ───────────────────────────────────────────────
         std::string raw;
-        if (!upstream_exchange(ip, ui_port, out, raw)) {
+        // Over the tunnel: longer than the longest device long-poll. Through
+        // the relay nothing arrives until the whole reply has, which on a weak
+        // link takes minutes: just over iot-relayd's own cap.
+        const std::chrono::seconds wait{
+            relayed ? ds_int(ds, "cloud.relay.answer.max.sec", 600) + 5 : 75};
+        if (!upstream_exchange(ip, ui_port, out, raw, wait)) {
             return simple(504, "text/plain", "device UI did not respond");
         }
 

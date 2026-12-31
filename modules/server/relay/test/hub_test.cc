@@ -113,6 +113,34 @@ TEST_F(HubTest, FailsRequestsWhenTheBoardLeavesOrIsSilent) {
   EXPECT_EQ(io.Status(2), "502");
 }
 
+TEST_F(HubTest, WaitsWhileTheBoardIsStillSendingButNotForEver) {
+  Connect("aa", seconds(0));
+  Connect("bb", seconds(0));
+  hub.Browser(1, For("aa"), At(seconds(0)));
+  hub.Browser(2, For("bb"), At(seconds(0)));
+  // Part of a reply from "aa" arrives every minute.
+  for (int i = 1; i <= 9; ++i) {
+    hub.BoardReceiving("aa", At(minutes(i)));
+    hub.Tick(At(minutes(i) + seconds(5)));
+  }
+  EXPECT_EQ(io.Status(1), "");
+  EXPECT_EQ(io.Status(2), "504");  // Another board's reply does not count.
+  hub.BoardReceiving("aa", At(minutes(9) + seconds(50)));
+  hub.Tick(At(minutes(10)));
+  EXPECT_EQ(io.Status(1), "504");
+}
+
+TEST_F(HubTest, WaitsAsLongAsItIsTold) {
+  hub.SetLimits(seconds(5), seconds(1));  // A cap below the wait is raised.
+  Connect("aa", seconds(0));
+  hub.Browser(1, For("aa"), At(seconds(0)));
+  hub.BoardReceiving("aa", At(seconds(4)));
+  hub.Tick(At(seconds(4)));
+  EXPECT_EQ(io.Status(1), "");
+  hub.Tick(At(seconds(5)));
+  EXPECT_EQ(io.Status(1), "504");
+}
+
 TEST_F(HubTest, LimitsWhatOneBoardMayHaveUnanswered) {
   Connect("aa", seconds(0));
   for (std::uint64_t i = 1; i <= iot::relay::kMaxPending; ++i) {

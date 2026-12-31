@@ -351,8 +351,15 @@ void RunCore(Device* device) {
   Spawn("update", 10240, [] { cloud_update.Run(); }).detach();
   runner.SetUpdate(&cloud_update);
   // The cloud relay (docs/21): the client core asks, this thread connects.
-  static iot::posix_port::RelayClient relay(&runner.GetRelay(), &device->relay,
-                                            iot::esp32_port::DialTls);
+  static iot::posix_port::RelayClient relay(
+      &runner.GetRelay(), &device->relay, [device](const std::string& host) {
+        // Read at each connection, so a change needs no restart.
+        const auto value = device->config.Value("iot.relay.stall.sec");
+        const auto seconds =
+            value.is_number_integer() ? value.get<long>() : 120L;
+        return iot::esp32_port::DialTls(
+            host, std::chrono::seconds(std::clamp(seconds, 5L, 3600L)));
+      });
   Spawn("relay", 10240, [] { relay.Run(); }).detach();
   runner.GetRelay().SetConnector(
       [](const iot::RelayTarget& target) { relay.Connect(target); });

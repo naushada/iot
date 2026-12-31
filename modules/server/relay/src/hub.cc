@@ -1,5 +1,6 @@
 #include "relay/hub.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
@@ -71,7 +72,8 @@ void Hub::Browser(std::uint64_t browser, const Request& request, Now now) {
     return;
   }
   const std::uint32_t id = ++next_id_;
-  pending_[id] = Pending{browser, endpoint, now.mono + kAnswerLimit};
+  pending_[id] =
+      Pending{browser, endpoint, now.mono + answer_, now.mono + cap_};
   io_->ToBoard(endpoint, EncodeFrame({id, http}));
 }
 
@@ -122,6 +124,14 @@ bool Hub::BoardMessage(const std::string& endpoint,
   io_->Answer(found->second.browser, frame->http);
   pending_.erase(found);
   return true;
+}
+
+void Hub::BoardReceiving(const std::string& endpoint, Now now) {
+  for (auto& [id, pending] : pending_) {
+    if (pending.endpoint != endpoint) continue;
+    pending.deadline = std::min(now.mono + answer_, pending.cap);
+    sessions_.Used(endpoint, now.mono);  // A long reply is not an idle board.
+  }
 }
 
 void Hub::BoardClosed(const std::string& endpoint) { Drop(endpoint); }

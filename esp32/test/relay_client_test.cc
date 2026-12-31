@@ -40,6 +40,7 @@ struct Wire {
   std::string up;    // From the board.
   std::string down;  // From the cloud.
   bool closed{false};
+  milliseconds slow{0};  // How long a large write takes: a weak link.
 
   void Send(const std::string& bytes) {
     const std::lock_guard<std::mutex> lock(mutex);
@@ -63,6 +64,7 @@ class WireStream final : public iot::posix_port::Stream {
     return static_cast<int>(count);
   }
   bool Write(const char* data, std::size_t size) override {
+    if (size > 1000) std::this_thread::sleep_for(wire_->slow);
     const std::lock_guard<std::mutex> lock(wire_->mutex);
     wire_->up.append(data, size);
     return true;
@@ -213,6 +215,25 @@ TEST(RelayClient, FailsOnAWrongAnswerOrSilence) {
   Board quiet({milliseconds(2000), milliseconds(100)});
   quiet.Open();
   EXPECT_TRUE(Eventually([&] { return quiet.relay.State() == "failed"; }));
+}
+
+TEST(RelayClient, StaysOpenAfterAReplySlowerThanTheSilenceLimit) {
+  Board board({milliseconds(2000), milliseconds(300)});
+  board.wire->slow = milliseconds(600);
+  board.Open();
+  ASSERT_TRUE(Eventually([&] { return board.bridge.IsOpen(); }));
+  board.Request(1, "GET / HTTP/1.1\r\n\r\n");
+  std::unique_ptr<iot::posix_port::Stream> request;
+  ASSERT_TRUE(Eventually([&] {
+    request = board.bridge.Next();
+    return request != nullptr;
+  }));
+  const std::string reply(4000, 'x');
+  ASSERT_TRUE(request->Write(reply.data(), reply.size()));
+  request.reset();  // Destroying it hands the reply over.
+  ASSERT_TRUE(board.Next().has_value());
+  std::this_thread::sleep_for(milliseconds(100));
+  EXPECT_EQ(board.relay.State(), "open");
 }
 
 TEST(RelayClient, ClosesWhenTheRelayIsSwitchedOff) {
