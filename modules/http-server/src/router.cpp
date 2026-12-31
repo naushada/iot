@@ -120,6 +120,7 @@ std::string HttpResponse::to_string(bool keep_alive) const {
         case 302: reason = "Found"; break;
         case 400: reason = "Bad Request"; break;
         case 401: reason = "Unauthorized"; break;
+        case 403: reason = "Forbidden"; break;
         case 404: reason = "Not Found"; break;
         case 405: reason = "Method Not Allowed"; break;
         case 411: reason = "Length Required"; break;
@@ -166,6 +167,24 @@ void Router::set_proxy(std::string url_prefix, HandlerFn fn) {
     m_proxy_fn = std::move(fn);
 }
 
+void Router::set_device_hosts(
+    std::function<bool(const HttpParser::Request&)> is_device,
+    HandlerFn handler) {
+    m_is_device = std::move(is_device);
+    m_device_fn = std::move(handler);
+}
+
+bool Router::is_device_host(const HttpParser::Request& req) const {
+    return m_is_device && m_is_device(req);
+}
+
+void Router::set_console_policy(
+    std::function<bool(const HttpParser::Request&)> refuses,
+    std::map<std::string, std::string> headers) {
+    m_refuses = std::move(refuses);
+    m_console_headers = std::move(headers);
+}
+
 HttpResponse Router::route(const HttpParser::Request& req) const {
     // HTTPS-redirect mode: bounce every request to the https listener.
     // Runs before all other routing so a plain-http :80 instance is a pure
@@ -187,6 +206,20 @@ HttpResponse Router::route(const HttpParser::Request& req) const {
         return r;
     }
 
+    if (is_device_host(req)) return m_device_fn(req);
+
+    HttpResponse r;
+    if (m_refuses && m_refuses(req)) {
+        r.status = 403;
+        r.body = R"({"ok":false,"err":"cross-origin request refused"})";
+    } else {
+        r = route_console(req);
+    }
+    for (const auto& h : m_console_headers) r.headers.insert(h);
+    return r;
+}
+
+HttpResponse Router::route_console(const HttpParser::Request& req) const {
     auto it = m_routes.find({req.method, req.path});
     if (it != m_routes.end()) {
         return it->second(req);

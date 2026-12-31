@@ -129,3 +129,55 @@ TEST(Router, Firmware_download_can_be_resumed) {
         EXPECT_EQ(200, get(odd).status) << odd;
     }
 }
+
+// A router with one console route, a device host and a console policy.
+static Router isolated_router() {
+    Router router;
+    router.add("GET", "/api/v1/users", [](const HttpParser::Request&) {
+        HttpResponse r;
+        r.body = "console";
+        return r;
+    });
+    router.set_device_hosts(
+        [](const HttpParser::Request& req) {
+            return req.headers.count("host") &&
+                   req.headers.at("host") == "device";
+        },
+        [](const HttpParser::Request&) {
+            HttpResponse r;
+            r.body = "device";
+            return r;
+        });
+    router.set_console_policy(
+        [](const HttpParser::Request& req) {
+            return req.headers.count("origin") > 0;
+        },
+        {{"Content-Security-Policy", "frame-ancestors 'none'"}});
+    return router;
+}
+
+TEST(Router, ADeviceHostNeverReachesTheConsole) {
+    HttpParser::Request req;
+    req.method = "GET";
+    req.path = "/api/v1/users";
+    req.headers["host"] = "device";
+    const auto router = isolated_router();
+    EXPECT_TRUE(router.is_device_host(req));
+    EXPECT_EQ(router.route(req).body, "device");
+}
+
+TEST(Router, TheConsolePolicyRefusesAndAddsHeaders) {
+    HttpParser::Request req;
+    req.method = "GET";
+    req.path = "/api/v1/users";
+    req.headers["host"] = "console";
+    const auto router = isolated_router();
+    const auto ok = router.route(req);
+    EXPECT_EQ(ok.body, "console");
+    EXPECT_EQ(ok.headers.at("Content-Security-Policy"),
+              "frame-ancestors 'none'");
+
+    req.headers["origin"] = "https://device";
+    EXPECT_EQ(router.route(req).status, 403);
+}
+

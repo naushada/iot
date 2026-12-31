@@ -50,6 +50,22 @@ public:
     /// Used for the per-device UI reverse proxy. Empty prefix → disabled.
     void set_proxy(std::string url_prefix, HandlerFn fn);
 
+    /// Requests `is_device` claims (by Host) go to `handler` and reach nothing
+    /// else: no console route, login or file.
+    void set_device_hosts(
+        std::function<bool(const HttpParser::Request&)> is_device,
+        HandlerFn handler);
+
+    /// Whether a request is for a device host. Such a host has its own
+    /// sessions, so the console's login check does not apply to it.
+    bool is_device_host(const HttpParser::Request& req) const;
+
+    /// Answer 403 to console requests `refuses` picks, and add `headers` to
+    /// the other console replies.
+    void set_console_policy(
+        std::function<bool(const HttpParser::Request&)> refuses,
+        std::map<std::string, std::string> headers);
+
     /// Enable HTTPS-redirect mode. When `https_port > 0`, EVERY request
     /// is answered with a 301 to `https://<Host>:<https_port><path>`,
     /// taking precedence over all other routing. Used to run a plain-http
@@ -60,6 +76,13 @@ public:
     HttpResponse route(const HttpParser::Request& req) const;
 
 private:
+    HttpResponse route_console(const HttpParser::Request& req) const;
+
+    std::function<bool(const HttpParser::Request&)> m_is_device;
+    HandlerFn m_device_fn;
+    std::function<bool(const HttpParser::Request&)> m_refuses;
+    std::map<std::string, std::string> m_console_headers;
+
     using Key = std::pair<std::string, std::string>;  // (method, path)
     std::map<Key, HandlerFn> m_routes;
     std::string m_static_dir;

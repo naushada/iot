@@ -1,6 +1,7 @@
 #ifndef __http_server_handler_hpp__
 #define __http_server_handler_hpp__
 
+#include "device_origin.h"
 #include "router.hpp"
 
 namespace data_store { class Client; }
@@ -39,7 +40,8 @@ void install_cloud_handlers(Router& router,
 /// Pointers must outlive the router.
 void install_proxy_handler(Router& router,
                            data_store::Client* ds,
-                           SessionStore* auth);
+                           SessionStore* auth,
+                           origin::Config config);
 
 } // namespace http_server
 

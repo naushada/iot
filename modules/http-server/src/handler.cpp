@@ -1,6 +1,7 @@
 #include "audit.hpp"
 #include "auth.hpp"
 #include "handler.hpp"
+#include "device_origin.h"
 #include "relay_route.h"
 #include "tenant_scope.hpp"
 #include "vpn_gate.hpp"
@@ -311,7 +312,11 @@ void install_handlers(Router& router,
                     return r;
                 }
                 for (const auto& p : pairs) {
-                    if (p.first == relay::kWantedKey) {   // live relay tokens
+                    // Live relay tokens, and who may serve device pages: the latter
+                    // is set on the server itself, not from the web.
+                    if (p.first == relay::kWantedKey ||
+                        p.first == origin::kDomainKey ||
+                        p.first == origin::kSharedKey) {
                         r.status = 403;
                         r.body = R"({"ok":false,"err":"forbidden key"})";
                         return r;
