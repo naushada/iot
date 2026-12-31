@@ -1,8 +1,10 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { filter, tap } from 'rxjs/operators';
+import { filter, map, tap } from 'rxjs/operators';
 import { HttpsvcService } from './httpsvc.service';
-import { StatusSnapshot, DbSetResponse } from './app-globals';
+import { CachedResource } from './cached-resource';
+import { environment } from '../environments/environment';
+import { StatusSnapshot, DbSetResponse, UserAccount } from './app-globals';
 
 /// Shared, prefetched view of the data store.
 ///
@@ -74,10 +76,22 @@ export class DataStoreService {
   /// for the whole SPA.
   private statusSubject = new BehaviorSubject<StatusSnapshot | null>(null);
 
+  // Data that is not a data store key: each is one GET, kept for the session.
+  readonly storage = new CachedResource<any>(() => this.http.getStorage());
+  readonly firmware = new CachedResource<any>(() => this.http.getFirmware());
+  readonly users = new CachedResource<UserAccount[]>(() => this.http.listUsers().pipe(
+    map(r => {
+      if (!r.ok || !r.users) throw new Error('no user list');
+      return r.users;
+    })));
+
   constructor(private http: HttpsvcService) {}
 
   /// One batch read of every cached key — seeds the cache.
   prefetchAll(): void {
+    this.clearResources();
+    // Fetched ahead, so the System page does not wait when it is opened.
+    if ((environment as { device?: string }).device === 'esp32') this.storage.ensure();
     this.http.dbGet(this.ALL_KEYS).subscribe({
       next: (r) => {
         if (r.ok && r.data) {
@@ -119,7 +133,16 @@ export class DataStoreService {
     poll();
   }
 
-  stop(): void { this.statusActive = false; }
+  stop(): void {
+    this.statusActive = false;
+    this.clearResources();
+  }
+
+  private clearResources(): void {
+    this.storage.clear();
+    this.firmware.clear();
+    this.users.clear();
+  }
 
   /// Live full-status stream off the single shared long-poll. Replays the
   /// most recent snapshot to new subscribers (instant paint on revisit).

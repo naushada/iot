@@ -1,5 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { HttpsvcService } from '../../common/httpsvc.service';
+import { DataStoreService } from '../../common/datastore.service';
 import { SessionService } from '../../common/session.service';
 import { ToastService } from '../../common/toast.service';
 import { UserAccount } from '../../common/app-globals';
@@ -40,6 +42,10 @@ import { environment } from '../../environments/environment';
         </p>
 
         <!-- User list -->
+        <p class="hint" *ngIf="failed">
+          The device did not answer.
+          <button type="button" class="btn btn-sm" (click)="reload()">Retry</button>
+        </p>
         <clr-datagrid [clrDgLoading]="loading" style="margin-top:20px;">
           <clr-dg-column>User ID</clr-dg-column>
           <clr-dg-column>Access</clr-dg-column>
@@ -73,7 +79,7 @@ import { environment } from '../../environments/environment';
     .btn-cell .btn-primary { white-space: nowrap; }
   `]
 })
-export class UsersComponent implements OnInit {
+export class UsersComponent implements OnInit, OnDestroy {
   users: UserAccount[] = [];
   newId = '';
   newPassword = '';
@@ -82,22 +88,29 @@ export class UsersComponent implements OnInit {
   readonly esp32 = environment.device === 'esp32';
   accessLevels = environment.device === 'esp32' ? ['Admin', 'Engineer', 'Viewer'] : ['Admin', 'Viewer'];
   loading = false;
+  failed = false;
   saving = false;
+  private sub?: Subscription;
 
   get isAdmin(): boolean { return this.session.isAdmin; }
 
   constructor(private http: HttpsvcService, private session: SessionService,
-              private toast: ToastService) {}
+              private toast: ToastService, private ds: DataStoreService) {}
 
-  ngOnInit(): void { if (this.isAdmin) this.reload(); }
-
-  reload(): void {
-    this.loading = true;
-    this.http.listUsers().subscribe({
-      next: (r) => { this.loading = false; if (r.ok && r.users) this.users = r.users; },
-      error: () => { this.loading = false; }
+  ngOnInit(): void {
+    if (!this.isAdmin) return;
+    this.sub = this.ds.users.changes.subscribe((s) => {
+      this.users = s.data || [];
+      // The spinner is for the first load; later ones keep the list usable.
+      this.loading = s.loading && !s.data;
+      this.failed = s.failed;
     });
+    this.reload();
   }
+
+  ngOnDestroy(): void { this.sub?.unsubscribe(); }
+
+  reload(): void { this.ds.users.refresh(); }
 
   create(): void {
     if (!this.newId || !this.newPassword) { this.toast.error('ID and password required'); return; }
