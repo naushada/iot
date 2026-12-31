@@ -173,7 +173,7 @@ to `0xc20000` (13).
 
 Version numbers and how to cut a build: [19-release.md](19-release.md).
 
-The Software page shows these: a donut of how the flash is divided and, per
+The System page shows these under "Flash partitions": a donut of how the flash is divided and, per
 partition, its size and how much is occupied (`GET /api/v1/storage`, any signed-in
 user). Firmware slots report the image's length, the file systems their used
 bytes and NVS its used entries. The spare web partition is measured once at

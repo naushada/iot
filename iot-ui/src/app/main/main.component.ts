@@ -49,6 +49,7 @@ export class MainComponent implements OnDestroy {
     { id: 'logs',      label: 'Logs',      svg: 'assets/icons/logs.svg' },
     { id: 'users',     label: 'Users',     svg: 'assets/icons/users.svg' },
     { id: 'software',  label: 'Software',  svg: 'assets/icons/software.svg' },
+    { id: 'system',    label: 'System',    svg: 'assets/icons/system.svg' },
     { id: 'containers',label: 'Containers',svg: 'assets/icons/containers.svg' },
     { id: 'shell',     label: 'Terminal',  svg: 'assets/icons/terminal.svg' },
     { id: 'advanced',  label: 'Advanced',  svg: 'assets/icons/advanced.svg' },

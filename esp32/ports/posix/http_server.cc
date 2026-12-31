@@ -118,6 +118,18 @@ web::Response Plain(int status, const std::string& text) {
   return response;
 }
 
+// A name such as "/main.0630aa65da56f73b.js": the build puts a hash of the
+// content in it, so new content has a new name.
+bool HashedName(const std::string& name) {
+  constexpr std::size_t kHash = 16;
+  const auto extension = name.rfind('.');
+  if (extension == std::string::npos || extension < kHash + 1) return false;
+  const auto start = extension - kHash;
+  return name[start - 1] == '.' &&
+         name.substr(start, kHash).find_first_not_of("0123456789abcdef") ==
+             std::string::npos;
+}
+
 }  // namespace
 
 std::string HttpsLocation(const std::string& host, std::uint16_t https_port,
@@ -248,6 +260,9 @@ void HttpServer::Send(int fd, const Connection& connection,
   if (!response.encoding.empty()) {
     out += "Content-Encoding: " + response.encoding + "\r\n";
   }
+  if (response.immutable) {
+    out += "Cache-Control: private, max-age=31536000, immutable\r\n";
+  }
   out += "\r\n";
   if (!SendAll(fd, stream, out.data(), out.size())) return;
   if (response.file.empty()) {
@@ -288,6 +303,7 @@ web::Response HttpServer::File(const std::string& path) const {
     if (!find(name, &response)) return Plain(404, "no UI installed");
   }
   response.type = ContentType(name);
+  response.immutable = HashedName(name);
   return response;
 }
 

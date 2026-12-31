@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
 import { apiBase } from '../../common/httpsvc.service';
 
-/// Flash storage on the Software page (ESP32-S3): a donut of how the flash is
+/// Flash partitions on the System page (ESP32-S3): a donut of how the flash is
 /// divided, and a row per partition with how full it is.
 interface Partition {
   name: string;
@@ -26,7 +26,7 @@ interface Slice {
   selector: 'app-storage',
   template: `
     <ng-container *ngIf="partitions.length">
-      <h4>Storage</h4>
+      <h4>Flash partitions</h4>
       <div class="chart">
         <svg viewBox="0 0 42 42" role="img" [attr.aria-label]="summary">
           <circle *ngFor="let s of slices" [class]="'slice ' + s.key"
@@ -46,6 +46,7 @@ interface Slice {
         </ul>
       </div>
 
+      <h4>Utilised space</h4>
       <clr-datagrid>
         <clr-dg-column>Partition</clr-dg-column>
         <clr-dg-column>Contents</clr-dg-column>
@@ -62,7 +63,7 @@ interface Slice {
               <span class="track"><span class="fill" [style.width.%]="percent(p)"></span></span>
               {{ percent(p) | number:'1.0-0' }}%
             </ng-container>
-            <ng-template #unknown>not known</ng-template>
+            <ng-template #unknown>{{ fixed(p) ? 'system area' : 'not known' }}</ng-template>
           </clr-dg-cell>
         </clr-dg-row>
         <clr-dg-footer>{{ partitions.length }} partitions</clr-dg-footer>
@@ -116,6 +117,11 @@ export class StorageComponent implements OnInit {
 
   percent(p: Partition): number {
     return p.size ? Math.min(100, 100 * (p.used || 0) / p.size) : 0;
+  }
+
+  /// Areas of fixed use: there is no used figure to give.
+  fixed(p: Partition): boolean {
+    return p.name === 'phy_init' || p.name === 'otadata';
   }
 
   contents(p: Partition): string {
