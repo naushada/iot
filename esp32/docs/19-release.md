@@ -46,3 +46,10 @@ The Linux emulation is not numbered this way.
 
 USB flashing starts the board from slot `ota_0`; an upload switches to the
 other slot.
+
+## Release builds on GitHub
+
+`.github/workflows/esp32-firmware.yml` builds the ESP32-S3 package on every `v*`
+tag and attaches it, with its `.sha256`, to the release. It can also be started
+by hand. No Wi-Fi network is built in. Its build numbers start at 1001, so they
+are told apart from local ones.
