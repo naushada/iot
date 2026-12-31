@@ -365,6 +365,18 @@ DM URI (the VPN concentrator is co-located with the DM), so a co-located cloud
 needs no VPN-host config on the device; the Object-2048 push is the override for
 a split topology (derive-with-override).
 
+## Service users
+`docker-entrypoint.sh` takes ownership of the service's volumes as root, then
+drops to an unprivileged user (no compose `user:` needed for these two):
+
+| Service | User | Why |
+|---|---|---|
+| `iot-ds-server` | `cloud-svc` | owns the persisted data and the socket |
+| `iot-httpd` | `cloud-web`, supplementary `cloud-svc` | connects to the socket; data-store rules check the primary group, so it does not get the `gid:cloud-svc` keys |
+
+`lwm2m-bs`, `lwm2m-dm` and `relayd` run as `cloud-svc`; `iot-cloudd` stays root
+(VPN and firewall rules). The single-container `CMD` also stays root.
+
 ## Log Levels
 
 Default is `INFO` for all daemons. Per-daemon keys override the global

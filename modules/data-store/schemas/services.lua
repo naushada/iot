@@ -127,13 +127,13 @@ local keys = {
     ["services.cloud.iot.cloudd.enable"]   = {
         access  = "Admin", type = "boolean", default = true,
                                                depends_on = {"ds"},
-                                               write_acl = {"uid:0"} },
+                                               write_acl = {"uid:0", "gid:cloud-web"} },
     ["services.cloud.iot.cloudd.state"]    = {
         access  = "Viewer", type = "string",  default = "stopped" },
     ["services.cloud.iot.httpd.enable"]    = {
         access  = "Admin", type = "boolean", default = true,
                                                depends_on = {"ds"},
-                                               write_acl = {"uid:0"} },
+                                               write_acl = {"uid:0", "gid:cloud-web"} },
     ["services.cloud.iot.httpd.state"]     = {
         access  = "Viewer", type = "string",  default = "stopped" },
     ["services.cloud.iot.relayd.state"]    = {
@@ -141,7 +141,7 @@ local keys = {
     ["services.cloud.openvpn.server.enable"] = {
         access  = "Admin", type = "boolean", default = true,
                                                depends_on = {"ds"},
-                                               write_acl = {"uid:0"} },
+                                               write_acl = {"uid:0", "gid:cloud-web"} },
     ["services.cloud.openvpn.server.state"]  = {
         access  = "Viewer", type = "string",  default = "stopped" },
 
