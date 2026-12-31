@@ -255,29 +255,17 @@ export class LanComponent implements OnInit, OnDestroy {
               private session: SessionService, private toast: ToastService) {}
 
   ngOnInit(): void {
-    this.http.dbGet(['services.net.router.enable', 'wifi.ap.ip', 'wifi.ap.ssid',
-                     'iot.hostname', 'iot.serial', 'http.access', 'wifi.country', 'wifi.tx.power', 'wifi.ap.channel']).subscribe({
-      next: (r) => {
-        if (!r.ok || !r.data) return;
-        const d = r.data as Record<string, unknown>;
-        this.ap.enable = d['services.net.router.enable'] === true;
-        this.ap.ip = (d['wifi.ap.ip'] as string) || this.ap.ip;
-        this.ap.access = (d['http.access'] as string) || 'lan';
-        this.apOnly = this.ap.enable && this.ap.access === 'lan';
-        this.ap.ssid = this.savedSsid = (d['wifi.ap.ssid'] as string) || '';
-        this.hostname = this.savedHostname = (d['iot.hostname'] as string) || '';
-        this.serial = (d['iot.serial'] as string) || '';
-        this.radio.power = Number(d['wifi.tx.power'] ?? 20);
-        this.radio.channel = Number(d['wifi.ap.channel'] ?? 0);
-        this.radio.country = (d['wifi.country'] as string) || '01';
-        this.countryChanged();
-        // A value set through the API still has to show in the list.
-        if (!this.powers.includes(this.radio.power)) {
-          this.powers = [...this.powers, this.radio.power].sort((a, b) => b - a);
-        }
-        this.loaded = true;
-      }
-    });
+    const keys = ['services.net.router.enable', 'wifi.ap.ip', 'wifi.ap.ssid',
+                  'iot.hostname', 'iot.serial', 'http.access', 'wifi.country',
+                  'wifi.tx.power', 'wifi.ap.channel'];
+    // Read at sign-in and updated by ds.write, so normally nothing is fetched.
+    if (keys.every(k => this.ds.has(k))) {
+      this.fill(this.ds.snapshot());
+    } else {
+      this.http.dbGet(keys).subscribe({
+        next: (r) => { if (r.ok && r.data) this.fill(r.data as Record<string, unknown>); }
+      });
+    }
     this.sub.add(this.ds.observeStatus().subscribe((s) => {
       this.clients = this.list<LanClient>(s.lan?.clients);
       const ap = this.list<IfaceEntry>(s.routing?.ifaces).find(i => i.name === 'ap0');
@@ -288,6 +276,25 @@ export class LanComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void { this.sub.unsubscribe(); }
+
+  private fill(d: Record<string, unknown>): void {
+    this.ap.enable = d['services.net.router.enable'] === true;
+    this.ap.ip = (d['wifi.ap.ip'] as string) || this.ap.ip;
+    this.ap.access = (d['http.access'] as string) || 'lan';
+    this.apOnly = this.ap.enable && this.ap.access === 'lan';
+    this.ap.ssid = this.savedSsid = (d['wifi.ap.ssid'] as string) || '';
+    this.hostname = this.savedHostname = (d['iot.hostname'] as string) || '';
+    this.serial = (d['iot.serial'] as string) || '';
+    this.radio.power = Number(d['wifi.tx.power'] ?? 20);
+    this.radio.channel = Number(d['wifi.ap.channel'] ?? 0);
+    this.radio.country = (d['wifi.country'] as string) || '01';
+    this.countryChanged();
+    // A value set through the API still has to show in the list.
+    if (!this.powers.includes(this.radio.power)) {
+      this.powers = [...this.powers, this.radio.power].sort((a, b) => b - a);
+    }
+    this.loaded = true;
+  }
 
   private list<T>(value: unknown): T[] {
     try {

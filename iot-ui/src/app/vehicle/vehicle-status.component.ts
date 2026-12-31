@@ -1,11 +1,10 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
-import { Subscription, timer } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
-import { HttpsvcService } from '../../common/httpsvc.service';
+import { Subscription } from 'rxjs';
+import { DataStoreService } from '../../common/datastore.service';
 
 /// Vehicle telemetry (CAN/OBD-II ISO 15765-4) read live from vehicle.*,
-/// published by the iot-vehicled daemon. Polled via /api/v1/db/get every 2s —
-/// these keys are volatile and not on the /status stream. Property/Value
+/// published by the iot-vehicled daemon. These keys are volatile and not on the
+/// /status stream, so they are polled: 2s after each answer, 10s with no data. Property/Value
 /// datagrid (Project Rule 4).
 @Component({
   selector: 'app-vehicle-status',
@@ -47,11 +46,6 @@ import { HttpsvcService } from '../../common/httpsvc.service';
 export class VehicleStatusComponent implements OnInit, OnDestroy {
   d: Record<string, unknown> = {};
   private sub = new Subscription();
-  private readonly KEYS = [
-    'vehicle.link', 'vehicle.speed', 'vehicle.rpm', 'vehicle.coolant', 'vehicle.throttle',
-    'vehicle.load', 'vehicle.fuel', 'vehicle.iat', 'vehicle.maf', 'vehicle.dtc',
-  ];
-
   get link(): string { return (this.d['vehicle.link'] as string) || 'down'; }
   get linkLabel(): string {
     return this.link === 'up' ? 'Connected'
@@ -82,12 +76,12 @@ export class VehicleStatusComponent implements OnInit, OnDestroy {
     ];
   }
 
-  constructor(private http: HttpsvcService) {}
+  constructor(private ds: DataStoreService) {}
 
   ngOnInit(): void {
     this.sub.add(
-      timer(0, 2000).pipe(switchMap(() => this.http.dbGet(this.KEYS)))
-        .subscribe(r => { if (r.ok && r.data) this.d = r.data; }));
+      this.ds.vehicle.poll(() => this.hasData ? 2000 : 10000)
+        .subscribe(s => { if (s.data) this.d = s.data; }));
   }
   ngOnDestroy(): void { this.sub.unsubscribe(); }
 }

@@ -85,14 +85,26 @@ export class DataStoreService {
       return r.users;
     })));
 
+  readonly vehicle = new CachedResource<Record<string, unknown>>(
+    () => this.http.dbGet([
+      'vehicle.link', 'vehicle.speed', 'vehicle.rpm', 'vehicle.coolant', 'vehicle.throttle',
+      'vehicle.load', 'vehicle.fuel', 'vehicle.iat', 'vehicle.maf', 'vehicle.dtc',
+    ]).pipe(map(r => {
+      if (!r.ok || !r.data) throw new Error('no vehicle data');
+      return r.data as Record<string, unknown>;
+    })));
+
   constructor(private http: HttpsvcService) {}
 
   /// One batch read of every cached key — seeds the cache.
   prefetchAll(): void {
+    const esp32 = (environment as { device?: string }).device === 'esp32';
+    const lan = esp32 ? ['services.net.router.enable', 'iot.hostname', 'http.access',
+                         'wifi.country', 'wifi.tx.power', 'wifi.ap.channel'] : [];
     this.clearResources();
     // Fetched ahead, so the System page does not wait when it is opened.
-    if ((environment as { device?: string }).device === 'esp32') this.storage.ensure();
-    this.http.dbGet(this.ALL_KEYS).subscribe({
+    if (esp32) this.storage.ensure();
+    this.http.dbGet([...this.ALL_KEYS, ...lan]).subscribe({
       next: (r) => {
         if (r.ok && r.data) {
           for (const k of Object.keys(r.data)) this.set(k, r.data[k]);
@@ -142,6 +154,7 @@ export class DataStoreService {
     this.storage.clear();
     this.firmware.clear();
     this.users.clear();
+    this.vehicle.clear();
   }
 
   /// Live full-status stream off the single shared long-poll. Replays the

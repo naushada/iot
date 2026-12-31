@@ -23,6 +23,7 @@ Use the first row that fits. A page does not fetch on every click.
 - `CachedResource`: `ensure()` for data that only changes with a reload,
   `refresh()` to show the cache and update it behind. Clear it in
   `clearResources()`, so the next user never sees it.
+  To keep it fresh, `poll(delayMs)` times each fetch from the last answer.
 - Polling needs a reason. Time the next request from the previous answer
   (`setTimeout`, never `setInterval`), and slow down when nothing is happening.
 - A first load shows that it is loading. A failed one says so and offers a

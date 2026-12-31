@@ -41,6 +41,24 @@ export class CachedResource<T> {
     });
   }
 
+  /// Like `changes`, and fetches now and again `delayMs()` after each answer
+  /// for as long as it is subscribed, so requests never pile up.
+  poll(delayMs: () => number): Observable<Cached<T>> {
+    return new Observable<Cached<T>>((subscriber) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const sub = this.state.subscribe((s) => {
+        subscriber.next(s);
+        if (timer) clearTimeout(timer);
+        if (!s.loading) timer = setTimeout(() => this.refresh(), delayMs());
+      });
+      this.refresh();
+      return () => {
+        if (timer) clearTimeout(timer);
+        sub.unsubscribe();
+      };
+    });
+  }
+
   /// Forgets everything: another user may sign in next.
   clear(): void {
     this.request?.unsubscribe();

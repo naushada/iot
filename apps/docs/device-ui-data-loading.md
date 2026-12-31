@@ -4,7 +4,7 @@ The rules are in [`.claude/skills/iot-ui/SKILL.md`](../../.claude/skills/iot-ui/
 
 ## Review, 2026-12-31
 Every HTTP read and timer in `iot-ui/src` was searched for. The review is of the
-code; nothing was measured on a board.
+code; nothing was measured on a board. It covers the device UI only.
 
 Changed with this review:
 
@@ -13,13 +13,13 @@ Changed with this review:
 | System | `GET` on every click, blank on failure | fetched at sign-in, kept; loading and retry |
 | Users | `GET` on every click | cached list at once, updated behind; retry |
 | Software (ESP32) | `GET` every 2 s while open | 2 s during an update, else 30 s; cached; retry |
+| Vehicle | `dbGet` every 2 s, a slow one cancelled by the next | 2 s after each answer, 10 s with no data; last values shown at once |
+| LAN | own `dbGet` on each open | keys read at sign-in (ESP32), no request on open |
 
 Still to do, most costly first (ESP32 menus):
 
 | Page | Finding |
 |---|---|
-| Vehicle | `dbGet` every 2 s while open (`timer(0, 2000)`), requests can be cancelled by the next tick on a slow link. Move to `/status` or a version key. |
-| LAN | own `dbGet` on open; paint from the cache first. |
 | Logs | `GET /api/v1/log` for the whole log; check how often it repeats on the board. |
 | Software (Linux) | two `dbGet` calls on open for version and boot keys. |
 
