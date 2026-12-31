@@ -33,16 +33,14 @@ TEST(RelayRoute, OnlyTheCallersDevicesExist) {
   EXPECT_EQ(Choose("damaged", "[]", "esp").kind, Kind::kUnknown);
 }
 
-TEST(RelayRoute, TheWaitingPageEscapesThePrefix) {
-  const auto page = http_server::relay::WaitingPage("/dev/a\"<&/");
-  EXPECT_NE(page.find("action=\"/dev/a&quot;&lt;&amp;/__relay/cancel\""),
-            std::string::npos);
+TEST(RelayRoute, WaitingPageCancelsOnTheDeviceHost) {
+  const auto page = http_server::relay::WaitingPage();
+  EXPECT_NE(page.find("action=\"/__relay/cancel\""), std::string::npos);
 }
 
-TEST(RelayRoute, TheCancelledPageLinksBackAndEscapesThePrefix) {
-  const auto page = http_server::relay::CancelledPage("/dev/a\"<&/");
-  EXPECT_NE(page.find("href=\"/dev/a&quot;&lt;&amp;/\""), std::string::npos);
-  EXPECT_EQ(page.find("<form"), std::string::npos);
+TEST(RelayRoute, CancelledPageOffersAnotherTry) {
+  const auto page = http_server::relay::CancelledPage();
+  EXPECT_NE(page.find("href=\"/\""), std::string::npos);
 }
 
 }  // namespace

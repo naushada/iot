@@ -1,6 +1,6 @@
 # How the cloud's device-UI proxy works
 
-The cloud UI's **Launch UI** opens `/dev/{endpoint}/`. `iot-httpd` hands the
+The cloud UI's **Launch UI** opens `/launch/{endpoint}/`. `iot-httpd` hands the
 operator over to the device's own host name and forwards each request there to
 the device's web server. The code is `modules/http-server/src/handler_proxy.cpp`,
 `modules/http-server/inc/relay_route.h` and
@@ -8,8 +8,7 @@ the device's web server. The code is `modules/http-server/src/handler_proxy.cpp`
 
 Why each device has its own host, and the settings, are in
 [tdd-device-ui-origin-isolation.md](tdd-device-ui-origin-isolation.md).
-Background on the tunnel is in
-[tdd-device-ui-path-proxy.md](tdd-device-ui-path-proxy.md), and on the relay in
+Background on the relay is in
 [the relay spec](../../esp32/docs/21-remote-ui-relay-spec.md).
 
 ## Two ways to reach a device
@@ -22,7 +21,7 @@ Background on the tunnel is in
 ```mermaid
 flowchart LR
     B["Operator's browser"] -->|HTTPS| C["Caddy :443"]
-    C -->|"console: /dev/{ep}/<br/>device hosts: everything"| H["iot-httpd"]
+    C -->|"console: /launch/{ep}/<br/>device hosts: everything"| H["iot-httpd"]
     C -->|"/relay/*"| R["iot-relayd"]
     H -->|"tunnel: dev_tun_ip:8080"| V["Linux device<br/>web server"]
     H -->|"relay: 127.0.0.1:8082"| R
@@ -38,7 +37,7 @@ sequenceDiagram
     participant B as Browser
     participant C as iot-httpd, console host
     participant D as iot-httpd, device host
-    B->>C: GET /dev/{ep}/ with the console cookie
+    B->>C: GET /launch/{ep}/ with the console cookie
     C->>C: check the session and that the tenant has this device
     C-->>B: 302 to {label}.{ui domain}/__session?code=...
     B->>D: GET /__session?code=...
@@ -59,7 +58,7 @@ flowchart TD
     A["Request"] --> H{"Host under the UI domain?"}
     H -->|no, the console| F{"A change from<br/>another origin?"}
     F -->|yes| F1["403"]
-    F -->|no| C{"Path /dev/{ep}/?"}
+    F -->|no| C{"Path /launch/{ep}/?"}
     C -->|no| API["Console UI and API"]
     C -->|yes| K["Check session and tenant,<br/>redirect to the device's host"]
     H -->|yes| S{"Session for this host?"}
@@ -84,10 +83,9 @@ A device serves from `/` on its host, so nothing in its pages is rewritten. From
 its replies the proxy removes what would reach other hosts: a cookie's `Domain`,
 `__Host-` cookies, `Clear-Site-Data` and `Strict-Transport-Security`.
 
-With no UI domain and `cloud.proxy.ui.shared.origin` set, the device is served
-under `/dev/{ep}/` on the console's origin instead, and the proxy rewrites the
-`<base href>`, cookie `Path` and `Location` to match. **This lets a device's
-script act as the operator.** With neither set, `/dev/` is refused.
+With no `cloud.proxy.ui.domain`, device UIs are not served: `/launch/` answers
+403. The tunnel route needs `iot-httpd` in `iot-cloudd`'s network namespace, so
+that it can reach `tun0`.
 
 ## Over the VPN tunnel
 
@@ -233,7 +231,7 @@ docker logs iot-relayd --since 10m
 
 | Seen | Likely cause |
 |---|---|
-| Launch UI answers 403 | neither `cloud.proxy.ui.domain` nor the shared origin is set |
+| Launch UI answers 403 | `cloud.proxy.ui.domain` is not set |
 | TLS error on a device host | the name is not a known device, the Caddy block is missing, or the certificate limit is reached (see Caddy's log) |
 | "Waiting for the device to connect" stays | the board is offline or not registered, or `iot.relay.enable` is off, or it still has a default password |
 | Board does not register; `refused ep=` in the DM or bootstrap log | its endpoint name does not belong to the PSK identity it used |
@@ -243,7 +241,6 @@ docker logs iot-relayd --since 10m
 | Key | Meaning |
 |---|---|
 | `cloud.proxy.ui.domain` | the domain device hosts are under |
-| `cloud.proxy.ui.shared.origin` | serve devices on the console's origin when there is no domain |
 | `cloud.endpoints` | the devices, their tenant and `dev_tun_ip` |
 | `cloud.proxy.device.ui.port` | the device's web server port over the tunnel (8080) |
 | `cloud.relay.disabled.endpoints` | devices with the relay switched off |

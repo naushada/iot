@@ -14,11 +14,8 @@
 
 namespace http_server::origin {
 
-/// The domain the device hosts are under. Empty: devices have no hosts.
+/// The domain the device hosts are under. Empty: device UIs are not served.
 inline constexpr const char* kDomainKey = "cloud.proxy.ui.domain";
-/// Accepts serving device UIs on the console's own origin when there is no
-/// domain.
-inline constexpr const char* kSharedKey = "cloud.proxy.ui.shared.origin";
 /// The device host's session cookie.
 inline constexpr const char* kSessionCookie = "__Host-iot-dev-session";
 /// The device host's path that exchanges a one-time code for a session.
@@ -27,7 +24,6 @@ inline constexpr const char* kSessionPath = "/__session";
 /// @brief How device UIs are served. Read once at startup.
 struct Config {
   std::string domain;      ///< See kDomainKey. Lower case.
-  bool shared_allowed{false};  ///< See kSharedKey.
   bool tls{false};         ///< This server itself listens with TLS.
 
   /// @brief Reports whether devices get their own hosts.

@@ -33,8 +33,8 @@ void install_cloud_handlers(Router& router,
                             server::lwm2m::BootstrapProvisioner* provisioner,
                             SessionStore* auth = nullptr);
 
-/// Install the per-device UI reverse proxy at /dev/<ep>/ (design:
-/// apps/docs/tdd-device-ui-path-proxy.md). Resolves <ep> -> dev_tun_ip from
+/// Install the per-device UI reverse proxy (design:
+/// apps/docs/device-ui-proxy.md). Resolves <ep> -> dev_tun_ip from
 /// cloud.endpoints and proxies over the VPN tun, gated behind the cloud
 /// session. Cloud-only effect (a device has no cloud.endpoints → 502).
 /// Pointers must outlive the router.

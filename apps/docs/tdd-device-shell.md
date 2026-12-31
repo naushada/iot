@@ -9,11 +9,11 @@ cloud per-device reverse proxy.
 The device-ui is served two ways:
 
 1. **Directly** by the device `iot-httpd` at `device-ip:8080` (same origin).
-2. **Through the cloud** at `/dev/<ep>/…` via `modules/http-server/src/handler_proxy.cpp`,
+2. **Through the cloud** on the device's own host name, via `modules/http-server/src/handler_proxy.cpp`,
    which proxies over the VPN tun.
 
 That cloud proxy is **store-and-forward**: it `recv`s the *entire* device
-response into a string, rewrites `<base href>` / `Set-Cookie` / `Location`,
+response into a string, filters its headers,
 then returns it. It has **no HTTP `Upgrade` handling and no streaming flush**.
 A WebSocket (`101 Switching Protocols`) or SSE stream would never flush
 through it — it would hang until the proxy's 75 s recv timeout. So WebSocket

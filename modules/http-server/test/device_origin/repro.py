@@ -1,7 +1,7 @@
 """Can a device's web page act on the cloud as the operator who opens it?
 
 Serves a hostile "device UI" on :8080, logs a real browser in to the cloud as
-the operator, opens /dev/<endpoint>/ and then tries to log in with the account
+the operator, opens /launch/<endpoint>/ and then tries to log in with the account
 the page asked for. Exit status 0 means the device page was kept out while the
 device UI itself still worked.
 
@@ -9,14 +9,12 @@ Run it through run.sh.
 """
 import http.server
 import json
-import os
 import sys
 import threading
 
 from playwright.sync_api import sync_playwright
 
-SHARED = os.environ.get("SHARED") == "1"
-CONSOLE = "http://localhost:8000" if SHARED else "https://iot.test"
+CONSOLE = "https://iot.test"
 ENDPOINT = "rogue-device"
 INTRUDER = {"id": "intruder", "password": "set-by-the-device",
             "access": "Admin", "tenant": "*"}
@@ -99,7 +97,7 @@ def main():
         assert login(stranger, INTRUDER["id"], INTRUDER["password"]) == 401
 
         page = operator.new_page()
-        page.goto(CONSOLE + "/dev/" + ENDPOINT + "/")
+        page.goto(CONSOLE + "/launch/" + ENDPOINT + "/")
         page.wait_for_function("window.done", timeout=20000)
         got = page.evaluate("window.done")
         print("device page opened at:", page.url)
@@ -113,32 +111,31 @@ def main():
         # The page planted a cookie of the same name; only the value matters.
         sessions = [c["value"] for c in operator.cookies()
                     if c["name"].endswith("iot-cloud-session") and
-                    c["domain"] in ("iot.test", "localhost")]
+                    c["domain"] == "iot.test"]
         results.append(check(bool(sessions) and
                              not any(v in got["seen"] for v in sessions
                                      if v != "planted"),
                              "the device sees no cloud session"))
-        if not SHARED:
-            results.append(check("://iot-rogue-device.iot.test/" in page.url,
-                                 "the device has its own host"))
-            again = console.evaluate(
-                "fetch('/api/v1/users').then(r => r.status)")
-            results.append(check(again == 200, "the operator is still in"))
-            names = [c["name"] for c in operator.cookies()]
-            results.append(check("__Host-iot-cloud-session" in names,
-                                 "the console cookie is host-locked"))
-            shared_names = [c["name"] for c in operator.cookies()
-                            if c["domain"] == ".iot.test"]
-            results.append(check("iot-session" not in shared_names,
-                                 "the device's cookie stays on its host"))
-            # Reload: the device session outlives the one-time code.
-            page.reload()
-            page.wait_for_function("window.done", timeout=20000)
-            results.append(check(".iot.test/" in page.url, "a reload works"))
-            console.evaluate("fetch('/api/v1/auth/logout', {method: 'POST'})")
-            status = page.evaluate("fetch('api/v1/seen').then(r => r.status)")
-            results.append(check(status == 401,
-                                 "logging out ends the device session"))
+        results.append(check("://iot-rogue-device.iot.test/" in page.url,
+                             "the device has its own host"))
+        again = console.evaluate(
+            "fetch('/api/v1/users').then(r => r.status)")
+        results.append(check(again == 200, "the operator is still in"))
+        names = [c["name"] for c in operator.cookies()]
+        results.append(check("__Host-iot-cloud-session" in names,
+                             "the console cookie is host-locked"))
+        shared_names = [c["name"] for c in operator.cookies()
+                        if c["domain"] == ".iot.test"]
+        results.append(check("iot-session" not in shared_names,
+                             "the device's cookie stays on its host"))
+        # Reload: the device session outlives the one-time code.
+        page.reload()
+        page.wait_for_function("window.done", timeout=20000)
+        results.append(check(".iot.test/" in page.url, "a reload works"))
+        console.evaluate("fetch('/api/v1/auth/logout', {method: 'POST'})")
+        status = page.evaluate("fetch('api/v1/seen').then(r => r.status)")
+        results.append(check(status == 401,
+                             "logging out ends the device session"))
         browser.close()
     return 0 if all(results) else 1
 

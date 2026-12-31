@@ -77,12 +77,12 @@ std::optional<VpnAllocation> VpnRegistry::allocate(const std::string& ep) {
 
     // The tunnel IP is REQUIRED — without one the device has no VPN presence at
     // all. The proxy port is OPTIONAL: it only feeds the legacy per-device DNAT
-    // (cloud:<port> -> <tun_ip>:8080), which the path-scoped proxy (/dev/<ep>/)
+    // (cloud:<port> -> <tun_ip>:8080), which the Launch UI proxy
     // has superseded. The port pool is a 16-bit resource and can never cover a
     // large fleet, so running it dry must NOT block onboarding: the device gets
     // proxy_port = 0, no DNAT rule is emitted for it (rebuild_device_dnat and
     // build_device_dnat_ruleset both skip port 0), and it is reached over the
-    // path proxy like every other device.
+    // Launch UI proxy like every other device.
     if (m_free_ips.empty()) return std::nullopt;
 
     auto ip_it = m_free_ips.begin();

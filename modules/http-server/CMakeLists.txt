@@ -192,7 +192,7 @@ if(BUILD_HTTP_SERVER_TESTS)
         GTest::gtest_main GTest::gtest OpenSSL::Crypto pthread)
     add_test(NAME http-device-origin-tests COMMAND http-device-origin-tests)
 
-    # Where /dev/<ep>/ goes: tunnel or relay. Header-only.
+    # Where a device's pages come from: tunnel or relay. Header-only.
     add_executable(http-relay-route-tests test/relay_route_test.cc)
     target_include_directories(http-relay-route-tests PRIVATE
         ${HTTP_MODULE_DIR}/inc

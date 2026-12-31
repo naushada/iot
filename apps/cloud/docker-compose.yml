@@ -73,10 +73,10 @@ services:
     # ── The proxy range is bound to LOOPBACK, deliberately ──────────────────
     # Published on 0.0.0.0 it put every device's UI *login page* directly on the
     # cloud's public IP (cloud:10000+N -> device:8080 over the tun), a route that
-    # BYPASSES the operator-session gate iot-httpd enforces on the /dev/<ep>/
-    # path proxy (handler_proxy.cpp: no session -> 302 /webui/). The device's own
+    # BYPASSES the operator-session gate iot-httpd enforces on the Launch UI
+    # Launch UI proxy (handler_proxy.cpp: no session -> 302 /webui/). The device's own
     # auth was the only barrier left. The supported operator route is the path
-    # proxy (Endpoints -> Launch UI -> /dev/<ep>/), which is same-origin, gated,
+    # proxy (Endpoints -> Launch UI), which is gated,
     # and needs no published port at all. Loopback keeps the DNAT usable from the
     # cloud host itself (debugging) while taking it off the internet.
     # The whole port+DNAT path is scheduled for deletion — see
@@ -152,7 +152,7 @@ services:
       http-key=/etc/iot/tls/server.key
       www-dir=/usr/share/iot/cloud-www
       firmware-dir=/var/lib/iot/firmware
-    # Share iot-cloudd's network namespace so the /dev/<ep>/ device-UI reverse
+    # Share iot-cloudd's network namespace so the device-UI reverse
     # proxy can reach the OpenVPN tun (tun0/10.9.0.x lives in iot-cloudd). The
     # published HTTP port is declared on iot-cloudd (the netns owner); this
     # container therefore declares no ports/networks of its own.
@@ -173,7 +173,7 @@ services:
 
   # ── Device-UI relay (esp32/docs/21) ────────────────────────────
   # Boards with no tunnel connect to it (WebSocket, :8081) and iot-httpd
-  # passes their /dev/<ep>/ requests to it on loopback :8082, which is why it
+  # passes their device-UI requests to it on loopback :8082, which is why it
   # shares iot-cloudd's network namespace. No port is published: the TLS proxy
   # in front reaches it as iot-cloudd:8081 and must route /relay/* there.
   iot-relayd:

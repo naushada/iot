@@ -38,10 +38,10 @@ though the board sits behind NAT.
 
 ## What exists today
 
-- The cloud proxies `/dev/<endpoint>/` to `dev_tun_ip:<ui_port>` over the VPN
+- The cloud serves each device's UI on its own host name and forwards requests
+  to `dev_tun_ip:<ui_port>` over the VPN
   (`modules/http-server/src/handler_proxy.cpp`). It checks the operator's
-  session, sends one HTTP request, reads the whole reply and closes. It rewrites
-  `<base href>` and the cookie path, so the UI needs no rebuild.
+  session, sends one HTTP request, reads the whole reply and closes.
 - `ui_port` is one key for every device, `cloud.proxy.device.ui.port`,
   default 8080. The ESP32 serves on 80 (`http.port`).
 - The ESP32 has no VPN client and discards the certificates (04 section 6).
@@ -80,12 +80,12 @@ mean running a second VPN server and key system, so it is not considered here.
 
 ## Option B: the board dials out and relays UI requests
 
-When an operator opens `/dev/<endpoint>/`, the board connects out to the cloud
+When an operator opens the device, the board connects out to the cloud
 over HTTPS. The cloud hands it the browser's requests on that connection, and the
 board sends the replies back. No VPN and no network interface.
 
 ```
-browser -> Caddy :443 -> iot-httpd /dev/<ep>/ -> relay <- HTTPS <- board
+browser -> Caddy :443 -> iot-httpd (device host) -> relay <- HTTPS <- board
 ```
 
 ### Connect on demand

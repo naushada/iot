@@ -180,8 +180,8 @@ TEST(VpnRegistryTest, TenantIpNotReturnedToBasePool) {
 
 // ── Port exhaustion is NOT fatal (tdd-cloud-scale-1m-devices §C1/P0b) ───────
 //
-// The proxy port only feeds the legacy per-device DNAT; the path proxy
-// (/dev/<ep>/) needs no port. A dry port pool must therefore still yield a
+// The proxy port only feeds the legacy per-device DNAT; the Launch UI proxy
+// (Launch UI) needs no port. A dry port pool must therefore still yield a
 // usable allocation (tun_ip + proxy_port == 0), NOT nullopt — returning nullopt
 // made BootstrapProvisioner fail, which meant the 52nd device could not onboard
 // at all (no tunnel IP, no BS PSK).

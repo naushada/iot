@@ -90,7 +90,7 @@ TEST(BootstrapProvisionerTest, FailsWhenSubnetExhausted) {
 // got no tunnel IP and no BS PSK — it could not bootstrap at all, merely because
 // a legacy DNAT forward was unavailable. The port is optional; the tunnel IP is
 // not. Provisioning must succeed with proxy_port == 0, and the device is then
-// reached over the path proxy (/dev/<ep>/), which needs no port.
+// reached over the Launch UI proxy, which needs no port.
 
 TEST(BootstrapProvisionerTest, PortPoolExhaustionDoesNotFailProvision) {
     EndpointRegistry ep_reg;
