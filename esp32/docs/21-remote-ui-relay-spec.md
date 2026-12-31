@@ -47,6 +47,10 @@ in-iot.duckdns.org {
 }
 ```
 
+With `cloud.proxy.ui.domain` set, `/dev/<ep>/` below only redirects: the pages
+are served on the device's own host name, and Caddy needs a block for those
+hosts. See [how the proxy works](../../apps/docs/device-ui-proxy.md).
+
 ## Components
 
 Solid lines carry data. Dotted lines are the data store.
