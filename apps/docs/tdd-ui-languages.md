@@ -92,9 +92,16 @@ version.
 | FR-6 | Urdu translation, reviewed by a speaker, with right to left on |
 | FR-7 | Launch UI passes the chosen language to the device |
 
-Order: FR-1 and the trial in FR-2 first; then FR-3 and FR-4; then the
-translations. A language is offered in the chooser only when its file is
-complete and reviewed.
+Released in two phases (decided 2026-12-31). A language is offered in the chooser
+only when its file is complete and reviewed.
+
+| Phase | Ships | Requirements |
+|---|---|---|
+| 1 | English, Hindi, Marathi | FR-1, FR-3, FR-4, FR-5, FR-7 |
+| 2 | Urdu | FR-2, then FR-6 |
+
+In phase 1, new style rules use logical directions (`margin-inline-start`), so
+that phase 2 has less to change.
 
 ## Testing
 
@@ -108,5 +115,3 @@ complete and reviewed.
 
 - Who reviews the Hindi, Marathi and Urdu text? Drafts can be machine-made, but
   wrong wording on a button such as *Factory reset* is a real hazard.
-- Is Urdu needed in the first release, given the layout work, or can Hindi and
-  Marathi ship first?
