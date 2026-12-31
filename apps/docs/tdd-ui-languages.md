@@ -1,0 +1,117 @@
+# TDD: regional languages in the web UIs
+
+Status: **proposed, nothing built** (2026-12-31).
+
+## Goal
+
+The device UI (`iot-ui`) and the cloud UI (`apps/cloud/ui`) can be used in
+English, Hindi, Marathi and Urdu, chosen by the person using them.
+
+| Code | Shown in the chooser as | Script | Direction |
+|---|---|---|---|
+| `en` | English | Latin | left to right |
+| `hi` | हिन्दी | Devanagari | left to right |
+| `mr` | मराठी | Devanagari | left to right |
+| `ur` | اردو | Perso-Arabic | **right to left** |
+
+## What there is today
+
+- Two Angular 14 apps with Clarity 13. No translation library; all text is
+  written into templates and TypeScript, much of it in inline templates.
+- A rough pattern search finds about 570 pieces of text in the device UI and
+  390 in the cloud UI. The real number is higher: it misses text set in code.
+- About 20 style rules in each app name `left` or `right`.
+- The device UI also runs on the ESP32-S3, from a 2 MB partition with about
+  630 KB used, where files are stored gzip-compressed.
+
+## Design
+
+### Translation at run time
+
+One JSON file per language in `src/assets/i18n/`, loaded when the language is
+chosen. Proposed library: `@ngx-translate/core` 14 (its fit with Angular 14 is
+to be confirmed by the first build).
+
+| Option | Verdict |
+|---|---|
+| Run-time JSON files | **chosen**: one build, switching needs no reload, little flash |
+| `@angular/localize` | not chosen: one full build of the UI per language, which does not fit the board's flash |
+| Own pipe and service | possible, but it would grow into the library |
+
+- Keys name the place and meaning (`wifi.connect`), not the English text.
+- A key missing from a language shows the English text, never the key.
+- The build fails when a language file has keys that `en.json` does not have,
+  or lacks some that it has.
+- The files are not hash-named, so the request carries the UI version
+  (`en.json?v=...`) to avoid a stale cached copy.
+
+### Choosing
+
+- A chooser in the header and on the login page, listing each language in its
+  own script.
+- Kept in the browser (`localStorage`, key `iot.lang`). With nothing stored, the
+  browser's language is used if it is one of the four, else English. No new
+  data-store key.
+- A device opened from the cloud is on another host name, so it does not see the
+  console's choice. **Launch UI** adds `?lang=<code>`; the device UI applies and
+  stores it.
+
+### Urdu and right to left
+
+- `<html lang="ur" dir="rtl">`; other languages set `dir="ltr"`.
+- Replace `left` / `right` rules with logical ones (`margin-inline-start`, and
+  so on).
+- **Risk:** we have not found official right-to-left support in Clarity 13.
+  Navigation, datagrids, forms, dropdowns and modals are to be tried first; this
+  decides how much work Urdu is.
+- IP addresses, serial numbers, versions, URLs, keys and code stay left to
+  right inside Urdu text (`dir="ltr"` or `<bdi>`).
+
+### Fonts and formats
+
+- System fonts only. No web font is added: a Nastaliq font for Urdu would take a
+  large part of the board's UI partition. Urdu therefore shows in whatever
+  Arabic-script font the computer has.
+- Digits stay `0-9` in all languages. Dates and times follow the language.
+
+### Not translated
+
+Log and console output, protocol and setting names (LwM2M, CoAP, DTLS, data
+store keys), and error text sent by the server, which stays English in this
+version.
+
+## Requirements
+
+| # | Requirement |
+|---|---|
+| FR-1 | Device UI: translation loading, English fallback, chooser, stored choice, build check |
+| FR-2 | Try Clarity 13 right to left, then make both UIs' layout direction-independent |
+| FR-3 | Device UI: move all text into `en.json` |
+| FR-4 | Cloud UI: the same loading and chooser, and move all text into `en.json` |
+| FR-5 | Hindi and Marathi translations, reviewed by a speaker of each |
+| FR-6 | Urdu translation, reviewed by a speaker, with right to left on |
+| FR-7 | Launch UI passes the chosen language to the device |
+
+Released in two phases (decided 2026-12-31). A language is offered in the chooser
+only when its file is complete and reviewed.
+
+| Phase | Ships | Requirements |
+|---|---|---|
+| 1 | English, Hindi, Marathi | FR-1, FR-3, FR-4, FR-5, FR-7 |
+| 2 | Urdu | FR-2, then FR-6 |
+
+In phase 1, new style rules use logical directions (`margin-inline-start`), so
+that phase 2 has less to change.
+
+## Testing
+
+- Build check on the language files.
+- Screenshots of every page in each language, from a headless browser in
+  Podman, looked over for clipped or overlapping text and, in Urdu, mirroring.
+- ESP32-S3: the UI partition size after the change, and switching language on a
+  real board, directly and through the cloud.
+
+## Open questions
+
+- Who reviews the Hindi, Marathi and Urdu text? Drafts can be machine-made, but
+  wrong wording on a button such as *Factory reset* is a real hazard.
