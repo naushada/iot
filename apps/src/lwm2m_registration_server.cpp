@@ -64,7 +64,8 @@ RegistrationServer::RegistrationServer(std::shared_ptr<ClientRegistry> reg)
 RegistrationOutcome RegistrationServer::handle(const CoAPAdapter::CoAPMessage& msg,
                                                CoAPAdapter& coapHelper,
                                                const std::string& peerHost,
-                                               std::uint16_t peerPort) {
+                                               std::uint16_t peerPort,
+                                               const std::string& peerIdentity) {
     RegistrationOutcome out;
 
     const std::string uri = join_uri(msg, coapHelper);
@@ -87,6 +88,26 @@ RegistrationOutcome RegistrationServer::handle(const CoAPAdapter::CoAPMessage& m
         out.kind     = RegistrationOutcome::BadRequest;
         out.response = build_simple_ack(msg, /*5.03 Service Unavailable*/ 0xA3);
         return out;
+    }
+
+    // Register names the endpoint; Update and Deregister name a location,
+    // which is a small counter anyone can guess. An unknown location is left
+    // to answer 4.04.
+    if (m_identity_check && (isRegister || isUpdate || isDeregister)) {
+        std::string ep;
+        bool known = true;
+        if (isRegister) {
+            ep = get_query(msg, coapHelper, "ep");
+        } else if (const auto* held = m_registry->find(uri)) {
+            ep = held->endpoint;
+        } else {
+            known = false;
+        }
+        if (known && !m_identity_check(peerIdentity, ep)) {
+            out.kind     = RegistrationOutcome::BadRequest;
+            out.response = build_simple_ack(msg, /*4.03 Forbidden*/ 0x83);
+            return out;
+        }
     }
 
     if (isRegister) {

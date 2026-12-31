@@ -1364,7 +1364,7 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, session_t* session, s
     // L4 hot path: if a Bootstrap Server is attached, give it first
     // refusal on /bs CoAP messages.
     if (!isAmIClient && m_bsServer) {
-        auto bsr = m_bsServer->handle(coapmessage, *this);
+        auto bsr = m_bsServer->handle(coapmessage, *this, m_peerIdentity);
         if (bsr.handled) {
             for (auto& f : bsr.frames) out.push_back(std::move(f));
             return static_cast<std::int32_t>(out.size());
@@ -1377,7 +1377,8 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, session_t* session, s
     if (!isAmIClient && m_regServer && session != nullptr) {
         std::string peerHost(inet_ntoa(session->addr.sin.sin_addr));
         std::uint16_t peerPort = ntohs(session->addr.sin.sin_port);
-        auto outcome = m_regServer->handle(coapmessage, *this, peerHost, peerPort);
+        auto outcome = m_regServer->handle(coapmessage, *this, peerHost, peerPort,
+                                           m_peerIdentity);
         if (outcome.kind != ::lwm2m::RegistrationOutcome::None) {
             if (!outcome.response.empty()) out.push_back(std::move(outcome.response));
             return static_cast<std::int32_t>(out.size());

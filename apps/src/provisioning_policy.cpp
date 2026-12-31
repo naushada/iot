@@ -161,6 +161,64 @@ std::string resolve_dm_psk(const std::string& credentials_json,
     return {};
 }
 
+bool identity_owns_endpoint(const std::string& credentials_json,
+                            const std::string& identity,
+                            const std::string& ep,
+                            bool bootstrap_tier) {
+    if (identity.empty() || ep.empty()) return false;
+
+    const auto arr =
+        nlohmann::json::parse(credentials_json, /*cb*/nullptr,
+                              /*allow_exceptions*/false);
+    const nlohmann::json* owner = nullptr;
+    if (arr.is_array()) {
+        // The first row `pred` accepts.
+        auto first = [&arr](auto pred) -> const nlohmann::json* {
+            for (const auto& e : arr) {
+                if (e.is_object() && pred(e)) return &e;
+            }
+            return nullptr;
+        };
+        auto field = [](const nlohmann::json& e, const char* name) {
+            return e.value(name, std::string());
+        };
+        if (bootstrap_tier) {
+            owner = first([&](const nlohmann::json& e) {
+                const std::string serial = field(e, "serial");
+                return !serial.empty() && !field(e, "bs.psk.key").empty() &&
+                       sha256_hex(serial).substr(0, 32) == identity;
+            });
+            if (!owner) {
+                owner = first([&](const nlohmann::json& e) {
+                    return !field(e, "bs.psk.key").empty() &&
+                           (field(e, "identity") == identity ||
+                            field(e, "dm.psk.id") == identity);
+                });
+            }
+        } else {
+            owner = first([&](const nlohmann::json& e) {
+                return !field(e, "dm.psk.key").empty() &&
+                       field(e, "dm.psk.id") == identity;
+            });
+        }
+        if (owner) {
+            if (ep != field(*owner, "serial") &&
+                ep != field(*owner, "identity")) {
+                return false;
+            }
+            // plan_bs_account takes the first row naming `ep`.
+            return owner == first([&](const nlohmann::json& e) {
+                       return field(e, "serial") == ep ||
+                              field(e, "identity") == ep;
+                   });
+        }
+    }
+
+    // Zero touch: the key came from the serial the identity carries.
+    return ep == (bootstrap_tier ? identity
+                                 : parse_dm_identity(identity).serial);
+}
+
 BsAccountPlan plan_bs_account(const std::string& ep,
                               const std::string& credentials_json,
                               const std::string& tenants_json,

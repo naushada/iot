@@ -255,7 +255,8 @@ struct ServerPlumbing {
 
 ServerPlumbing wire_server(std::shared_ptr<App>& app,
                            iot::DsConfig& ds,
-                           const std::string& lwm2mInstance) {
+                           const std::string& lwm2mInstance,
+                           bool secure) {
     auto registry = std::make_shared<::lwm2m::ClientRegistry>();
     auto bsServer = std::make_shared<::lwm2m::bootstrap::Server>();
 
@@ -432,6 +433,38 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
     auto regServer = std::make_shared<::lwm2m::RegistrationServer>(registry);
     // v2 Send (POST /dp) receiver — additive; /dp matches no existing route.
     auto sendServer = std::make_shared<::lwm2m::SendServer>();
+    // ep= in /bs and /rd says whose accounts and registration are meant; the
+    // DTLS handshake says who is asking. They must be the same device. Set
+    // with the ds-backed key lookup; a refused or plaintext peer gets 4.03.
+    if (secure && ds.client()) {
+        const bool is_bs = lwm2mInstance == "bs";
+        auto owns = [&ds, is_bs](const std::string& identity,
+                                 const std::string& ep) {
+            std::vector<data_store::Client::GetResult> got;
+            auto* cli = ds.client();
+            const bool read =
+                cli && cli->get({std::string("cloud.endpoint.credentials")},
+                                got).ok && !got.empty();
+            const bool ok =
+                read && iot::identity_owns_endpoint(
+                            got[0].has_value
+                                ? data_store::to_string(got[0].value)
+                                      .value_or("")
+                                : std::string(),
+                            identity, ep, is_bs);
+            if (!ok) {
+                ACE_ERROR((LM_WARNING,
+                           ACE_TEXT("%D lwm2m:thread:%t %M %N:%l refused ep=%C: "
+                                    "the session's identity is not that "
+                                    "device's\n"),
+                           ep.c_str()));
+            }
+            return ok;
+        };
+        bsServer->identity_check(owns);
+        regServer->identity_check(owns);
+    }
+
     auto& services = app->udpAdapter()->services();
     for (auto& [type, ctx] : services) {
         ctx->coapAdapter()->bootstrapServer(bsServer);
@@ -2805,7 +2838,8 @@ int main(std::int32_t argc, char *argv[]) {
     if (UDPAdapter::CLIENT == role) {
         clientPlumbing = wire_client(app, endpoint, configDir, bsHost, bsPort, ds);
     } else {
-        serverPlumbing = wire_server(app, ds, lwm2m_instance);
+        serverPlumbing = wire_server(app, ds, lwm2m_instance,
+                                     scheme == UDPAdapter::Scheme_t::CoAPs);
     }
 
     // L16/D5b — watcher thread for mid-session services.lwm2m.*.enable
