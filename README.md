@@ -1,8 +1,10 @@
 # iot — OMA LwM2M 1.1.1 Stack
 
 A C++17 implementation of the OMA Lightweight M2M (LwM2M) device
-management protocol on top of CoAP / DTLS, with the I/O layer built on
-ACE (`ACE_Reactor`, `ACE_Task`, `ACE_SOCK_Dgram`).
+management protocol on top of CoAP / DTLS, and the system built around it:
+a Linux gateway (Raspberry Pi 3B, mangOH Yellow), an ESP32-S3 port, and a
+cloud that manages a fleet of both. The Linux I/O layer is built on ACE
+(`ACE_Reactor`, `ACE_Task`, `ACE_SOCK_Dgram`).
 
 > **License:** MIT — see [`LICENSE`](LICENSE). For a product overview,
 > deployment fit, security posture, and an honest list of current
@@ -16,7 +18,36 @@ One binary, `lwm2m`, plays either role:
 | `server` | `local=` Bootstrap port + `:5683` DM port   | LwM2M Server + Bootstrap-Server |
 | `client` | `local=` LwM2M Client port                  | LwM2M Client (device)        |
 
-## Status (2026-06-03)
+## Status (2026-12-31, release v1.6.0)
+
+| Part | Where | What it does |
+|------|-------|--------------|
+| Linux device | `apps/`, `modules/` | LwM2M client plus small daemons around a shared data store |
+| Cloud | `apps/cloud/` | Bootstrap and LwM2M servers, fleet UI, VPN, device-UI relay |
+| ESP32-S3 device | `esp32/` | The same LwM2M client and device UI on FreeRTOS; see [`esp32/docs/`](esp32/docs/README.md) |
+
+**Recently added**
+
+- **Device UI without a VPN:** the board opens an on-demand WebSocket to
+  `iot-relayd`, and the cloud's **Launch UI** reaches it over that
+  ([design](esp32/docs/21-remote-ui-relay-spec.md)). Waits are settings, so a
+  weak Wi-Fi link can finish a large page.
+- **ESP32-S3 updates from the cloud** ([OTA](esp32/docs/06-ota.md)): download
+  over HTTPS into the spare slot, resumed after a break, with live progress.
+- **Cloud services without root:** `iot-httpd` and `ds-server` drop to their
+  own users.
+
+**Device daemons** (each is optional, and configured through the data store)
+
+| Daemon | Purpose |
+|--------|---------|
+| `openvpn-client`, `net-router`, `wifi-client` | VPN, NAT and port forwards, Wi-Fi |
+| `cellular-client` | Cellular WAN, GPS and SMS |
+| `iot-sensord`, `iot-vehicled` | I²C sensors, CAN/OBD-II |
+| `iot-mqttd`, `iot-ddnsd`, `iot-smsctld` | MQTT, Dynamic DNS, control by SMS |
+| `iot-containerd` | On-device containers |
+
+**Build history** of the core stack:
 
 | Phase | Closes (RDD §6) | State |
 |------:|-----------------|-------|
@@ -47,24 +78,39 @@ mirrored in [`apps/docs/lwm2m-design.md`](apps/docs/lwm2m-design.md#12-decisions
 
 ## IoT Manager UI
 
-A single-page management dashboard at `iot-ui/`.  Serve it with `--www-dir`
-in `iot-httpd`, or run the dev server with `./serve.sh` (podman required).
+The device's web UI, an Angular 14 and Clarity single-page app in `iot-ui/`,
+served by `iot-httpd` (`--www-dir`) and, in a smaller build, by the ESP32-S3.
+The cloud has its own UI in `apps/cloud/ui/`.
 
-| Section    | Purpose |
-|------------|---------|
-| Dashboard  | Live VPN/WiFi/WAN/LwM2M connection-status cards (real-time LwM2M bootstrap → device-management → registered lifecycle) + service overview |
-| VPN        | OpenVPN config form + real-time connection status |
-| WAN        | WiFi config, scan results, interface priority |
-| Routing    | DNAT target + port forwarding rules |
-| LwM2M      | Server URI, endpoint, binding, lifetime |
-| Services   | Enable/disable toggles, restart buttons |
-| Logs       | Scrollable live log viewer + log level control |
+| Menu | Purpose |
+|------|---------|
+| Dashboard | Connection status (VPN, WiFi, WAN, LwM2M) and service overview |
+| VPN, WAN, LAN, Routing, DDNS | Network configuration |
+| LwM2M, HTTP, MQTT | Protocol settings |
+| Sensors, Vehicle, Containers | Device features |
+| Services, Logs, Terminal | Operation and diagnosis (the terminal is off by default) |
+| Users, Software, System | Accounts, updates, storage and partitions |
+| Advanced | Data-store keys |
+
+Which menus appear depends on the target.
 
 **Quick start:**
 ```sh
 cd iot-ui && ./serve.sh          # http://localhost:4200
 ./serve.sh build                 # production build → dist/iot-ui/
 ```
+
+## Cloud and ESP32-S3
+
+```sh
+apps/cloud/run.sh                 # the cloud, from the published image
+esp32/build.sh esp32 esp32s3      # firmware and update package
+```
+
+See [`apps/cloud/INSTALL.md`](apps/cloud/INSTALL.md) and
+[`esp32/docs/07-build-and-test.md`](esp32/docs/07-build-and-test.md).
+Releases are `v*` git tags: they publish the RPi update bundle and the cloud
+image (`naushada/iot-cloud:stable` and the version number).
 
 ## Build
 
@@ -159,16 +205,24 @@ CLI flags:
 | `ep`       | no       | Endpoint name (defaults to `urn:dev:client-1`)                           |
 | `config`   | no       | Directory containing `securityObject/`, `serverObject/`, `deviceObject/` |
 
-## Run the test binary
+## Tests
 
 ```sh
-./apps/build/test/lwm2m_test
+./apps/build/test/lwm2m_test                                 # core: codecs, FSMs, registry
+podman build -f modules/server/relay/Dockerfile.test .       # relay: tests and lint
+podman build -f modules/http-server/Dockerfile -t httpd-t .  # web server: builds only...
+podman run --rm httpd-t                                      # ...this runs its tests
+esp32/build.sh linux && esp32/build.sh lint                  # ESP32 core and web
 ```
 
-The unit-test target deliberately doesn't link tinydtls or ACE — the
-~120 GoogleTest cases exercise pure-C++ logic (codecs, FSMs, registry,
-observe engine, object store). Runtime regressions for DTLS / network I/O
-are owned by the Leshan interop pass, not the unit-test build.
+`lwm2m_test` deliberately does not link tinydtls or ACE. Runtime regressions
+for DTLS and network I/O are owned by the Leshan interop pass.
+
+**CI does not run most of these.** Each module under `modules/` has its own
+gtest suite, off by default (`-DBUILD_..._TESTS=ON`; see its `CMakeLists.txt`),
+so run the ones for what you changed. The web handler tests skip themselves
+unless `ds-server` is installed. As of v1.6.0 the data store's `LogBufferTest`
+suite fails and crashes the test program.
 
 ## Yocto / OpenEmbedded build
 
@@ -306,65 +360,23 @@ to be built from source. See `apps/docs/leshan-interop.md` §2.
 ## Layout
 
 ```
-apps/                          LwM2M client + server binary
-├── inc/                       public headers (LwM2M, codecs, registration / bootstrap / observe / DsConfig)
-├── src/                       implementation files (+ cli/ for the REPL)
-├── test/                      GoogleTest suites (154 tests)
-├── config/                    Lua templates for Security/Server/Device/...
-├── 3rdparty/                  vendored tinydtls + nlohmann::json
-├── docs/
-│   ├── architecture.md        post-L11 layout
-│   ├── ace-refactor.md        I/O refactor history
-│   ├── cli.md                 REPL commands
-│   ├── lwm2m-design.md        module map + FSMs + decisions
-│   ├── lwm2m-rdd.md           requirements catalogue + traceability
-│   └── leshan-interop.md      L9 interop runbook
-└── CMakeLists.txt
-
+apps/                LwM2M client + server binary (inc/, src/, test/, config/)
+├── cloud/           cloud image, compose file, iot-cloudd, fleet UI
+├── docs/            architecture, requirements, design and TDD documents
+└── 3rdparty/        vendored tinydtls + nlohmann::json
 modules/
-└── data-store/                AF_UNIX KV store (ds-server + ds-cli + libdatastore_client.a)
-    ├── inc/data_store/        public client headers (POSIX-clean)
-    ├── src/                   server + client + cli + proto
-    ├── test/                  39 tests (proto framing, schema, persistence, watch)
-    ├── schemas/iot.lua        canonical iot.* schema (installed to /etc/iot/ds-schemas/)
-    └── docs/
-        ├── design.md          design + history
-        ├── protocol.md        EMP wire spec + opcodes + ds-cli examples
-        ├── client_api.md      libdatastore_client integration guide
-        └── tdd.md             D1–D10 phase plan + closures
-
-packaging/                     L11 deploy artefacts
-├── systemd/                   iot-{ds,lwm2m-client,lwm2m-server}.service + iot.conf (tmpfiles.d)
-├── etc-iot/                   lwm2m-{client,server}.env templates
-├── Containerfile              multi-stage OCI runtime build (~119 MB)
-├── iot-entrypoint.sh          IOT_ROLE dispatcher
-└── README.md                  packaging internals + size budget
-
-yocto/                         L17 Yocto / OpenEmbedded layer
-├── build.sh                   host-entry build script (podman/docker)
-├── Containerfile              Yocto build container image
-├── kas-iot.yml                kas configuration
-└── meta-iot/                  meta-iot Yocto layer
-
-docker/
-├── Dockerfile                 dev build image (naushada/iot:latest)
-└── docker-compose.leshan.yml  Leshan interop harness
-
-log/
-├── L9/                        pcap captures + interop run scripts
-├── L10/                       data-store phase closure + smokes
-├── L11/                       packaging phase plan + e2e smoke
-├── L12/                       openvpn-client WAN-gate smokes
-├── L13/                       net-router lifecycle smokes
-├── L14/                       full-stack compose smokes
-├── L15/                       wifi-client smokes
-├── L16/                       services.* enable plane plan + smokes
-├── L17a/                      dependency graph plan + smokes
-├── L17b/                      ephemeral disable plan
-├── L17c/                      per-key ACL plan
-└── L17d/                      rate-limit + chaos harness
-
-DEPLOY.md                      top-level deploy walkthrough (container + bare metal)
+├── data-store/      AF_UNIX KV store (ds-server, ds-cli, client library)
+├── http-server/     iot-httpd: REST API, auth, device-UI proxy
+├── server/          cloud side: LwM2M, VPN, DNAT, relay
+├── net/ openvpn/ wan/                  networking daemons
+└── sensors/ vehicle/ mqtt/ ddns/ smsctl/ containers/ bcm2837/
+iot-ui/              device web UI
+esp32/               ESP32-S3 port (core/, web/, hal/, ports/, docs/)
+yocto/               meta-iot layer and image build
+packaging/           systemd units, env templates, runtime container
+docker/              dev build image, Leshan interop harness
+log/                 per-phase notes, captures and smoke scripts
+DEPLOY.md            deploy walkthrough
 ```
 
 ## Decisions (D1–D6)
@@ -383,6 +395,16 @@ These are binding; the docs and code reference them by ID.
 Full rationale: [`apps/docs/lwm2m-rdd.md`](apps/docs/lwm2m-rdd.md#11-decisions-log).
 
 ## Known follow-ups
+
+Open work is tracked in
+[GitHub issues](https://github.com/naushada/iot/issues). The main ones:
+
+- A cloud update command lost on the way is not resent (#643); CoAP CON
+  messages are to be resent and operations queued until acknowledged (#636).
+- Keeping settings safe across ESP32 firmware updates and rollbacks (#653).
+- Updates over slow links such as NB-IoT (#647).
+- Replacing the VPN with the relay for the device UI, and moving cloud
+  configuration and telemetry to a database (#641).
 
 L10 / L11 leftovers (data-store + packaging):
 
