@@ -8,6 +8,11 @@ name: Build ESP32-S3 firmware
 #   - every run -> a GitHub Actions artifact
 #   - on a `v*` tag -> a GitHub Release asset
 #
+# An issue labelled `firmware-build` also starts it, on main
+# (esp32/scripts/request-build.sh). The result is posted on the issue, which is
+# then closed. Only people with access to the repository can add a label, so
+# opening an issue is not enough.
+#
 # No Wi-Fi network or password is built in: a new board starts its own access
 # point. No secrets are needed.
 
@@ -15,13 +20,17 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+  issues:
+    types: [labeled]
 
 jobs:
   firmware:
+    if: github.event_name != 'issues' || github.event.label.name == 'firmware-build'
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     permissions:
       contents: write   # to attach the package to the release
+      issues: write     # to answer a build request
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,6 +57,7 @@ jobs:
           ls -l dist/
 
       - name: Upload build artifact
+        id: upload
         uses: actions/upload-artifact@v4
         with:
           name: iot-esp32s3
@@ -60,3 +70,22 @@ jobs:
           files: |
             dist/iot-esp32s3-*.tar
             dist/iot-esp32s3-*.tar.sha256
+
+      # Nothing the issue's author typed reaches the shell.
+      - name: Answer the build request
+        if: always() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          RESULT: ${{ job.status }}
+          PACKAGE: ${{ steps.upload.outputs.artifact-url }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$RESULT" = success ]; then
+            name=$(cd dist && ls iot-esp32s3-*.tar)
+            gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" \
+              --comment "Built \`$name\`: [download]($PACKAGE) ([run]($RUN))."
+          else
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" \
+              --body "The firmware build ended as $RESULT: [run]($RUN)."
+          fi
