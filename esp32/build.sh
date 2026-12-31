@@ -4,7 +4,8 @@
 # esp32/build.sh format  apply clang-format to the sources in place
 # esp32/build.sh esp32 [chip]   firmware for esp32 (DevKit, default) or esp32s3,
 #                               into dist/<chip>/ (docs/12-m3-bringup.md)
-# Podman if present, else Docker. Nothing is compiled on the host.
+# Podman if present, else Docker; CONTAINER_ENGINE=docker|podman picks one.
+# Nothing is compiled on the host.
 set -eu
 cd "$(dirname "$0")/.."
 case "${1:-}" in
@@ -12,7 +13,8 @@ case "${1:-}" in
     esp32) ;;
     *) echo "usage: esp32/build.sh linux|lint|format|esp32" >&2; exit 2 ;;
 esac
-if command -v podman >/dev/null 2>&1; then CE=podman
+if [ -n "${CONTAINER_ENGINE:-}" ]; then CE=$CONTAINER_ENGINE
+elif command -v podman >/dev/null 2>&1; then CE=podman
 elif command -v docker >/dev/null 2>&1; then CE=docker
 else echo "need podman or docker" >&2; exit 1; fi
 

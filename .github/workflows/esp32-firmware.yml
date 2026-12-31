@@ -47,6 +47,9 @@ jobs:
         run: echo "$((1000 + GITHUB_RUN_NUMBER - 1))" > esp32/.build-number
 
       - name: Build
+        env:
+          # The runner's Podman cannot unpack archives in a build; Docker can.
+          CONTAINER_ENGINE: docker
         run: esp32/build.sh esp32 esp32s3
 
       - name: Collect the package
