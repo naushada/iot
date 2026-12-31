@@ -337,12 +337,9 @@ return {
     -- Device UI hosts (apps/docs/tdd-device-ui-origin-isolation.md), read by
     -- iot-httpd at startup. With a domain, each device's pages are served from
     -- iot-<endpoint>.<domain> and cannot use the operator's console session. Without
-    -- one they are not served, unless shared.origin accepts that risk.
+    -- one they are not served.
     ["cloud.proxy.ui.domain"] = {
         access = "Admin", type = "string", default = "",
-    },
-    ["cloud.proxy.ui.shared.origin"] = {
-        access = "Admin", type = "boolean", default = false,
     },
     -- Zero-touch bootstrap (HKDF tier) — apps/docs/tdd-bs-hkdf-zerotouch.md.
     -- The HKDF master that lets the BS server re-derive any device's BS PSK

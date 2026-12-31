@@ -41,7 +41,7 @@ public:
     /// Returns nullopt ONLY when the IP subnet is exhausted. An exhausted PORT
     /// pool is not an error: the allocation succeeds with `proxy_port == 0`,
     /// meaning "no legacy DNAT forward for this device" — it is still reachable
-    /// over the path-scoped proxy (/dev/<ep>/), which needs no port. A port is
+    /// over the Launch UI proxy, which needs no port. A port is
     /// a 16-bit resource and cannot cover a large fleet; onboarding must not
     /// depend on one. See apps/docs/tdd-cloud-scale-1m-devices.md §C1/P0b.
     std::optional<VpnAllocation> allocate(const std::string& ep);

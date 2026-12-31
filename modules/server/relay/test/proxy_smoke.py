@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Drives /dev/<ep>/ through iot-httpd and iot-relayd, as a browser and a
+"""Drives the device-UI proxy through iot-httpd and iot-relayd, as a browser and a
 board would. Run by proxy_smoke.sh, inside the daemons' network namespace:
     proxy_smoke.py ask             check the switch and open the device
     proxy_smoke.py relay TOKEN     connect as the board and serve pages
-With UI_DOMAIN set, the device has its own host and /dev/<ep>/ hands over to it.
+The device has its own host under UI_DOMAIN; /launch/<ep>/ hands over to it.
 """
 import http.client
 import json
@@ -13,9 +13,7 @@ import sys
 from smoke import check, connect_board, read_frame, send_frame
 
 HTTP = ("127.0.0.1", 8080)
-DOMAIN = os.environ.get("UI_DOMAIN", "")
-# The device's path to its own "/".
-ROOT = "/" if DOMAIN else "/dev/aa/"
+DOMAIN = os.environ["UI_DOMAIN"]
 
 
 def request(method, path, body=None, cookie=None, headers=None, wait=True):
@@ -44,9 +42,7 @@ def login():
 
 def open_device(cookie):
     """What a browser needs to reach the device: the Host and Cookie headers."""
-    if not DOMAIN:
-        return {"Cookie": cookie}
-    status, headers, _ = request("GET", "/dev/aa/", cookie=cookie)
+    status, headers, _ = request("GET", "/launch/aa/", cookie=cookie)
     where = headers.get("Location", "")
     host, _, path = where.partition("://")[2].partition("/")
     check(status == 302 and host.split(":")[0] == "iot-aa." + DOMAIN
@@ -68,14 +64,14 @@ def on_device(method, path, device, wait=True, extra=None, cookie=""):
     send = dict(device, **(extra or {}))
     if cookie:
         send["Cookie"] += "; " + cookie
-    return request(method, ROOT + path, headers=send, wait=wait)
+    return request(method, "/" + path, headers=send, wait=wait)
 
 
 def ask():
     cookie = login()
-    status, headers, _ = request("GET", "/dev/aa/")
+    status, headers, _ = request("GET", "/launch/aa/")
     check(status == 302, "without a session the device is not reachable")
-    status, _, body = request("GET", "/dev/nobody/", cookie=cookie)
+    status, _, body = request("GET", "/launch/nobody/", cookie=cookie)
     check(status == 404, "an unknown device is not found")
 
 
@@ -91,14 +87,14 @@ def ask():
     check(json.loads(body)["devices"][0]["enabled"] is True,
           "the relay is on for a new device")
     switch(False)
-    status, _, _ = request("GET", "/dev/aa/", cookie=cookie)
+    status, _, _ = request("GET", "/launch/aa/", cookie=cookie)
     check(status == 502, "with the relay off there is no route")
     switch(True)
 
     device = open_device(cookie)
     status, headers, body = on_device("GET", "", device)
     check(status == 503 and headers.get("Refresh") == "2"
-          and 'action="%s__relay/cancel"' % ROOT in body,
+          and 'action="/__relay/cancel"' in body,
           "the operator waits, with a way to cancel")
 
     for method, path, payload in (
@@ -108,7 +104,7 @@ def ask():
             ("GET", "/api/v1/db/get?key=cloud.relay.wanted", None),
             ("GET", "/api/v1/db/get?key=cloud.relay.wanted&timeout=1", None),
             ("POST", "/api/v1/db/set", {"pairs": [
-                {"key": "cloud.proxy.ui.shared.origin", "value": True}]})):
+                {"key": "cloud.proxy.ui.domain", "value": "evil.test"}]})):
         status, _, body = request(method, path,
                                   payload and json.dumps(payload), cookie)
         check(status == 403 and "token" not in body,
@@ -136,11 +132,10 @@ def relay(token):
                  b"%d\r\n\r\n%s" % (len(page), page))
     reply = conn.getresponse()
     body = reply.read().decode()
-    check(reply.status == 200 and '<base href="%s">' % ROOT in body,
-          "the board's page arrives, based at the device's path")
-    scoped = "s=1; Path=/" if DOMAIN else "s=1; Path=/dev/aa/; Domain=ui.test"
-    check(reply.getheader("Set-Cookie") == scoped,
-          "the board's cookie is scoped to the device")
+    check(reply.status == 200 and body == page.decode(),
+          "the board's page arrives as it was sent")
+    check(reply.getheader("Set-Cookie") == "s=1; Path=/",
+          "the board's cookie is kept to the device's host")
     check(seen.startswith(b"GET / HTTP/1.1\r\n") and b"other=1" in seen
           and cookie.encode() not in seen and b"x-relay" not in seen.lower()
           and b"__Host-" not in seen,
@@ -149,13 +144,12 @@ def relay(token):
     board.close()
     status, _, _ = on_device("GET", "", device)
     check(status == 503, "after the board drops, the operator waits again")
-    if DOMAIN:
-        status, _, _ = on_device("POST", "__relay/cancel", device, extra={
-            "Origin": "https://d-other." + DOMAIN})
-        check(status == 403, "another device's page cannot act here")
+    status, _, _ = on_device("POST", "__relay/cancel", device, extra={
+        "Origin": "https://d-other." + DOMAIN})
+    check(status == 403, "another device's page cannot act here")
     status, _, body = on_device("POST", "__relay/cancel", device)
     check(status == 200 and "Cancelled." in body
-          and 'href="%s"' % ROOT in body,
+          and 'href="/"' in body,
           "cancelling says so and offers to try again")
 
 

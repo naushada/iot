@@ -7,18 +7,18 @@ the security review in #628. How the proxy works:
 
 ## The problem
 
-Device pages are served from the cloud console's own origin, under
-`/dev/{endpoint}/`. The browser therefore treats a device's script as the
-console's script: a request it makes to `/api/v1/...` carries the operator's
-session cookie. `HttpOnly` hides the cookie's value but does not stop this, and
-the proxy stripping the cookie on the way to the device does not either.
+If device pages were served from the cloud console's own origin, the browser
+would treat a device's script as the console's script: a request it makes to
+`/api/v1/...` would carry the operator's session cookie. `HttpOnly` hides the
+cookie's value but does not stop this, and the proxy stripping the cookie on the
+way to the device does not either.
 
 ```mermaid
 sequenceDiagram
     participant O as Operator (admin)
     participant H as iot-httpd (console origin)
     participant X as Tampered device
-    O->>H: Launch UI, GET /dev/{ep}/
+    O->>H: open the device UI on the console's origin
     H->>X: GET /
     X-->>H: page with a script
     H-->>O: the page, on the console's origin
@@ -27,17 +27,13 @@ sequenceDiagram
     Note over X,H: whoever controls the device can now log in to the cloud
 ```
 
-It applies to the tunnel and the relay alike, and crosses tenants: one tenant's
+This applies to the tunnel and the relay alike, and crosses tenants: one tenant's
 device can act with the rights of a platform operator who opens it.
 
 **Test:** `modules/http-server/test/device_origin/run.sh` runs `ds-server`,
 `iot-httpd`, Caddy and headless Chromium in Podman with a hostile device page.
-With `SHARED=1` (devices on the console's origin, as before the fix) it fails:
-the page creates a platform administrator, which then logs in. With device
-hosts it passes, and the device UI still keeps its login and survives a reload.
-
-Until this is deployed, open the UI only of devices you trust. Doing so while
-logged in with a Viewer account limits what a script can change.
+It passes when the page creates no account, and the device UI keeps its login
+and survives a reload.
 
 ## Why the smaller fixes are not enough
 
@@ -56,7 +52,7 @@ Each device UI gets its own host name under the console's:
 ```mermaid
 flowchart TD
     A["Request reaches iot-httpd"] --> H{"Which Host?"}
-    H -->|console| C{"Path under /dev/{ep}/?"}
+    H -->|console| C{"Path under /launch/{ep}/?"}
     C -->|yes| K["Check session and tenant,<br/>redirect to the device's host<br/>with a one-time code"]
     C -->|no| API["Console UI and API<br/>(Origin checked on changes)"]
     H -->|"{label}.{ui domain}"| S{"Session for this device?"}
@@ -71,7 +67,7 @@ sequenceDiagram
     participant C as iot-httpd, console host
     participant D as iot-httpd, device host
     participant V as Device
-    B->>C: GET /dev/{ep}/ with the console cookie
+    B->>C: GET /launch/{ep}/ with the console cookie
     C->>C: check session and tenant, make a code (30 s, single use)
     C-->>B: 302 to https://{label}.{ui domain}/__session?code=...
     B->>D: GET /__session?code=...
@@ -143,7 +139,7 @@ DNS needs nothing: `x.in-iot.duckdns.org` already resolves to the cloud.
 | `iot-httpd` | route by `Host`; one-time codes and device sessions; `Origin` check; `__Host-` cookie; certificate check for Caddy, not reachable from outside |
 | Data store | `cloud.proxy.ui.domain` |
 | Caddy | a `*.{ui domain}` site with on-demand TLS |
-| Cloud UI | none: Launch UI still opens `/dev/{ep}/` |
+| Cloud UI | Launch UI opens `/launch/{ep}/` |
 | Devices | none: they serve from `/` as they do on the LAN |
 
 ## Settings
@@ -154,7 +150,6 @@ cannot set them.
 | Key | Meaning |
 |---|---|
 | `cloud.proxy.ui.domain` | device hosts are `{label}.` this. Also the argument `ui-domain=` |
-| `cloud.proxy.ui.shared.origin` | without a domain, serve devices on the console's origin and accept the risk |
 
 With a domain set:
 
@@ -164,9 +159,8 @@ With a domain set:
   HTTP, such as `http://<ip>:8080`, no longer works.
 - Everyone signs in again once, because the cookie's name changes.
 
-Without a domain and without `shared.origin`, **Launch UI is refused**. That
-includes every cloud as it is configured today, so set one of them when
-upgrading.
+Without a domain, **Launch UI is refused**: there is no other way to serve a
+device UI.
 
 ## Deploying
 
@@ -216,4 +210,4 @@ are. A wildcard certificate removes the limit.
 |---|---|
 | Certificates | on demand, so the shared `caddy:2` image is unchanged |
 | Host names | readable, `iot-{endpoint}` |
-| A cloud with no domain name | Launch UI refused unless `shared.origin` accepts the risk |
+| A cloud with no domain name | Launch UI refused |

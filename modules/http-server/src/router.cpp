@@ -234,7 +234,7 @@ HttpResponse Router::route_console(const HttpParser::Request& req) const {
         }
     }
 
-    // ── Per-device UI reverse proxy (/dev/<ep>/...) ────────────
+    // ── Per-device UI reverse proxy (/launch/<ep>) ────────────
     // Prefix-matched, all methods, after exact routes and before static.
     if (m_proxy_fn && !m_proxy_prefix.empty() &&
         req.path.rfind(m_proxy_prefix, 0) == 0) {

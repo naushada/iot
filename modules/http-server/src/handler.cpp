@@ -315,8 +315,7 @@ void install_handlers(Router& router,
                     // Live relay tokens, and who may serve device pages: the latter
                     // is set on the server itself, not from the web.
                     if (p.first == relay::kWantedKey ||
-                        p.first == origin::kDomainKey ||
-                        p.first == origin::kSharedKey) {
+                        p.first == origin::kDomainKey) {
                         r.status = 403;
                         r.body = R"({"ok":false,"err":"forbidden key"})";
                         return r;

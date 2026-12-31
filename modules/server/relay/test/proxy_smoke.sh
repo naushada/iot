@@ -1,18 +1,13 @@
 #!/bin/sh
-# Smoke test of /dev/<ep>/ through iot-httpd and iot-relayd, once with device
-# hosts and once on the console's own origin. From the repo root:
+# Smoke test of the device-UI proxy through iot-httpd and iot-relayd. From the
+# repo root:
 #   podman build -t localhost/iot-cloud:relayd -f apps/cloud/Dockerfile .
 #   sh modules/server/relay/test/proxy_smoke.sh localhost/iot-cloud:relayd
 set -eu
 image=$1
 engine=${ENGINE:-podman}
 name=relay-proxy-smoke-$$
-if [ -z "${UI_DOMAIN+x}" ]; then
-  UI_DOMAIN=ui.test ENGINE="$engine" "$0" "$image"
-  UI_DOMAIN= ENGINE="$engine" "$0" "$image"
-  exit 0
-fi
-echo "--- device UIs under '${UI_DOMAIN:-the console origin}'"
+UI_DOMAIN=ui.test
 here=$(cd "$(dirname "$0")" && pwd)
 
 # iot-httpd reads cloud.proxy.ui.* when it starts, and runs as in the cloud.
@@ -23,11 +18,7 @@ here=$(cd "$(dirname "$0")" && pwd)
     ds-socket-group=cloud-svc &
   sleep 2
   ds="ds-cli --socket=/var/run/iot/data_store.sock"
-  if [ -n "$UI_DOMAIN" ]; then
-    $ds set cloud.proxy.ui.domain "$UI_DOMAIN"
-  else
-    $ds set cloud.proxy.ui.shared.origin true
-  fi
+  $ds set cloud.proxy.ui.domain "$UI_DOMAIN"
   $ds set iot.dev.mode false
   $ds set cloud.dev.mode false
   setpriv --reuid=cloud-svc --regid=cloud-svc --clear-groups \

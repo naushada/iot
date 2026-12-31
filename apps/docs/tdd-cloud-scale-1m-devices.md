@@ -3,8 +3,8 @@
 Status: **PROPOSAL — not started** · Target: cloud (`iot-cloudd`, `iot-httpd`,
 `iot-ds`, OpenVPN) · Author: 2026-07-12
 
-Companion to `tdd-device-ui-path-proxy.md` (which already replaces the per-device
-port with a path-scoped proxy) and `tdd-multi-tenant-cloud.md` (per-tenant
+Companion to `device-ui-proxy.md` (Launch UI already replaces the per-device
+port) and `tdd-multi-tenant-cloud.md` (per-tenant
 subnets). This doc is about the ceilings those two leave standing.
 
 ---
@@ -64,9 +64,9 @@ cannot exceed ~55k devices at any budget, on any hardware, forever. 1M is 18×
 past the physical ceiling.
 
 **This model cannot be scaled. It must be deleted.** The good news is that its
-replacement already exists and ships: the path-scoped proxy (`/dev/<ep>/...` →
+replacement already exists and ships: the Launch UI proxy (`cloud host` →
 `handler_proxy.cpp` → `dev_tun_ip:8080`) is *endpoint-addressed* and consumes
-**zero** ports. `tdd-device-ui-path-proxy.md` already declares the DNAT path a
+**zero** ports. The DNAT path is already declared a
 one-release transition fallback. Finishing that removal is P0 here.
 
 ### C2 — VPN tunnel IP pool: caps at 254 (TUNABLE, then STRUCTURAL)
@@ -136,7 +136,7 @@ not request rate.
 
 ## 3. What already scales (do not touch)
 
-- **The path-scoped proxy's addressing model.** `/dev/<ep>/` is endpoint-keyed
+- **The Launch UI proxy's addressing model.** A device's host is endpoint-keyed
   and portless. It is the right shape; only its `cloud.endpoints` lookup (C4) is
   wrong.
 - **Its authorization posture.** `handler_proxy.cpp:179-185` gates on the cloud
@@ -170,7 +170,7 @@ Flow:
    session, token `<T>`"*.
 3. Device dials **outbound** to a relay tier and presents `<T>`.
 4. The relay binds that session to the operator's session; `handler_proxy.cpp`
-   routes `/dev/<ep>/...` to the bound relay session instead of to a tunnel IP.
+   routes the device's host to the bound relay session instead of to a tunnel IP.
 5. Idle timeout → session torn down; the device holds nothing.
 
 What this deletes outright: the tunnel-IP pool (C2), the proxy-port pool (C1),
@@ -195,7 +195,7 @@ reverse-connect design is later revised.
 | P0c | Widen the `cloud.vpn.subnet` **default** /24 → /16 | ✅ `cloud.lua` |
 
 P0b removes the 51-device onboarding cliff: devices past the pool lose only their
-DNAT fallback, and the path proxy — the gated path — carries them anyway. P0 gets
+DNAT fallback, and Launch UI — the gated path — carries them anyway. P0 gets
 the deployment to ~65k devices honestly (the /16 host count).
 
 **Two things found while implementing P0**, both fixed in the same change:
@@ -235,10 +235,9 @@ on the reverse-connect decision.
 
 ### P2 — Retire the per-device port + DNAT entirely (C1)
 
-Finish what `tdd-device-ui-path-proxy.md` §"phase-2 follow-up" already scheduled:
-delete `modules/server/dnat/`, the `cloud.vpn.proxy.port.*` keys, the
+Delete `modules/server/dnat/`, the `cloud.vpn.proxy.port.*` keys, the
 `cloud.vpn.port.next` counter, `proxy_port` from `EndpointInfo`, and the compose
-published range. The path proxy becomes the only route to a device UI.
+published range. Launch UI becomes the only route to a device UI.
 
 ### P3 — Reverse connect (C3, C2)
 
@@ -267,8 +266,7 @@ Independently of scale, this is worth fixing now:
 No `127.0.0.1:` bind → the range is published on **all interfaces**. Every
 provisioned device's UI login page is therefore directly reachable from the
 internet at `<cloud-public-ip>:1000N`, and that route **bypasses the cloud
-operator session gate** that `handler_proxy.cpp:179-185` enforces on the
-`/dev/<ep>/` path. The device's own auth is the only barrier left.
+operator session gate** that `handler_proxy.cpp` enforces on Launch UI. The device's own auth is the only barrier left.
 
 P0a (loopback bind) closes it; P2 (delete the range) closes it permanently.
 
@@ -285,11 +283,11 @@ P0a (loopback bind) closes it; P2 (delete the range) closes it permanently.
   read `cloud.endpoints`.
 - **Load** — extend `tdd-cloud-load-benchmark.md`: provision 100k synthetic
   endpoints; assert (a) provision latency is flat vs. endpoint count, (b) a
-  `/dev/<ep>/` request's server-side resolve time is flat, (c) one endpoint state
+  Launch UI request's server-side resolve time is flat, (c) one endpoint state
   flip does not push an O(N) payload to watchers. These three assertions are
   exactly the C4 regression guards.
 - **E2E** — device #52 onboards (BS → DM → registered) on a default port pool,
-  and its UI is reachable via `/dev/<ep>/` with no DNAT rule installed.
+  and its UI is reachable via Launch UI with no DNAT rule installed.
 
 ---
 

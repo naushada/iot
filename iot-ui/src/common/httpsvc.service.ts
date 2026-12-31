@@ -12,16 +12,11 @@ import {
   UserListResponse, UserCreateRequest, UserMutateResponse
 } from './app-globals';
 
-// Base-relative API root. Empty when served at "/" (direct device access) so
-// calls hit /api/v1/*. When the device UI is reverse-proxied through the cloud
-// at /dev/<ep>/ (the proxy rewrites <base href> to that path), this derives
-// "/dev/<ep>" from the document base so calls go to /dev/<ep>/api/v1/* and the
-// cloud proxy strips the prefix back to /api/v1/* on the device.
-// See apps/docs/tdd-device-ui-path-proxy.md. Every call to the device must
-// start with this.
+// API root: empty, so calls go to /api/v1/* on the host that served the page,
+// whether that is the device itself or its host name in the cloud. Every call
+// to the device must start with this.
 export function apiBase(): string {
-  return environment.apiUrl ||
-    new URL(document.baseURI).pathname.replace(/\/+$/, '');
+  return environment.apiUrl || '';
 }
 
 @Injectable({ providedIn: 'root' })

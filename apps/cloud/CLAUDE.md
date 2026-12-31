@@ -286,13 +286,13 @@ the lwm2m binary finds the schema and provisioning data it expects.
 Each registered device runs its own web UI behind NAT, reachable from the
 operator only through the tunnel. The cloud exposes it via a per-device DNAT.
 
-**Operator access is the path proxy, NOT the port.** The Endpoints page
-**Launch UI** link is `/dev/<endpoint>/` — same-origin, reverse-proxied by
-iot-httpd over the tun (`handler_proxy.cpp`, `apps/docs/tdd-device-ui-path-proxy.md`).
-It is session-gated and needs **no published port**, so it is the route that
-scales. The per-device port + DNAT below is the **legacy** path, kept for one
-transition release and scheduled for deletion
-(`apps/docs/tdd-cloud-scale-1m-devices.md` §C1/P2).
+**Operator access is Launch UI, NOT the port.** The Endpoints page **Launch
+UI** link is `/launch/<endpoint>/`, which hands the operator to the device's own
+host name, proxied by iot-httpd over the tun or the relay
+(`handler_proxy.cpp`, `apps/docs/device-ui-proxy.md`). It is session-gated and
+needs **no published port**, so it is the route that scales. The per-device
+port + DNAT below is the **legacy** path, kept for one transition release and
+scheduled for deletion (`apps/docs/tdd-cloud-scale-1m-devices.md` §C1/P2).
 
 **Per-device mapping.** When a device registers it is assigned a VPN virtual
 IP (`tun_ip`, e.g. `10.9.0.x`) and — **if one is free** — a proxy port
@@ -303,13 +303,13 @@ ds JSON.
 > tiny (51 by default) and a TCP port is a 16-bit resource, so it can never
 > cover a fleet. An exhausted port pool therefore **does not fail provisioning**
 > — the device gets `proxy_port = 0`, no DNAT rule is emitted for it, and it is
-> reached over the path proxy like every other device. (It used to return
+> reached through Launch UI like every other device. (It used to return
 > `nullopt` from `VpnRegistry::allocate` → `BootstrapProvisioner::provision`,
 > so device #52 got no tunnel IP and no BS PSK and could not onboard at all.)
 
 > **The published range is bound to `127.0.0.1`.** On `0.0.0.0` it put every
 > device's UI *login page* on the cloud's public IP, bypassing the operator-session
-> gate that iot-httpd enforces on `/dev/<ep>/`. Loopback keeps the DNAT usable
+> gate that iot-httpd enforces on Launch UI. Loopback keeps the DNAT usable
 > from the cloud host itself while taking it off the internet.
 
 **nftables DNAT (`modules/server/dnat`).** `iot-cloudd` installs a per-device

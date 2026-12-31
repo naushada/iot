@@ -7,7 +7,7 @@ substrate as the rest of the UI — the **data-store** as the message bus and
 cloud reverse-proxy (`modules/http-server/src/handler_proxy.cpp`) is
 **store-and-forward** (one request → one full response, `Connection: close`) and
 **cannot carry WebSocket or SSE**. Everything here is plain request/response so it
-survives the proxy hop from `console.<cloud>/dev/<endpoint>/…` to the device.
+survives the proxy hop from the device's host in the cloud to the device.
 
 ---
 
@@ -206,7 +206,7 @@ only when `http.shell.enabled` (via `ds.observe`) **and** the session is Admin.
 
 ### 2d. Why long-poll, not WebSocket
 
-`handler_proxy.cpp` is a **store-and-forward** reverse proxy: each `/dev/<endpoint>/…`
+`handler_proxy.cpp` is a **store-and-forward** reverse proxy: each
 request opens a fresh upstream TCP socket to the device's tunnel IP, forwards with
 `Connection: close`, and reads the full response to EOF — **no streaming/upgrade
 path**, so WebSocket/SSE can't traverse it. Its recv timeout is **75 s** ("> the

@@ -111,14 +111,9 @@ http_server::origin::Config read_ui_origin(data_store::Client& ds,
     c.tls = tls;
     std::string domain = domain_arg;
     std::vector<data_store::Client::GetResult> got;
-    if (ds.get({origin::kDomainKey, origin::kSharedKey}, got).ok) {
-        for (const auto& g : got) {
-            if (!g.has_value) continue;
-            if (g.key == origin::kDomainKey && domain.empty()) {
-                if (auto s = data_store::to_string(g.value)) domain = *s;
-            } else if (g.key == origin::kSharedKey) {
-                if (auto b = data_store::to_bool(g.value)) c.shared_allowed = *b;
-            }
+    if (ds.get({origin::kDomainKey}, got).ok) {
+        if (domain.empty() && !got.empty() && got[0].has_value) {
+            if (auto s = data_store::to_string(got[0].value)) domain = *s;
         }
     }
     c.domain = origin::HostName(domain);
@@ -362,8 +357,8 @@ int main(int argc, char** argv) {
                      << ",\"endpoints\":" << *sv << "}\n";
         }, &wh_telem);
 
-    // Per-device UI reverse proxy at /dev/<ep>/ (cloud-only effect; on a device
-    // there is no cloud.endpoints so any /dev/ hit just 502s).
+    // Per-device UI reverse proxy (cloud-only effect; on a device
+    // there is no domain, so /launch/ only refuses).
     http_server::install_proxy_handler(router, &ds, &auth_store, ui_origin);
     // Device-ui Terminal: /api/v1/shell/* (Admin + http.shell.enabled gated).
     http_server::install_shell_handlers(router, &ds, &auth_store, &shell_mgr);

@@ -7,14 +7,14 @@ rejected VPN option: [20](20-remote-ui-access.md). ESP32-S3 only.
 ## Flow
 
 ```
-browser -> iot-httpd /dev/<ep>/ -> iot-relayd <-- WebSocket over TLS -- board
+browser -> iot-httpd (device host) -> iot-relayd <-- WebSocket over TLS -- board
                                       |
                               ds: cloud.relay.wanted
                                       |
                               DM server -- Execute /33001/0/0 (DTLS) --> board
 ```
 
-1. `/dev/<ep>/` for a relay device goes to `iot-relayd` instead of a tunnel IP.
+1. A request on the host of a relay device goes to `iot-relayd` instead of a tunnel IP.
 2. With no board connected, relayd adds `{endpoint, token, expires}` to
    `cloud.relay.wanted` and answers a "waiting for device" page that reloads.
    Only `iot-relayd` writes this key: the board writes nothing to the data store.
@@ -47,9 +47,11 @@ in-iot.duckdns.org {
 }
 ```
 
-With `cloud.proxy.ui.domain` set, `/dev/<ep>/` below only redirects: the pages
-are served on the device's own host name, and Caddy needs a block for those
-hosts. See [how the proxy works](../../apps/docs/device-ui-proxy.md).
+Device hosts need a second block: see
+[the deployment steps](../../apps/docs/tdd-device-ui-origin-isolation.md).
+
+The device's host name, its certificate and the Caddy block it needs are in
+[how the proxy works](../../apps/docs/device-ui-proxy.md).
 
 ## Components
 
@@ -60,7 +62,7 @@ flowchart LR
     B["Operator's browser"]
     subgraph cloud["Cloud"]
         C["Caddy :443"]
-        H["iot-httpd<br/>login, /dev/{ep}/ proxy"]
+        H["iot-httpd<br/>login, device-host proxy"]
         R["iot-relayd (new)<br/>queue, tokens, framing"]
         S["DM server (lwm2m-dm)"]
         D[("data store")]
@@ -71,8 +73,8 @@ flowchart LR
         W["Web server handlers<br/>API and UI files"]
     end
 
-    B -- "HTTPS /dev/{ep}/" --> C
-    C -- "/dev/*" --> H
+    B -- "HTTPS, device host" --> C
+    C -- "device hosts" --> H
     C -- "/relay/*" --> R
     H -- "HTTP, inside the cloud" --> R
     R -. "cloud.relay.wanted" .-> D
@@ -101,7 +103,7 @@ sequenceDiagram
     participant W as Board web handlers
 
     Note over L,D: Already registered, updates every 60 s
-    O->>H: GET /dev/{ep}/ with session cookie
+    O->>H: GET / on the device host, with its session cookie
     H->>H: check session and tenant
     H->>R: pass the request on
     R->>S: write {endpoint, token, expires} to cloud.relay.wanted
@@ -123,7 +125,7 @@ sequenceDiagram
     W-->>T: response
     T-->>R: frame [id 1, HTTP response]
     R-->>H: response
-    H-->>O: page, with paths rewritten to /dev/{ep}/
+    H-->>O: page
 
     Note over R,T: A held long-poll does not block other ids
     Note over R,T: 5 minutes without a browser request
@@ -135,7 +137,7 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
-    Idle --> Waiting: operator opens /dev/{ep}/
+    Idle --> Waiting: operator opens the device
     Waiting --> Open: board connects with a valid token
     Waiting --> Idle: 5 minutes pass, or the operator cancels
     Open --> Idle: 5 minutes without a request

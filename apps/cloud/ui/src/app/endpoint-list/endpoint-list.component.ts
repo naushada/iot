@@ -124,10 +124,9 @@ interface EpCred {
           </clr-dg-cell>
           <clr-dg-cell>
             <!-- Launch UI only when the device's VPN tunnel is up (dev_tun_ip).
-                 Same-origin path-scoped reverse proxy: iot-httpd proxies
-                 /dev/<ep>/ over the tun to the device UI (one HTTPS origin,
-                 per-device cookie isolation). Requires iot-httpd to share
-                 iot-cloudd's netns — see apps/docs/tdd-device-ui-path-proxy.md. -->
+                 iot-httpd hands the operator over to the device's own host
+                 and proxies it from there. Requires iot-httpd to share
+                 iot-cloudd's netns — see apps/docs/device-ui-proxy.md. -->
             <!-- Device-UI reachability follows the VPN tunnel only (dev_tun_ip +
                  proxy), NOT LwM2M registration: the reverse proxy works whenever
                  the tunnel is up, even if the device's LwM2M registration has
@@ -163,7 +162,7 @@ interface EpCred {
                  iot-cloudd (cloud:<proxy_port> → <tun_ip>:<ui_port> over tun0).
                  proxy_port 0 == the port pool was exhausted at provision time.
                  That is NOT an error and never blocks onboarding — the device is
-                 reached over the path proxy (Launch UI, /dev/<ep>/) like every
+                 reached through Launch UI like every
                  other one. The port+DNAT path is legacy and loopback-bound; see
                  apps/docs/tdd-cloud-scale-1m-devices.md. -->
             <dl class="cred-list" style="margin-bottom:16px;">
@@ -253,10 +252,10 @@ export class EndpointListComponent implements OnInit, OnDestroy {
   /// operator is PINNED to their own tenant (can't provision elsewhere).
   get isOperator(): boolean { return this.session.isPlatformOperator; }
 
-  /** Same-origin path-scoped device-UI URL (reverse-proxied by iot-httpd over
-   *  the VPN tun). The endpoint is URL-encoded so urn:dev:* names are path-safe.
-   *  See apps/docs/tdd-device-ui-path-proxy.md. */
-  launchUrl(ep: string): string { return '/dev/' + encodeURIComponent(ep) + '/'; }
+  /** Launch UI: iot-httpd hands the operator to the device's own host, reached
+   *  over the VPN tun or the relay. The endpoint is URL-encoded for the path.
+   *  See apps/docs/device-ui-proxy.md. */
+  launchUrl(ep: string): string { return '/launch/' + encodeURIComponent(ep) + '/'; }
 
   /** First host of a CIDR subnet ("10.9.0.0/24" → "10.9.0.1") = the OpenVPN
    *  server's tun IP under `topology subnet`. */
