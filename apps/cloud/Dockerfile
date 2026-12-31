@@ -143,7 +143,10 @@ RUN apt-get -o Acquire::Check-Date=false update && \
 # account.
 RUN groupadd --system cloud-svc && \
     useradd --system --no-create-home --shell /usr/sbin/nologin \
-            --gid cloud-svc cloud-svc
+            --gid cloud-svc cloud-svc && \
+    groupadd --system cloud-web && \
+    useradd --system --no-create-home --shell /usr/sbin/nologin \
+            --gid cloud-web --groups cloud-svc cloud-web
 
 # ACE shared libraries
 COPY --from=builder /usr/local/ACE_TAO-7.0.0/lib/libACE.so* /usr/local/lib/
