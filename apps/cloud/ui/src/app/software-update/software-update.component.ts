@@ -158,7 +158,9 @@ interface UpdStatus { serial: string; state: number; result: number; version: st
               <div class="pbar"><span [style.width.%]="progressPct(s)"
                 [class.err]="s.result>=5"></span></div>
               <span class="pbar-pct">{{ progressPct(s) }}%</span>
-              <div class="hint" *ngIf="s.state===1 && s.total">{{ kb(s.received) }} of {{ kb(s.total) }} KB</div>
+              <div class="hint" *ngIf="s.state===1 && s.total && !finishing(s)">{{ kb(s.received) }} of {{ kb(s.total) }} KB</div>
+              <div class="hint" *ngIf="finishing(s)==='flashing'">Flashing…</div>
+              <div class="hint" *ngIf="finishing(s)==='restarting'">Downloaded and checked. Restarting…</div>
               </ng-container>
             </clr-dg-cell>
             <clr-dg-cell>
@@ -319,6 +321,7 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
   phaseLabel(s: UpdStatus): string {
     if (s.result === 1) return 'done';
     if (s.result >= 5) return 'failed';
+    if (this.finishing(s)) return this.finishing(s);
     return this.stateLabel(s.state);
   }
   phaseState(s: UpdStatus): string {
@@ -338,6 +341,17 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
   }
   kb(bytes?: number): number { return Math.round((bytes || 0) / 1024); }
 
+  // The end of an update, or '' before it. 'flashing': all but the last bytes
+  // have arrived, and the device is writing and checking them. 'restarting':
+  // it has the whole package. Its last reports are often lost, so either can
+  // stand until it registers with the new version.
+  finishing(s: UpdStatus): '' | 'flashing' | 'restarting' {
+    if (s.result !== 0 || s.state !== 1 || !s.total) return '';
+    const received = s.received || 0;
+    if (received >= s.total) return 'restarting';
+    return received >= 0.99 * s.total ? 'flashing' : '';
+  }
+
   // A device that notifies its download (ESP32, /5/0/27) gives a real figure.
   // For the others progress is PHASE-based: the coarse Object-5 state.
   // 100% once the device reports success or its installed version matches the
@@ -345,7 +359,7 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
   // Why an unfinished job is not moving, or '' when it is: not yet at the
   // device, or at a device that has since gone quiet.
   waiting(s: UpdStatus): string {
-    if (s.result !== 0) return '';
+    if (s.result !== 0 || this.finishing(s)) return '';  // it restarts here
     if (s.delivered === false) return 'queued';
     const ep = this.endpoints.find(e => e.endpoint === s.serial);
     return ep && !ep.registered ? 'waiting for device' : '';
