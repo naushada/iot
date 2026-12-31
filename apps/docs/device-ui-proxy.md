@@ -141,6 +141,103 @@ sequenceDiagram
 the board from the queue. Only the proxy may set the `X-Relay-*` headers: it
 removes any the browser sends.
 
+## What relayd does, and what it does not
+
+`iot-relayd` carries requests to a board that has no VPN tunnel. It has no part
+in names or certificates: a device's host name works the same over the tunnel.
+
+| Part | Does |
+|---|---|
+| Caddy | ends TLS for the console and every device host, gets and renews certificates |
+| `iot-httpd` | sessions, tenant check, choosing the route, `/internal/tls-ask` |
+| `iot-relayd` | holds the board's WebSocket, queues and matches requests, issues one-time tokens |
+| DM server | tells the board to connect (LwM2M Execute with the token) |
+| Board | connects out to Caddy, checking its certificate against the public CA list, and answers requests |
+
+`iot-relayd` speaks plain HTTP inside the cloud: port 8081 for boards (reached
+only through Caddy) and 8082 on loopback for `iot-httpd`. The relay is therefore
+**not end to end**: Caddy and the cloud services see what passes between the
+browser and the board, including the board's login.
+
+## Certificates
+
+Three different credentials are involved.
+
+| Used for | Credential | Made by | Private key is on |
+|---|---|---|---|
+| Browser to `{label}.{ui domain}` | Let's Encrypt certificate, CN and SAN are that one host | Caddy | the cloud server |
+| Browser to the board on the local network, HTTPS | self-signed certificate ([16](../../esp32/docs/16-https.md)) | the board | the board |
+| Board to bootstrap and DM (DTLS) | pre-shared key, no certificate | provisioning | board and cloud |
+
+A board needs nothing for the first: no certificate is sent to it, and it makes
+none. The relay connection uses the console's certificate, not the device
+host's.
+
+### The first time a device is opened
+
+Caddy has no certificate for a new host name. It asks `iot-httpd` whether it
+should get one, so that a stranger cannot make it request certificates for any
+name under the domain.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant C as Caddy
+    participant H as iot-httpd
+    participant L as Let's Encrypt
+    B->>C: TLS hello for iot-{ep}.{ui domain}
+    C->>H: GET /internal/tls-ask?domain=...
+    H->>H: a device host of a device in cloud.endpoints?
+    alt no
+        H-->>C: 404
+        C-->>B: handshake fails
+    else yes
+        H-->>C: 200
+        C->>L: order a certificate for that host
+        L->>C: challenge: prove you answer for the host
+        C-->>L: answer
+        L-->>C: certificate
+        C-->>B: handshake completes
+    end
+```
+
+Later visits use the stored certificate; Caddy renews it before it expires.
+`/internal/tls-ask` answers 404 to anything Caddy forwarded from outside.
+
+- **Public:** every certificate is listed in public certificate transparency
+  logs, so a device's endpoint name (its serial) can be read by anyone. A
+  certificate does not give access to the device.
+- **Limit:** Let's Encrypt issues 50 new certificates in 7 days for one
+  registered domain. A wildcard certificate, which needs DNS validation, removes
+  the limit.
+- **DNS:** every name under the domain must resolve to the cloud. DuckDNS does
+  this for subdomains; another DNS provider needs a wildcard record.
+
+## Checking a live cloud
+
+Replace the names with yours.
+
+```sh
+# The certificate a device host presents
+echo | openssl s_client -connect iot-SERIAL.DOMAIN:443 \
+    -servername iot-SERIAL.DOMAIN 2>/dev/null |
+    openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+
+# On the server: the setting, the registrations, the board's relay connection
+docker exec iot-ds-server ds-cli --socket=/var/run/iot/data_store.sock \
+    get cloud.proxy.ui.domain
+docker exec iot-ds-server ds-cli --socket=/var/run/iot/data_store.sock \
+    get cloud.lwm2m.registrations
+docker logs iot-relayd --since 10m
+```
+
+| Seen | Likely cause |
+|---|---|
+| Launch UI answers 403 | neither `cloud.proxy.ui.domain` nor the shared origin is set |
+| TLS error on a device host | the name is not a known device, the Caddy block is missing, or the certificate limit is reached (see Caddy's log) |
+| "Waiting for the device to connect" stays | the board is offline or not registered, or `iot.relay.enable` is off, or it still has a default password |
+| Board does not register; `refused ep=` in the DM or bootstrap log | its endpoint name does not belong to the PSK identity it used |
+
 ## Settings
 
 | Key | Meaning |
