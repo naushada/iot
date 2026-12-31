@@ -81,7 +81,11 @@ TEST(CellState, SmsPublished) {
     EXPECT_TRUE(has(kv, "sms.version"));
     EXPECT_FALSE(has(kv, "cell.state"));       // nothing else set
 
-    st.set_sms(m);                             // second message → count bumps
+    st.set_sms(m);                             // same message again → dropped
+    EXPECT_EQ(val(st.to_kv(), "sms.count"), "1");
+
+    m.scts = "2026-07-04T12:00:05";            // another message → count bumps
+    st.set_sms(m);
     EXPECT_EQ(val(st.to_kv(), "sms.count"), "2");
 }
 
