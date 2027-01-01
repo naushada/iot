@@ -173,7 +173,7 @@ import { I18nService } from '../../common/i18n/i18n.service';
     .pbar > span { display: block; height: 100%; background: #0072a3;
       transition: width 0.3s ease; border-radius: 4px; }
     .pbar.indet > span { width: 35%; animation: pbar-slide 1.1s ease-in-out infinite; }
-    .pbar-pct { margin-left: 8px; font-size: 12px; color: #607d8b; vertical-align: middle; }
+    .pbar-pct { margin-inline-start: 8px; font-size: 12px; color: #607d8b; vertical-align: middle; }
     @keyframes pbar-slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
   `]
 })

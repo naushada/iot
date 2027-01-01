@@ -136,7 +136,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
                padding: 8px 12px; border-radius: 4px; font-size: 13px;
                color: #944; background: #fdf3f3; border: 1px solid #f0d0d0; }
     .offline clr-icon { flex: none; }
-    .bars { display: inline-flex; align-items: flex-end; gap: 2px; margin-right: 8px; height: 14px; }
+    .bars { display: inline-flex; align-items: flex-end; gap: 2px; margin-inline-end: 8px; height: 14px; }
     .bar { width: 4px; background: #d0d5dd; border-radius: 1px; }
     .bar:nth-child(1) { height: 4px; }
     .bar:nth-child(2) { height: 6px; }

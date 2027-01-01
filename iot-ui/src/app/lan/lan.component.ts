@@ -38,7 +38,7 @@ import { I18nService } from '../../common/i18n/i18n.service';
       <h4>{{ 'lan.deviceName' | t }}</h4>
       <p class="note">
         {{ 'lan.nameNote' | t }}
-        <strong>http://{{ savedHostname || defaultHostname }}.local/</strong>
+        <strong dir="ltr">http://{{ savedHostname || defaultHostname }}.local/</strong>
       </p>
       <div class="form-grid">
         <clr-input-container>

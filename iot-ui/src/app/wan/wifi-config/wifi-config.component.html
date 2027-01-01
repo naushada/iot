@@ -65,13 +65,13 @@
 
       <clr-dg-footer>
         {{ 'wifi.savedCount' | t: { n: networks.length } }}
-        <button type="button" class="btn btn-sm" *ngIf="isAdmin" (click)="addNetwork()" style="margin-left:12px;">{{ 'wifi.addNetwork' | t }}</button>
+        <button type="button" class="btn btn-sm" *ngIf="isAdmin" (click)="addNetwork()" style="margin-inline-start:12px;">{{ 'wifi.addNetwork' | t }}</button>
       </clr-dg-footer>
     </clr-datagrid>
 
     <div style="margin-top:20px;" *ngIf="isAdmin">
       <button type="submit" class="btn btn-primary" [disabled]="saving">{{ (saving ? 'common.saving' : 'common.save') | t }}</button>
-      <span *ngIf="msg" style="margin-left:12px;" [style.color]="msg==='Saved.'?'#2e7d32':'#c62828'">{{ msg }}</span>
+      <span *ngIf="msg" style="margin-inline-start:12px;" [style.color]="msg==='Saved.'?'#2e7d32':'#c62828'">{{ msg }}</span>
     </div>
   </form>
 </div>

@@ -66,7 +66,7 @@
       <button type="submit" class="btn btn-primary" [disabled]="saving">
         {{ (saving ? 'common.saving' : 'common.save') | t }}
       </button>
-      <span *ngIf="msg" style="margin-left:12px;" [style.color]="msg==='Saved.'?'#2e7d32':'#c62828'">{{ msg }}</span>
+      <span *ngIf="msg" style="margin-inline-start:12px;" [style.color]="msg==='Saved.'?'#2e7d32':'#c62828'">{{ msg }}</span>
     </div>
   </form>
 

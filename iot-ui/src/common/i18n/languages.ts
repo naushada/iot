@@ -9,6 +9,8 @@ export interface Language {
   /** Offered in the chooser. A language that is not can still be previewed
    *  with ?lang=<code>. */
   released: boolean;
+  /** Written right to left: the whole page is mirrored. */
+  rtl?: boolean;
   /** Fetches the text; absent for English, which is built in. */
   load?: () => Promise<Dictionary>;
 }
@@ -19,4 +21,6 @@ export const LANGUAGES: Language[] = [
     load: () => import('./hi').then(m => m.dictionary) },
   { code: 'mr', name: 'मराठी', locale: 'mr-IN-u-nu-latn', released: true,
     load: () => import('./mr').then(m => m.dictionary) },
+  { code: 'ur', name: 'اردو', locale: 'ur-IN-u-nu-latn', released: true, rtl: true,
+    load: () => import('./ur').then(m => m.dictionary) },
 ];

@@ -51,7 +51,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
             <button class="btn btn-sm" [disabled]="s.restarting || s.key==='ds'" (click)="restart(s)">
               {{ s.restarting ? '…' : ('svc.restart' | t) }}
             </button>
-            <span *ngIf="s.msg" style="margin-left:8px;font-size:11px;"
+            <span *ngIf="s.msg" style="margin-inline-start:8px;font-size:11px;"
                   [style.color]="s.restarted?'#66bb6a':'#c62828'">{{ s.msg }}</span>
           </clr-dg-cell>
         </clr-dg-row>
@@ -67,7 +67,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
     .page { padding: 24px; } h3 { font-size: 16px; font-weight: 600; color: #333; margin: 0 0 20px 0; }
     .svc-name { display: block; font-weight: 600; }
     .svc-key { display: block; font-size: 11px; color: #9e9e9e; }
-    .num { text-align: left; font-variant-numeric: tabular-nums; }
+    .num { text-align: start; font-variant-numeric: tabular-nums; }
     .na { color: #9e9e9e; }
     .btn-sm:disabled { opacity: 0.5; cursor: not-allowed; }
     .hint { font-size: 12px; color: #757575; margin-top: 16px; }

@@ -56,6 +56,7 @@ export class I18nService {
       this.dictionary = dictionary;
       this.language = language;
       document.documentElement.lang = language.code;
+      document.documentElement.dir = language.rtl ? 'rtl' : 'ltr';
     }).catch(() => undefined);
   }
 }

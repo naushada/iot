@@ -13,7 +13,7 @@ import { I18nService } from '../../common/i18n/i18n.service';
         <option *ngFor="let l of levels" [value]="l">{{ l }}</option>
       </select>
       <span *ngIf="msg" [style.color]="ok?'#66bb6a':'#c62828'"
-            style="margin-left:10px;font-size:12px;">{{ msg }}</span>
+            style="margin-inline-start:10px;font-size:12px;">{{ msg }}</span>
     </div>
   `,
   styles: [`

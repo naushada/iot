@@ -102,8 +102,8 @@ import { I18nService } from '../../common/i18n/i18n.service';
     .unit { font-size: 3px; }
     ul { list-style: none; margin: 0; padding: 0; }
     li { margin: 4px 0; }
-    .key { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; }
-    .track { display: inline-block; width: 120px; height: 8px; margin-right: 8px;
+    .key { display: inline-block; width: 10px; height: 10px; margin-inline-end: 8px; border-radius: 2px; }
+    .track { display: inline-block; width: 120px; height: 8px; margin-inline-end: 8px;
              background: var(--free); border-radius: 4px; overflow: hidden; }
     .fill { display: block; height: 100%; background: var(--firmware); border-radius: 0 4px 4px 0; }
   `]

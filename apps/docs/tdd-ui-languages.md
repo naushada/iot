@@ -41,8 +41,8 @@ and the `t` pipe look the text up.
 - Keys name the place and meaning (`nav.signOut`), not the English text.
 - `en.ts` defines the keys. Every other file is typed against it.
 - A language that cannot be fetched leaves the UI as it was.
-- The chooser offers English, Hindi and Marathi. Hindi and Marathi were offered
-  before a speaker reviewed them (decided 2027-01-01). A language listed in
+- The chooser offers English, Hindi, Marathi and Urdu. The three translations
+  were offered before a speaker reviewed them (decided 2027-01-01). A language listed in
   `languages.ts` with `released: false` is only previewed with `?lang=<code>`.
 
 ### Choosing
@@ -93,7 +93,8 @@ version.
 | FR-7 | Launch UI passes the chosen language to the device |
 
 Released in two phases (decided 2026-12-31). A language is offered in the chooser
-only when its file is complete; Urdu also when it has been reviewed.
+only when its file is complete. The device UI got Urdu on 2027-01-01, also
+before review; the cloud UI has no languages yet.
 
 | Phase | Ships | Requirements |
 |---|---|---|

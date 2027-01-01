@@ -18,7 +18,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
           {{ (scanning ? 'scan.scanning' : 'scan.now') | t }}
         </button>
         <span *ngIf="scanMsg" [style.color]="scanOk?'#66bb6a':'#c62828'">{{ scanMsg }}</span>
-        <span style="margin-left:auto;font-size:12px;color:#757575;">
+        <span style="margin-inline-start:auto;font-size:12px;color:#757575;">
           {{ status?.ssid ? ('scan.connectedTo' | t: { ssid: status.ssid || '' }) : ('state.disconnected' | t) }}
           <span *ngIf="status?.rssi != null"> &middot; {{ status.rssi }} dBm</span>
         </span>
@@ -50,7 +50,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
   `,
   styles: [`
     .page { padding: 24px; } h3 { font-size: 16px; font-weight: 600; color: #333; }
-    .signal-bars { display: inline-flex; align-items: flex-end; gap: 1px; height: 14px; margin-right: 6px; vertical-align: middle; }
+    .signal-bars { display: inline-flex; align-items: flex-end; gap: 1px; height: 14px; margin-inline-end: 6px; vertical-align: middle; }
     .bar { width: 3px; background: #555; border-radius: 1px; }
     .bar.active { background: #2e7d32; }
     .flags { font-size: 11px; color: #9e9e9e; }

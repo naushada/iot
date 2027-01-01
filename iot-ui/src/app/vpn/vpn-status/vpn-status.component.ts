@@ -37,7 +37,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
   styles: [`
     .page { padding: 24px; }
     h3 { font-size: 16px; font-weight: 600; color: #333; margin: 0 0 20px 0; }
-    .dns-item { display: inline-block; margin-right: 6px; padding: 1px 8px;
+    .dns-item { display: inline-block; margin-inline-end: 6px; padding: 1px 8px;
                 background: #eef2f7; border-radius: 10px; font-size: 12px; }
   `]
 })

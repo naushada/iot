@@ -101,7 +101,7 @@ import { I18nService } from '../../common/i18n/i18n.service';
     .log-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
     .btn-sm { background: #1a5276; border: none; color: #fff; padding: 3px 10px; border-radius: 3px; cursor: pointer; font-size: 11px; }
     .btn-sm:hover { opacity: 0.8; }
-    .auto-refresh { font-size: 12px; color: #9e9e9e; display: flex; align-items: center; gap: 4px; cursor: pointer; margin-left: auto; }
+    .auto-refresh { font-size: 12px; color: #9e9e9e; display: flex; align-items: center; gap: 4px; cursor: pointer; margin-inline-start: auto; }
     .log-textarea {
       flex: 1; width: 100%; background: #0d1117; color: #c9d1d9; border: 1px solid #1a5276;
       border-radius: 4px; padding: 12px; font-family: 'SF Mono', 'Monaco', 'Menlo', monospace;

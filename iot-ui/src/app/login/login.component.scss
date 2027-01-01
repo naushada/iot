@@ -30,7 +30,7 @@
   margin: 0 0 32px 0;
 }
 
-.login-form { text-align: left; }
+.login-form { text-align: start; }
 
 // Clarity sizes each input from its content, and the password box also holds
 // the show/hide button beside the input, so the two came out different widths.
@@ -57,11 +57,11 @@
 
   .clr-input-group > button {
     position: absolute;
-    right: 0;
+    inset-inline-end: 0;
     bottom: 0.1rem;
   }
 
   .clr-input-group input.clr-input {
-    padding-right: 2rem;
+    padding-inline-end: 2rem;
   }
 }

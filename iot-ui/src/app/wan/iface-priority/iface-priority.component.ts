@@ -50,7 +50,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
         <button class="btn btn-primary" *ngIf="isAdmin" (click)="save()" [disabled]="saving">
           {{ (saving ? 'common.saving' : 'common.save') | t }}
         </button>
-        <span *ngIf="msg" style="margin-left:12px;"
+        <span *ngIf="msg" style="margin-inline-start:12px;"
               [style.color]="msg==='Saved.'?'#2e7d32':'#c62828'">{{ msg }}</span>
       </div>
     </div>
