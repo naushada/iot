@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpsvcService } from '../../common/httpsvc.service';
 import { SessionService } from '../../common/session.service';
+import { I18nService } from '../../common/i18n/i18n.service';
 
 @Component({
   selector: 'app-login',
@@ -17,12 +18,13 @@ export class LoginComponent {
   constructor(
     private http: HttpsvcService,
     private session: SessionService,
-    private router: Router
+    private router: Router,
+    private i18n: I18nService
   ) {}
 
   onLogin(): void {
     if (!this.id || !this.password) {
-      this.error = 'ID and password are required';
+      this.error = this.i18n.text('login.missing');
       return;
     }
     this.loggingIn = true;
@@ -34,12 +36,12 @@ export class LoginComponent {
           this.session.setFromLogin(r.access);
           this.router.navigate(['/main']);
         } else {
-          this.error = r.err || 'Login failed';
+          this.error = r.err || this.i18n.text('login.failed');
         }
       },
       error: (err) => {
         this.loggingIn = false;
-        this.error = err?.error?.err || 'Connection failed — is iot-httpd running?';
+        this.error = err?.error?.err || this.i18n.text('login.unreachable');
       }
     });
   }

@@ -54,6 +54,10 @@ import { ShellComponent } from './shell/shell.component';
 import { AdvancedSubmenuComponent } from './advanced/advanced-submenu/advanced-submenu.component';
 import { AdvancedComponent } from './advanced/advanced.component';
 
+import { LanguageSelectComponent } from './common/language-select/language-select.component';
+import { I18nService } from '../common/i18n/i18n.service';
+import { TPipe } from '../common/i18n/t.pipe';
+
 import { SsoAuthInterceptor } from '../common/sso-auth.interceptor';
 import { SessionService, initSession } from '../common/session.service';
 import { DsHintComponent } from '../common/ds-hint.component';
@@ -81,6 +85,7 @@ import { DsDebugDirective } from '../common/ds-debug.directive';
     ShellComponent,
     AdvancedSubmenuComponent, AdvancedComponent,
     DsHintComponent, DsDebugDirective,
+    TPipe, LanguageSelectComponent,
   ],
   imports: [
     BrowserModule,
@@ -95,6 +100,8 @@ import { DsDebugDirective } from '../common/ds-debug.directive';
     { provide: HTTP_INTERCEPTORS, useClass: SsoAuthInterceptor, multi: true },
     { provide: APP_INITIALIZER, useFactory: initSession,
       deps: [SessionService], multi: true },
+    { provide: APP_INITIALIZER, useFactory: (i18n: I18nService) => () => i18n.init(),
+      deps: [I18nService], multi: true },
   ],
   bootstrap: [AppComponent]
 })

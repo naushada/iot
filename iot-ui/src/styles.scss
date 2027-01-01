@@ -305,3 +305,9 @@ body.dark-theme {
   .sidebar-spacer, .nav-logout { display: none; }
   .page { padding: 12px; }
 }
+
+// Letter spacing pulls Devanagari syllables apart.
+html:lang(hi) *,
+html:lang(mr) * {
+  letter-spacing: normal !important;
+}
