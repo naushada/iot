@@ -12,6 +12,7 @@ import { I18nService } from '../../common/i18n/i18n.service';
 import { TextKey } from '../../common/i18n/en';
 import { environment } from '../../environments/environment';
 import { StatusSnapshot, fmtDuration } from '../../common/app-globals';
+import { ICONS } from '../../common/icons';
 
 @Component({
   selector: 'app-main',
@@ -19,6 +20,7 @@ import { StatusSnapshot, fmtDuration } from '../../common/app-globals';
   styleUrls: ['./main.component.scss']
 })
 export class MainComponent implements OnDestroy {
+  readonly icons = ICONS;
   private statusSub?: Subscription;
   selectedMenu = 'dashboard';
   /// The ESP32 updates its whole firmware, not packages.
@@ -39,25 +41,25 @@ export class MainComponent implements OnDestroy {
   // Canonical sidebar order (the reset target). The displayed `menus` is
   // reordered by the per-browser saved order in ngOnInit and on drag.
   private readonly DEFAULT_MENUS: { id: string; label: TextKey; svg: string }[] = [
-    { id: 'dashboard', label: 'nav.dashboard', svg: 'assets/icons/dashboard.svg' },
-    { id: 'vpn',       label: 'nav.vpn',       svg: 'assets/icons/vpn.svg' },
-    { id: 'http',      label: 'nav.http',      svg: 'assets/icons/http.svg' },
-    { id: 'wan',       label: 'nav.wan',       svg: 'assets/icons/wan.svg' },
-    { id: 'lan',       label: 'nav.lan',       svg: 'assets/icons/lan.svg' },
-    { id: 'sensors',   label: 'nav.sensors',   svg: 'assets/icons/sensor.svg' },
-    { id: 'vehicle',   label: 'nav.vehicle',   svg: 'assets/icons/vehicle.svg' },
-    { id: 'mqtt',      label: 'nav.mqtt',      svg: 'assets/icons/mqtt.svg' },
-    { id: 'ddns',      label: 'nav.ddns',      svg: 'assets/icons/ddns.svg' },
-    { id: 'routing',   label: 'nav.routing',   svg: 'assets/icons/routing.svg' },
-    { id: 'lwm2m',     label: 'nav.lwm2m',     svg: 'assets/icons/lwm2m.svg' },
-    { id: 'services',  label: 'nav.services',  svg: 'assets/icons/services.svg' },
-    { id: 'logs',      label: 'nav.logs',      svg: 'assets/icons/logs.svg' },
-    { id: 'users',     label: 'nav.users',     svg: 'assets/icons/users.svg' },
-    { id: 'software',  label: 'nav.software',  svg: 'assets/icons/software.svg' },
-    { id: 'system',    label: 'nav.system',    svg: 'assets/icons/system.svg' },
-    { id: 'containers',label: 'nav.containers',svg: 'assets/icons/containers.svg' },
-    { id: 'shell',     label: 'nav.shell',  svg: 'assets/icons/terminal.svg' },
-    { id: 'advanced',  label: 'nav.advanced',  svg: 'assets/icons/advanced.svg' },
+    { id: 'dashboard', label: 'nav.dashboard', svg: ICONS.dashboard },
+    { id: 'vpn',       label: 'nav.vpn',       svg: ICONS.vpn },
+    { id: 'http',      label: 'nav.http',      svg: ICONS.http },
+    { id: 'wan',       label: 'nav.wan',       svg: ICONS.wan },
+    { id: 'lan',       label: 'nav.lan',       svg: ICONS.lan },
+    { id: 'sensors',   label: 'nav.sensors',   svg: ICONS.sensor },
+    { id: 'vehicle',   label: 'nav.vehicle',   svg: ICONS.vehicle },
+    { id: 'mqtt',      label: 'nav.mqtt',      svg: ICONS.mqtt },
+    { id: 'ddns',      label: 'nav.ddns',      svg: ICONS.ddns },
+    { id: 'routing',   label: 'nav.routing',   svg: ICONS.routing },
+    { id: 'lwm2m',     label: 'nav.lwm2m',     svg: ICONS.lwm2m },
+    { id: 'services',  label: 'nav.services',  svg: ICONS.services },
+    { id: 'logs',      label: 'nav.logs',      svg: ICONS.logs },
+    { id: 'users',     label: 'nav.users',     svg: ICONS.users },
+    { id: 'software',  label: 'nav.software',  svg: ICONS.software },
+    { id: 'system',    label: 'nav.system',    svg: ICONS.system },
+    { id: 'containers',label: 'nav.containers',svg: ICONS.containers },
+    { id: 'shell',     label: 'nav.shell',  svg: ICONS.terminal },
+    { id: 'advanced',  label: 'nav.advanced',  svg: ICONS.advanced },
   ];
   menus = [...this.DEFAULT_MENUS];
   dragId = '';   // id of the menu being dragged ('' = none)

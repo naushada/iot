@@ -14,4 +14,6 @@ if (environment.production) {
 }
 
 platformBrowserDynamic().bootstrapModule(AppModule)
+  // It started: a later failure gets its retries again (see index.html).
+  .then(() => { try { sessionStorage.removeItem('iot.reloads'); } catch { /* private mode */ } })
   .catch(err => console.error(err));

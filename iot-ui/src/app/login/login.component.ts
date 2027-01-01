@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { HttpsvcService } from '../../common/httpsvc.service';
 import { SessionService } from '../../common/session.service';
 import { I18nService } from '../../common/i18n/i18n.service';
+import { ICONS } from '../../common/icons';
 
 @Component({
   selector: 'app-login',
@@ -10,6 +11,7 @@ import { I18nService } from '../../common/i18n/i18n.service';
   styleUrls: ['./login.component.scss']
 })
 export class LoginComponent {
+  readonly logo = ICONS.logo;
   id = 'admin';
   password = '';
   error = '';

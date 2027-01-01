@@ -2,7 +2,7 @@
   <!-- ── Sidebar ────────────────────────────────────────────────── -->
   <nav class="sidebar">
     <div class="sidebar-brand" (click)="onMenuSelect('dashboard')">
-      <img src="assets/iot-logo.svg" width="36" height="36" alt="IoT" />
+      <img [src]="icons.logo" width="36" height="36" alt="IoT" />
       <span class="brand-text">IoT Manager</span>
     </div>
 
@@ -24,25 +24,25 @@
     <div class="sidebar-spacer"></div>
 
     <a class="nav-item" (click)="theme.toggle()" [title]="'nav.theme' | t">
-      <img [src]="theme.dark ? 'assets/icons/sun.svg' : 'assets/icons/moon.svg'" class="nav-icon" alt="" />
+      <img [src]="theme.dark ? icons.sun : icons.moon" class="nav-icon" alt="" />
       <span>{{ (theme.dark ? 'nav.light' : 'nav.dark') | t }}</span>
     </a>
 
     <a class="nav-item" [class.active]="debug.on" (click)="debug.toggle()"
        [title]="'nav.debugHint' | t">
-      <img src="assets/icons/debug.svg" class="nav-icon" alt="" />
+      <img [src]="icons.debug" class="nav-icon" alt="" />
       <span>{{ (debug.on ? 'nav.debugOff' : 'nav.debug') | t }}</span>
     </a>
 
     <a class="nav-item nav-logout" (click)="onLogout()">
-      <img src="assets/icons/logout.svg" class="nav-icon" alt="" />
+      <img [src]="icons.logout" class="nav-icon" alt="" />
       <span>{{ 'nav.signOut' | t }}</span>
     </a>
     <div class="nav-version" *ngIf="serial" [title]="'nav.serialHint' | t">
       <span>S/N {{ serial }}</span>
     </div>
     <div class="nav-version" *ngIf="version" [title]="'nav.releaseHint' | t">
-      <img src="assets/icons/version.svg" class="nav-icon" alt="" /><span>v{{ version }}</span>
+      <img [src]="icons.version" class="nav-icon" alt="" /><span>v{{ version }}</span>
     </div>
   </nav>
 
