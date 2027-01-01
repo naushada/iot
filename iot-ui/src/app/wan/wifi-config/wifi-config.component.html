@@ -1,56 +1,56 @@
 <div class="page">
-  <h3>WiFi Configuration</h3>
+  <h3>{{ 'wifi.title' | t }}</h3>
 
   <form [formGroup]="form" (ngSubmit)="save()">
     <div class="form-grid" *ngIf="!esp32">
       <clr-input-container>
-        <label>Interface</label>
+        <label>{{ 'wifi.iface' | t }}</label>
         <input clrInput [disabled]="!isAdmin" formControlName="iface" placeholder="wlan0" />
         <clr-control-helper *dsDebug><app-ds-hint key="wifi.iface"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-input-container>
-        <label>wpa_supplicant Path</label>
+        <label>{{ 'wifi.wpaPath' | t }}</label>
         <input clrInput [disabled]="!isAdmin" formControlName="wpa_path" placeholder="/usr/sbin/wpa_supplicant" />
         <clr-control-helper *dsDebug><app-ds-hint key="wifi.wpa.path"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-input-container>
-        <label>Control Directory</label>
+        <label>{{ 'wifi.ctrlDir' | t }}</label>
         <input clrInput [disabled]="!isAdmin" formControlName="ctrl_dir" placeholder="/run/wpa_supplicant" />
         <clr-control-helper *dsDebug><app-ds-hint key="wifi.ctrl.dir"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-select-container>
-        <label>DHCP Client</label>
+        <label>{{ 'wifi.dhcp' | t }}</label>
         <select clrSelect [disabled]="!isAdmin" formControlName="dhcp_client">
           <option value="auto">auto</option><option value="udhcpc">udhcpc</option><option value="dhclient">dhclient</option>
         </select>
         <clr-control-helper *dsDebug><app-ds-hint key="wifi.dhcp.client"></app-ds-hint></clr-control-helper>
       </clr-select-container>
       <clr-input-container>
-        <label>Scan Interval (s)</label>
+        <label>{{ 'wifi.scanInterval' | t }}</label>
         <input clrInput [disabled]="!isAdmin" type="number" formControlName="scan_interval" />
         <clr-control-helper *dsDebug><app-ds-hint key="wifi.scan.interval.sec"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-input-container>
-        <label>Max Scan Results</label>
+        <label>{{ 'wifi.maxResults' | t }}</label>
         <input clrInput [disabled]="!isAdmin" type="number" formControlName="scan_max_results" />
         <clr-control-helper *dsDebug><app-ds-hint key="wifi.scan.max.results"></app-ds-hint></clr-control-helper>
       </clr-input-container>
     </div>
 
-    <h4 style="margin-top:24px;">Saved Networks</h4>
+    <h4 style="margin-top:24px;">{{ 'wifi.savedNetworks' | t }}</h4>
     <clr-datagrid>
       <clr-dg-column>SSID</clr-dg-column>
       <clr-dg-column>PSK</clr-dg-column>
-      <clr-dg-column>Priority</clr-dg-column>
-      <clr-dg-column>Key Mgmt</clr-dg-column>
-      <clr-dg-column *ngIf="isAdmin">Actions</clr-dg-column>
+      <clr-dg-column>{{ 'wifi.priority' | t }}</clr-dg-column>
+      <clr-dg-column>{{ 'wifi.keyMgmt' | t }}</clr-dg-column>
+      <clr-dg-column *ngIf="isAdmin">{{ 'common.actions' | t }}</clr-dg-column>
 
       <clr-dg-row *ngIf="builtinSsid">
         <clr-dg-cell>{{ builtinSsid }}</clr-dg-cell>
-        <clr-dg-cell>not shown</clr-dg-cell>
-        <clr-dg-cell>last resort</clr-dg-cell>
-        <clr-dg-cell>built into firmware</clr-dg-cell>
-        <clr-dg-cell *ngIf="isAdmin">connected</clr-dg-cell>
+        <clr-dg-cell>{{ 'wifi.notShown' | t }}</clr-dg-cell>
+        <clr-dg-cell>{{ 'wifi.lastResort' | t }}</clr-dg-cell>
+        <clr-dg-cell>{{ 'wifi.builtin' | t }}</clr-dg-cell>
+        <clr-dg-cell *ngIf="isAdmin">{{ 'wifi.connected' | t }}</clr-dg-cell>
       </clr-dg-row>
 
       <clr-dg-row *clrDgItems="let n of networks; let i=index">
@@ -58,19 +58,19 @@
         <clr-dg-cell><input class="clr-input" [disabled]="!isAdmin" type="password" [(ngModel)]="n.psk" [ngModelOptions]="{standalone: true}" [name]="'psk-'+i" placeholder="passphrase" /></clr-dg-cell>
         <clr-dg-cell><input class="clr-input" [disabled]="!isAdmin" type="number" [(ngModel)]="n.priority" [ngModelOptions]="{standalone: true}" [name]="'pri-'+i" style="width:80px;" /></clr-dg-cell>
         <clr-dg-cell><select class="clr-select" [disabled]="!isAdmin" [(ngModel)]="n.key_mgmt" [ngModelOptions]="{standalone: true}" [name]="'km-'+i">
-          <option value="WPA2-PSK">WPA2-PSK</option><option value="WPA-PSK">WPA-PSK</option><option value="NONE">Open</option>
+          <option value="WPA2-PSK">WPA2-PSK</option><option value="WPA-PSK">WPA-PSK</option><option value="NONE">{{ 'wifi.open' | t }}</option>
         </select></clr-dg-cell>
-        <clr-dg-cell *ngIf="isAdmin"><button type="button" class="btn btn-sm btn-danger" (click)="removeNetwork(i)">Remove</button></clr-dg-cell>
+        <clr-dg-cell *ngIf="isAdmin"><button type="button" class="btn btn-sm btn-danger" (click)="removeNetwork(i)">{{ 'common.remove' | t }}</button></clr-dg-cell>
       </clr-dg-row>
 
       <clr-dg-footer>
-        {{ networks.length }} saved
-        <button type="button" class="btn btn-sm" *ngIf="isAdmin" (click)="addNetwork()" style="margin-left:12px;">+ Add Network</button>
+        {{ 'wifi.savedCount' | t: { n: networks.length } }}
+        <button type="button" class="btn btn-sm" *ngIf="isAdmin" (click)="addNetwork()" style="margin-left:12px;">{{ 'wifi.addNetwork' | t }}</button>
       </clr-dg-footer>
     </clr-datagrid>
 
     <div style="margin-top:20px;" *ngIf="isAdmin">
-      <button type="submit" class="btn btn-primary" [disabled]="saving">{{ saving ? 'Saving…' : 'Save' }}</button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving">{{ (saving ? 'common.saving' : 'common.save') | t }}</button>
       <span *ngIf="msg" style="margin-left:12px;" [style.color]="msg==='Saved.'?'#2e7d32':'#c62828'">{{ msg }}</span>
     </div>
   </form>

@@ -7,6 +7,8 @@ import { DataStoreService } from '../../../common/datastore.service';
 import { WifiNetwork } from '../../../common/app-globals';
 import { environment } from '../../../environments/environment';
 
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-wifi-config',
   templateUrl: './wifi-config.component.html',
@@ -29,7 +31,7 @@ export class WifiConfigComponent implements OnInit, OnDestroy {
     get isAdmin(): boolean { return this.session.canEdit; }
 
   constructor(fb: FormBuilder, private session: SessionService,
-              private toast: ToastService, private ds: DataStoreService) {
+              private toast: ToastService, private ds: DataStoreService, private i18n: I18nService) {
     this.form = fb.group({
       iface:            ['wlan0'],
       wpa_path:         ['/usr/sbin/wpa_supplicant'],
@@ -99,8 +101,8 @@ export class WifiConfigComponent implements OnInit, OnDestroy {
     ];
     settings.push({ key: 'wifi.networks', value: v.networks_json });
     this.ds.write(settings).subscribe({
-      next: (r) => { this.saving = false; if(r.ok) this.toast.success('WiFi config saved'); else this.toast.error(r.err||'Save failed'); },
-      error: () => { this.saving = false; this.toast.error('Save failed'); }
+      next: (r) => { this.saving = false; if(r.ok) this.toast.success(this.i18n.text('wifi.saved')); else this.toast.error(r.err||this.i18n.text('common.saveFailed')); },
+      error: () => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 }

@@ -121,4 +121,499 @@ export const dictionary: Dictionary = {
   'vpn.keyPath': 'निजी कुंजी का पाथ',
   'vpn.caPath': 'CA सर्टिफ़िकेट का पाथ',
   'vpn.saved': 'VPN कॉन्फ़िगरेशन सहेजा गया',
+
+  // Wi-Fi
+  'wifi.title': 'WiFi कॉन्फ़िगरेशन',
+
+  // Wi-Fi
+  'wifi.iface': 'इंटरफ़ेस',
+
+  // Wi-Fi
+  'wifi.wpaPath': 'wpa_supplicant का पाथ',
+
+  // Wi-Fi
+  'wifi.ctrlDir': 'कंट्रोल डायरेक्टरी',
+
+  // Wi-Fi
+  'wifi.dhcp': 'DHCP क्लाइंट',
+
+  // Wi-Fi
+  'wifi.scanInterval': 'स्कैन का अंतराल (s)',
+
+  // Wi-Fi
+  'wifi.maxResults': 'अधिकतम स्कैन नतीजे',
+
+  // Wi-Fi
+  'wifi.savedNetworks': 'सहेजे हुए नेटवर्क',
+
+  // Wi-Fi
+  'wifi.priority': 'प्राथमिकता',
+
+  // Wi-Fi
+  'wifi.keyMgmt': 'की प्रबंधन',
+
+  // Wi-Fi
+  'common.actions': 'कार्रवाई',
+
+  // Wi-Fi
+  'wifi.notShown': 'दिखाया नहीं जाता',
+
+  // Wi-Fi
+  'wifi.lastResort': 'अंतिम विकल्प',
+
+  // Wi-Fi
+  'wifi.builtin': 'फ़र्मवेयर में शामिल',
+
+  // Wi-Fi
+  'wifi.connected': 'जुड़ा हुआ',
+
+  // Wi-Fi
+  'wifi.open': 'खुला',
+
+  // Wi-Fi
+  'common.remove': 'हटाएँ',
+
+  // Wi-Fi
+  'wifi.addNetwork': '+ नेटवर्क जोड़ें',
+
+  // Wi-Fi
+  'wifi.savedCount': '{n} सहेजे गए',
+
+  // Wi-Fi
+  'wifi.saved': 'WiFi कॉन्फ़िगरेशन सहेजा गया',
+
+  // Wi-Fi scan
+  'scan.scanning': 'स्कैन हो रहा है…',
+  'scan.now': 'अभी स्कैन करें',
+  'scan.connectedTo': '{ssid} से जुड़ा है',
+  'scan.triggered': 'स्कैन शुरू हुआ (अनुरोध #{n})',
+  'common.error': 'त्रुटि: {err}',
+  'scan.hidden': '(छिपा हुआ)',
+  'scan.found': '{n} नेटवर्क मिले',
+
+  // Wi-Fi scan
+  'scan.title': 'WiFi स्कैन के नतीजे',
+
+  // Wi-Fi scan
+  'scan.signal': 'सिग्नल',
+
+  // Wi-Fi scan
+  'scan.flags': 'फ़्लैग',
+
+  // Wi-Fi scan
+  'scan.empty': 'अभी कोई नतीजा नहीं — स्कैन करने के लिए "अभी स्कैन करें" दबाएँ।',
+
+  // Wi-Fi scan
+  'scan.failed': 'स्कैन का अनुरोध विफल हुआ',
+
+  // Interface priority
+  'prio.title': 'इंटरफ़ेस प्राथमिकता',
+
+  // Interface priority
+  'prio.desc': 'अल्पविराम से अलग की हुई प्राथमिकता सूची — सबसे ऊँची प्राथमिकता वाला OPER-UP इंटरफ़ेस सक्रिय WAN रास्ता बनता है।',
+
+  // Interface priority
+  'prio.list': 'प्राथमिकता सूची',
+
+  // Interface priority
+  'prio.eth': 'Ethernet इंटरफ़ेस',
+
+  // Interface priority
+  'prio.wifi': 'WiFi इंटरफ़ेस',
+
+  // Interface priority
+  'prio.cell': 'सेल्युलर इंटरफ़ेस',
+
+  // Interface priority
+  'common.pollInterval': 'पोल अंतराल (s)',
+
+  // Interface priority
+  'prio.active': 'सक्रिय इंटरफ़ेस',
+
+  // Interface priority
+  'prio.saved': 'इंटरफ़ेस प्राथमिकता सहेजी गई',
+
+  // Cellular settings
+  'cellcfg.title': 'सेल्युलर कॉन्फ़िगरेशन',
+
+  // Cellular settings
+  'cellcfg.hint1': 'cellular-client सेवा इन्हें शुरू होते समय पढ़ती है (लागू करने के लिए उसे दोबारा शुरू करें)। AT पोर्ट इससे पहचानें:',
+
+  // Cellular settings
+  'cellcfg.hint2': '; GPS TTY केवल Quectel मॉडेम पर खाली छोड़ें (Sierra WP NMEA पोर्ट का उपयोग करता है)।',
+
+  // Cellular settings
+  'cellcfg.apnHelp': 'डेटा कॉन्टेक्स्ट के लिए ऑपरेटर/SIM का APN।',
+
+  // Cellular settings
+  'cellcfg.atTty': 'मॉडेम AT TTY',
+
+  // Cellular settings
+  'cellcfg.atHelp': 'AT कंट्रोल पोर्ट।',
+
+  // Cellular settings
+  'cellcfg.gpsTty': 'GPS NMEA TTY',
+
+  // Cellular settings
+  'cellcfg.gpsHelp': 'खाली = AT से GPS (केवल Quectel)।',
+
+  // Cellular settings
+  'cellcfg.pollHelp': 'स्थिति कितनी देर में पढ़ी जाए।',
+
+  // Cellular settings
+  'cellcfg.rat': 'रेडियो तकनीक',
+
+  // Cellular settings
+  'cellcfg.unchanged': 'जैसा है वैसा रहने दें',
+
+  // Cellular settings
+  'cellcfg.auto': 'स्वचालित',
+
+  // Cellular settings
+  'cellcfg.gsm': 'केवल GSM (2G)',
+
+  // Cellular settings
+  'cellcfg.umts': 'केवल UMTS (3G)',
+
+  // Cellular settings
+  'cellcfg.lte': 'केवल LTE',
+
+  // Cellular settings
+  'cellcfg.ratHelp': 'AT!SELRAT से लागू होता है (Sierra)। यदि केवल 2G मिलता हो तो GSM चुनें।',
+
+  // Cellular settings
+  'cellcfg.enableGps': 'GPS चालू करें',
+
+  // Cellular settings
+  'cellcfg.receiveSms': 'SMS प्राप्त करें',
+
+  // Cellular settings
+  'cellcfg.cid': 'डेटा कॉन्टेक्स्ट (cid)',
+
+  // Cellular settings
+  'cellcfg.cidHelp': 'कौन सा PDP कॉन्टेक्स्ट सेट किया जाए — स्थिति पेज पर डेटा कॉन्टेक्स्ट देखें।',
+
+  // Cellular settings
+  'smsctl.title': 'SMS से डिवाइस नियंत्रण',
+
+  // Cellular settings
+  'smsctl.gate1': 'SMS नियंत्रण के लिए ऐसा मॉडेम चाहिए जो पहचाना गया हो',
+
+  // Cellular settings
+  'smsctl.and': 'और',
+
+  // Cellular settings
+  'smsctl.gate2': 'नेटवर्क पर रजिस्टर हो — डिवाइस को आदेश SMS से मिलते हैं। मॉडेम की मौजूदा स्थिति:',
+
+  // Cellular settings
+  'smsctl.gate3': '। ये फ़ील्ड तब खुलते हैं जब स्थिति हो',
+
+  // Cellular settings
+  'smsctl.hint1': 'ऑपरेटर SMS भेजकर इस डिवाइस को नियंत्रित कर सकता है — जब डिवाइस के पास कोई IP रास्ता न हो तब यही आख़िरी साधन है। आदेश डिवाइस के लॉगिन से जाँचे जाते हैं:',
+
+  // Cellular settings
+  'smsctl.then': ', फिर',
+
+  // Cellular settings
+  'smsctl.plain': 'पासवर्ड कैरियर के नेटवर्क पर बिना एन्क्रिप्शन के जाता है',
+
+  // Cellular settings
+  'smsctl.hint2': '— इसके लिए अलग Admin खाता रखें, और अनुमत नंबरों की सूची बनाएँ ताकि अनजान भेजने वालों को बिना जवाब के अनदेखा किया जाए।',
+
+  // Cellular settings
+  'smsctl.label': 'SMS नियंत्रण',
+
+  // Cellular settings
+  'smsctl.accept': 'IOT आदेश स्वीकार करें',
+
+  // Cellular settings
+  'smsctl.numbers': 'अनुमत नंबर',
+
+  // Cellular settings
+  'smsctl.numbersHelp': 'अल्पविराम से अलग करें। खाली = कोई भी भेजने वाला लॉगिन का प्रयास कर सकता है।',
+
+  // Cellular settings
+  'smsctl.ttl': 'सत्र की अवधि (s)',
+
+  // Cellular settings
+  'smsctl.ttlHelp': 'लॉगिन कितनी देर तक मान्य रहे।',
+
+  // Cellular settings
+  'smsctl.lockout': 'इतनी बार के बाद रोकें',
+
+  // Cellular settings
+  'smsctl.lockoutHelp': 'रोकने से पहले प्रति नंबर विफल लॉगिन।',
+
+  // Cellular settings
+  'cellcfg.saved': 'सहेजा गया — SMS नियंत्रण तुरंत लागू होता है; cell.* के लिए cellular-client को दोबारा शुरू करना होगा (या मॉड्यूल रीस्टार्ट करें)',
+
+  // Cellular settings
+  'cell.absent': 'अनुपस्थित',
+
+  // Cellular status
+  'cell.restarting': 'दोबारा शुरू हो रहा है…',
+  'cell.restart': 'मॉड्यूल रीस्टार्ट करें',
+  'cell.clearing': 'मिटाया जा रहा है…',
+  'common.clear': 'मिटाएँ',
+  'cell.sending': 'भेजा जा रहा है…',
+  'cell.send': 'भेजें',
+  'cell.contexts': 'कॉन्टेक्स्ट: {n}',
+  'cell.messages': 'संदेश: {n}',
+  'cell.sendStatus': 'स्थिति: {status}',
+  'cell.undefined': '(तय नहीं)',
+
+  // Cellular status
+  'cell.profilesHint2': 'उस कॉन्टेक्स्ट को दिखाता है जिसे यह डिवाइस सेट करता है',
+  'cell.profilesHint3': 'और जिससे IP और DNS पढ़ता है।',
+
+  // Cellular status
+  'cell.title': 'सेल्युलर मॉडेम',
+
+  // Cellular status
+  'cell.noData': 'अभी कोई सेल्युलर जानकारी नहीं — WP मॉडेम लगने और चालू होने पर cellular-client सेवा इसे भेजती है।',
+
+  // Cellular status
+  'cell.offline': 'मॉडेम नहीं मिला — वह बंद या निकला हुआ हो सकता है। नीचे के मान आख़िरी बार पढ़े गए हैं।',
+
+  // Cellular status
+  'cell.profiles': 'डेटा कॉन्टेक्स्ट (PDP प्रोफ़ाइल)',
+
+  // Cellular status
+  'cell.profilesHint1': 'मॉडेम के सभी कॉन्टेक्स्ट। मॉड्यूल में हमारे बनाए कॉन्टेक्स्ट के अलावा भी होते हैं — eSIM भी अपनी प्रोफ़ाइल यहीं रखती है — इसलिए',
+
+  // Cellular status
+  'cell.ours': 'हमारा',
+
+  // Cellular status
+  'cell.pdpType': 'PDP प्रकार',
+
+  // Cellular status
+  'cell.noContexts': 'अभी कोई डेटा कॉन्टेक्स्ट नहीं पढ़ा गया।',
+
+  // Cellular status
+  'cell.oursTag': 'हमारा',
+
+  // Cellular status
+  'cell.received': 'प्राप्त SMS',
+
+  // Cellular status
+  'common.time': 'समय',
+
+  // Cellular status
+  'cell.sender': 'भेजने वाला',
+
+  // Cellular status
+  'cell.message': 'संदेश',
+
+  // Cellular status
+  'cell.noSms': 'अभी कोई SMS नहीं आया।',
+
+  // Cellular status
+  'cell.sendTitle': 'SMS भेजें',
+
+  // Cellular status
+  'cell.moHint': 'मॉडेम से भेजा जाता है (AT+CMGS)। पहुँचना SIM के SMS प्लान पर निर्भर है।',
+
+  // Cellular status
+  'cell.restartRequested': 'मॉड्यूल रीस्टार्ट का अनुरोध भेजा गया — स्थिति पर नज़र रखें',
+
+  // Cellular status
+  'cell.restartFailed': 'रीस्टार्ट का अनुरोध विफल हुआ',
+
+  // Cellular status
+  'cell.queued': 'SMS कतार में है — नीचे स्थिति देखें',
+
+  // Cellular status
+  'cell.sendFailed': 'भेजा नहीं जा सका',
+
+  // Cellular status
+  'cell.cleared': 'SMS इतिहास मिटा दिया गया',
+
+  // Cellular status
+  'cell.clearFailed': 'मिटाया नहीं जा सका',
+
+  // Cellular status
+  'cell.operator': 'ऑपरेटर',
+
+  // Cellular status
+  'cell.tech': 'तकनीक',
+
+  // Cellular status
+  'cell.reg': 'रजिस्ट्रेशन',
+
+  // Cellular status
+  'cell.regCs': 'रजिस्ट्रेशन (CS / SMS)',
+
+  // Cellular status
+  'cell.regPs': 'रजिस्ट्रेशन (PS / डेटा)',
+
+  // Cellular status
+  'cell.regLte': 'रजिस्ट्रेशन (LTE)',
+
+  // Cellular status
+  'cell.capability': 'क्षमता',
+
+  // Cellular status
+  'cell.ip': 'IP पता',
+
+  // Cellular status
+  'cell.model': 'मॉडल',
+
+  // Cellular status
+  'cell.fw': 'फ़र्मवेयर',
+
+  // Cellular status
+  'cell.reject': 'अस्वीकार का कारण',
+
+  // Cellular status
+  'cell.smsCount': 'प्राप्त SMS',
+
+  // Cellular status
+  'cell.smsStorage': 'SIM में SMS स्टोरेज',
+
+  // LAN
+  'lan.nameNote': 'डिवाइस का पता जाने बिना यह पेज नाम से खोलें:',
+  'lan.hostHelp': 'a-z, 0-9 और -, अधिकतम 63; खाली: {name}',
+  'lan.lockoutOpen': 'आगे काम करने के लिए एक्सेस पॉइंट से जुड़ें और खोलें',
+  'lan.maximum': 'अधिकतम',
+  'lan.up': 'चालू',
+  'lan.off': 'बंद',
+  'lan.clientCount': 'क्लाइंट: {n}',
+  'lan.moving': '{url} पर जा रहे हैं; वहाँ दोबारा साइन इन करें',
+  'lan.apNote': 'डिवाइस का अपना नेटवर्क। क्लाइंट को इसके /24 से पते मिलते हैं और वे अपलिंक साझा करते हैं। जो पता निजी न हो या अपलिंक से टकराए, वह अस्वीकार होता है। इसे बंद करने से इसके क्लाइंट कट जाते हैं।',
+  'lan.offNote': '"चालू" का निशान हटाकर सहेजने से राउटर मोड बंद हो जाता है: यह नेटवर्क गायब हो जाता है। जिस बिल्ड में कोई Wi-Fi पहले से नहीं है, उसमें 192.168.4.1 पर सेटअप नेटवर्क iot-<mac> इसकी जगह लेता है, आपके पासवर्ड के साथ, या आपने न रखा हो तो बनाए गए पासवर्ड के साथ। यहाँ का नाम, पासवर्ड और पता दोबारा चालू करने के लिए रखे जाते हैं।',
+  'lan.radioNote': 'यह नेटवर्क और अपलिंक एक ही रेडियो से चलते हैं: कम पावर से राउटर से कनेक्शन भी कमज़ोर होता है। जब डिवाइस किसी नेटवर्क से जुड़ा हो, तो एक्सेस पॉइंट उसी नेटवर्क का चैनल इस्तेमाल करता है।',
+  'lan.lockout1': 'वेब UI एक्सेस "केवल एक्सेस पॉइंट" होने पर यह पेज सिर्फ़ एक्सेस पॉइंट के क्लाइंट को जवाब देगा। यदि आप राउटर के ज़रिये जुड़े हैं, तो सहेजते ही यह जवाब देना बंद कर देगा।',
+  'lan.lockoutKeep': 'अपने नेटवर्क से इस्तेमाल जारी रखने के लिए रद्द करें और "दोनों तरफ़" चुनें।',
+  'lan.reset1': 'नाम फिर iot-<mac> हो जाएगा और आपका पासवर्ड हट जाएगा, इसलिए डिवाइस का बनाया हुआ पासवर्ड फिर लागू होगा। वह केवल डिवाइस शुरू होते समय USB सीरियल कंसोल पर दिखता है। सेटअप नेटवर्क भी वही इस्तेमाल करता है।',
+  'lan.reset2': 'एक्सेस पॉइंट पर जुड़े सभी लोग, आप भी यदि उस पर हैं, कट जाएँगे। राउटर मोड और पता नहीं बदलते।',
+
+  // LAN
+  'lan.title': 'LAN',
+
+  // LAN
+  'lan.deviceName': 'डिवाइस का नाम',
+
+  // LAN
+  'lan.hostName': 'होस्ट का नाम',
+
+  // LAN
+  'lan.saveName': 'नाम सहेजें',
+
+  // LAN
+  'lan.ap': 'एक्सेस पॉइंट',
+
+  // LAN
+  'lan.enabled': 'चालू',
+
+  // LAN
+  'lan.ssid': 'नाम (SSID)',
+
+  // LAN
+  'lan.password': 'पासवर्ड',
+
+  // LAN
+  'lan.unchanged': 'पहले जैसा',
+
+  // LAN
+  'lan.pskHelp': '8–63 अक्षर; खाली: पहले जैसा। सेटअप नेटवर्क iot-<mac> भी इसी से सुरक्षित है',
+
+  // LAN
+  'lan.emptyMac': 'खाली: iot-<mac>',
+
+  // LAN
+  'lan.address': 'पता',
+
+  // LAN
+  'lan.addressHelp': 'डिवाइस का पता; बाकी /24 क्लाइंट इस्तेमाल करते हैं',
+
+  // LAN
+  'lan.webAccess': 'वेब UI एक्सेस',
+
+  // LAN
+  'lan.apOnly': 'केवल एक्सेस पॉइंट',
+
+  // LAN
+  'lan.bothSides': 'दोनों तरफ़',
+
+  // LAN
+  'lan.webAccessHelp': 'एक्सेस पॉइंट चालू होने पर इस पेज तक कौन पहुँच सकता है',
+
+  // LAN
+  'lan.resetDefaults': 'डिफ़ॉल्ट पर लौटाएँ',
+
+  // LAN
+  'lan.radio': 'रेडियो',
+
+  // LAN
+  'lan.country': 'देश',
+
+  // LAN
+  'lan.countryHelp': 'कानूनी चैनल और पावर सीमा तय करता है',
+
+  // LAN
+  'lan.txPower': 'ट्रांसमिट पावर',
+
+  // LAN
+  'lan.channel': 'चैनल',
+
+  // LAN
+  'lan.channelHelp': 'बदलने पर क्लाइंट दोबारा जुड़ते हैं',
+
+  // LAN
+  'lan.saveRadio': 'रेडियो सहेजें',
+
+  // LAN
+  'lan.lockoutTitle': 'यह पेज आपके नेटवर्क के लिए बंद करें?',
+
+  // LAN
+  'common.cancel': 'रद्द करें',
+
+  // LAN
+  'lan.saveAnyway': 'फिर भी सहेजें',
+
+  // LAN
+  'lan.resetTitle': 'एक्सेस पॉइंट रीसेट करें?',
+
+  // LAN
+  'common.reset': 'रीसेट करें',
+
+  // LAN
+  'lan.networks': 'नेटवर्क',
+
+  // LAN
+  'lan.securityCol': 'सुरक्षा',
+
+  // LAN
+  'lan.clients': 'क्लाइंट',
+
+  // LAN
+  'lan.oneNetwork': '1 नेटवर्क',
+
+  // LAN
+  'lan.connected': 'जुड़े हुए क्लाइंट',
+
+  // LAN
+  'lan.noClients': 'एक्सेस पॉइंट से कोई क्लाइंट नहीं जुड़ा है।',
+
+  // LAN
+  'lan.nameSaved': 'डिवाइस का नाम सहेजा गया',
+
+  // LAN
+  'lan.resetFailed': 'रीसेट विफल हुआ',
+
+  // LAN
+  'lan.resetDone': 'एक्सेस पॉइंट डिफ़ॉल्ट पर लौट गया',
+
+  // LAN
+  'lan.noAnswer': 'कोई जवाब नहीं। यदि आप इस नेटवर्क पर थे तो वह बदल गया हो सकता है; दोबारा जुड़ें।',
+
+  // LAN
+  'lan.radioSaved': 'रेडियो सेटिंग सहेजी गई',
+
+  // LAN
+  'lan.saved': 'LAN कॉन्फ़िगरेशन सहेजा गया',
+
+  // LAN
+  'lan.countryNotSet': 'तय नहीं (हर जगह के लिए सुरक्षित)',
 };

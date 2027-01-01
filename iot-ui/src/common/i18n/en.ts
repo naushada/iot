@@ -120,6 +120,501 @@ export const en = {
   'vpn.keyPath': 'Private Key Path',
   'vpn.caPath': 'CA Certificate Path',
   'vpn.saved': 'VPN config saved',
+
+  // Wi-Fi
+  'wifi.title': 'WiFi Configuration',
+
+  // Wi-Fi
+  'wifi.iface': 'Interface',
+
+  // Wi-Fi
+  'wifi.wpaPath': 'wpa_supplicant Path',
+
+  // Wi-Fi
+  'wifi.ctrlDir': 'Control Directory',
+
+  // Wi-Fi
+  'wifi.dhcp': 'DHCP Client',
+
+  // Wi-Fi
+  'wifi.scanInterval': 'Scan Interval (s)',
+
+  // Wi-Fi
+  'wifi.maxResults': 'Max Scan Results',
+
+  // Wi-Fi
+  'wifi.savedNetworks': 'Saved Networks',
+
+  // Wi-Fi
+  'wifi.priority': 'Priority',
+
+  // Wi-Fi
+  'wifi.keyMgmt': 'Key Mgmt',
+
+  // Wi-Fi
+  'common.actions': 'Actions',
+
+  // Wi-Fi
+  'wifi.notShown': 'not shown',
+
+  // Wi-Fi
+  'wifi.lastResort': 'last resort',
+
+  // Wi-Fi
+  'wifi.builtin': 'built into firmware',
+
+  // Wi-Fi
+  'wifi.connected': 'connected',
+
+  // Wi-Fi
+  'wifi.open': 'Open',
+
+  // Wi-Fi
+  'common.remove': 'Remove',
+
+  // Wi-Fi
+  'wifi.addNetwork': '+ Add Network',
+
+  // Wi-Fi
+  'wifi.savedCount': '{n} saved',
+
+  // Wi-Fi
+  'wifi.saved': 'WiFi config saved',
+
+  // Wi-Fi scan
+  'scan.scanning': 'Scanning…',
+  'scan.now': 'Scan Now',
+  'scan.connectedTo': 'Connected to {ssid}',
+  'scan.triggered': 'Scan triggered (request #{n})',
+  'common.error': 'Error: {err}',
+  'scan.hidden': '(hidden)',
+  'scan.found': '{n} networks found',
+
+  // Wi-Fi scan
+  'scan.title': 'WiFi Scan Results',
+
+  // Wi-Fi scan
+  'scan.signal': 'Signal',
+
+  // Wi-Fi scan
+  'scan.flags': 'Flags',
+
+  // Wi-Fi scan
+  'scan.empty': 'No scan results yet — click "Scan Now" to trigger a scan.',
+
+  // Wi-Fi scan
+  'scan.failed': 'Scan request failed',
+
+  // Interface priority
+  'prio.title': 'Interface Priority',
+
+  // Interface priority
+  'prio.desc': 'Comma-separated priority list — highest-priority OPER-UP interface becomes the active WAN path.',
+
+  // Interface priority
+  'prio.list': 'Priority List',
+
+  // Interface priority
+  'prio.eth': 'Ethernet Interface',
+
+  // Interface priority
+  'prio.wifi': 'WiFi Interface',
+
+  // Interface priority
+  'prio.cell': 'Cellular Interface',
+
+  // Interface priority
+  'common.pollInterval': 'Poll Interval (s)',
+
+  // Interface priority
+  'prio.active': 'Active Interface',
+
+  // Interface priority
+  'prio.saved': 'Interface priority saved',
+
+  // Cellular settings
+  'cellcfg.title': 'Cellular Configuration',
+
+  // Cellular settings
+  'cellcfg.hint1': 'The cellular-client service reads these at startup (restart it to apply). Find the AT port with',
+
+  // Cellular settings
+  'cellcfg.hint2': '; leave GPS TTY empty only on Quectel modems (Sierra WP uses the NMEA port).',
+
+  // Cellular settings
+  'cellcfg.apnHelp': 'Operator/SIM APN for the data context.',
+
+  // Cellular settings
+  'cellcfg.atTty': 'Modem AT TTY',
+
+  // Cellular settings
+  'cellcfg.atHelp': 'The AT control port.',
+
+  // Cellular settings
+  'cellcfg.gpsTty': 'GPS NMEA TTY',
+
+  // Cellular settings
+  'cellcfg.gpsHelp': 'Empty = GPS over AT (Quectel only).',
+
+  // Cellular settings
+  'cellcfg.pollHelp': 'Status poll cadence.',
+
+  // Cellular settings
+  'cellcfg.rat': 'Radio Access Tech',
+
+  // Cellular settings
+  'cellcfg.unchanged': 'Leave unchanged',
+
+  // Cellular settings
+  'cellcfg.auto': 'Automatic',
+
+  // Cellular settings
+  'cellcfg.gsm': 'GSM (2G) only',
+
+  // Cellular settings
+  'cellcfg.umts': 'UMTS (3G) only',
+
+  // Cellular settings
+  'cellcfg.lte': 'LTE only',
+
+  // Cellular settings
+  'cellcfg.ratHelp': 'Applied via AT!SELRAT (Sierra). Pick GSM if only 2G is in range.',
+
+  // Cellular settings
+  'cellcfg.enableGps': 'Enable GPS',
+
+  // Cellular settings
+  'cellcfg.receiveSms': 'Receive SMS',
+
+  // Cellular settings
+  'cellcfg.cid': 'Data Context (cid)',
+
+  // Cellular settings
+  'cellcfg.cidHelp': 'Which PDP context we provision — see Data Contexts on the status page.',
+
+  // Cellular settings
+  'smsctl.title': 'SMS Device Control',
+
+  // Cellular settings
+  'smsctl.gate1': 'SMS control needs a modem that is enumerated',
+
+  // Cellular settings
+  'smsctl.and': 'and',
+
+  // Cellular settings
+  'smsctl.gate2': 'registered on the network — the device receives its commands as SMS. Current modem state:',
+
+  // Cellular settings
+  'smsctl.gate3': '. These fields unlock once it reaches',
+
+  // Cellular settings
+  'smsctl.hint1': 'Lets an operator control this device by texting it — the last channel left when the device has no IP path. Commands are authenticated with a device login:',
+
+  // Cellular settings
+  'smsctl.then': ', then',
+
+  // Cellular settings
+  'smsctl.plain': 'The password crosses the carrier in plaintext',
+
+  // Cellular settings
+  'smsctl.hint2': '— prefer a dedicated Admin account, and set an allowlist so unknown senders are ignored without a reply.',
+
+  // Cellular settings
+  'smsctl.label': 'SMS Control',
+
+  // Cellular settings
+  'smsctl.accept': 'Accept IOT commands',
+
+  // Cellular settings
+  'smsctl.numbers': 'Allowed Numbers',
+
+  // Cellular settings
+  'smsctl.numbersHelp': 'Comma-separated. Empty = any sender may attempt login.',
+
+  // Cellular settings
+  'smsctl.ttl': 'Session TTL (s)',
+
+  // Cellular settings
+  'smsctl.ttlHelp': 'How long a login stays valid.',
+
+  // Cellular settings
+  'smsctl.lockout': 'Lockout After',
+
+  // Cellular settings
+  'smsctl.lockoutHelp': 'Failed logins per number before lockout.',
+
+  // Cellular settings
+  'cellcfg.saved': 'Saved — SMS control applies immediately; cell.* needs a cellular-client restart (or use Restart Module)',
+
+  // Cellular settings
+  'cell.absent': 'absent',
+
+  // Cellular status
+  'cell.restarting': 'Restarting…',
+  'cell.restart': 'Restart Module',
+  'cell.clearing': 'Clearing…',
+  'common.clear': 'Clear',
+  'cell.sending': 'Sending…',
+  'cell.send': 'Send',
+  'cell.contexts': 'Contexts: {n}',
+  'cell.messages': 'Messages: {n}',
+  'cell.sendStatus': 'Status: {status}',
+  'cell.undefined': '(undefined)',
+
+  // Cellular status
+  'cell.profilesHint2': 'marks the context this device configures',
+  'cell.profilesHint3': 'and reads its IP and DNS back from.',
+
+  // Cellular status
+  'cell.title': 'Cellular Modem',
+
+  // Cellular status
+  'cell.noData': 'No cellular telemetry yet — the cellular-client service publishes this once a WP modem is attached and enabled.',
+
+  // Cellular status
+  'cell.offline': 'Modem not detected — it may be powered off or unplugged. The values below are the last known readings.',
+
+  // Cellular status
+  'cell.profiles': 'Data Contexts (PDP Profiles)',
+
+  // Cellular status
+  'cell.profilesHint1': 'Every context the modem holds. A module ships more than the one we provision — the eSIM parks its own profile here too — so',
+
+  // Cellular status
+  'cell.ours': 'Ours',
+
+  // Cellular status
+  'cell.pdpType': 'PDP Type',
+
+  // Cellular status
+  'cell.noContexts': 'No data contexts read yet.',
+
+  // Cellular status
+  'cell.oursTag': 'ours',
+
+  // Cellular status
+  'cell.received': 'Received SMS',
+
+  // Cellular status
+  'common.time': 'Time',
+
+  // Cellular status
+  'cell.sender': 'Sender',
+
+  // Cellular status
+  'cell.message': 'Message',
+
+  // Cellular status
+  'cell.noSms': 'No SMS received yet.',
+
+  // Cellular status
+  'cell.sendTitle': 'Send SMS',
+
+  // Cellular status
+  'cell.moHint': 'Mobile-originated via the modem (AT+CMGS). Delivery depends on the SIM\'s SMS plan.',
+
+  // Cellular status
+  'cell.restartRequested': 'Module restart requested — watch the State badge',
+
+  // Cellular status
+  'cell.restartFailed': 'Restart request failed',
+
+  // Cellular status
+  'cell.queued': 'SMS queued — see status below',
+
+  // Cellular status
+  'cell.sendFailed': 'Send failed',
+
+  // Cellular status
+  'cell.cleared': 'SMS history cleared',
+
+  // Cellular status
+  'cell.clearFailed': 'Clear failed',
+
+  // Cellular status
+  'cell.operator': 'Operator',
+
+  // Cellular status
+  'cell.tech': 'Technology',
+
+  // Cellular status
+  'cell.reg': 'Registration',
+
+  // Cellular status
+  'cell.regCs': 'Reg (CS / SMS)',
+
+  // Cellular status
+  'cell.regPs': 'Reg (PS / Data)',
+
+  // Cellular status
+  'cell.regLte': 'Reg (LTE)',
+
+  // Cellular status
+  'cell.capability': 'Capability',
+
+  // Cellular status
+  'cell.ip': 'IP Address',
+
+  // Cellular status
+  'cell.model': 'Model',
+
+  // Cellular status
+  'cell.fw': 'Firmware',
+
+  // Cellular status
+  'cell.reject': 'Reject Reason',
+
+  // Cellular status
+  'cell.smsCount': 'SMS Received',
+
+  // Cellular status
+  'cell.smsStorage': 'SIM SMS Storage',
+
+  // LAN
+  'lan.nameNote': 'Opens this page by name, without knowing the device\'s address:',
+  'lan.hostHelp': 'a-z, 0-9 and -, up to 63; empty: {name}',
+  'lan.lockoutOpen': 'To carry on, join the access point and open',
+  'lan.maximum': 'maximum',
+  'lan.up': 'up',
+  'lan.off': 'off',
+  'lan.clientCount': 'Clients: {n}',
+  'lan.moving': 'Moving to {url}; sign in again there',
+  'lan.apNote': 'The network the device hosts. Clients get addresses from its /24 and share the uplink. An address that is not private or that overlaps the uplink is refused. Turning it off disconnects its clients.',
+  'lan.offNote': 'Saving with Enabled unticked turns router mode off: this network disappears. On a build with no Wi-Fi built in, the setup network iot-<mac> at 192.168.4.1 takes its place, with your password, or the generated one if you have set none. The name, password and address here are kept for when you enable it again.',
+  'lan.radioNote': 'One radio serves this network and the uplink: less power also weakens the link to your router. While the device is joined to a network, the access point uses that network\'s channel.',
+  'lan.lockout1': 'With Web UI access set to Access point only, this page will answer the access point\'s clients and nobody else. If you are connected through your router, it stops responding as soon as you save.',
+  'lan.lockoutKeep': 'To keep using it from your network, cancel and choose Both sides.',
+  'lan.reset1': 'The name goes back to iot-<mac> and your password is removed, so the device\'s generated password applies again. It is shown only on the USB serial console when the device starts. The setup network uses it too.',
+  'lan.reset2': 'Everyone on the access point, including you if you are on it, is disconnected. Router mode and the address do not change.',
+
+  // LAN
+  'lan.title': 'LAN',
+
+  // LAN
+  'lan.deviceName': 'Device Name',
+
+  // LAN
+  'lan.hostName': 'Host name',
+
+  // LAN
+  'lan.saveName': 'Save name',
+
+  // LAN
+  'lan.ap': 'Access Point',
+
+  // LAN
+  'lan.enabled': 'Enabled',
+
+  // LAN
+  'lan.ssid': 'Name (SSID)',
+
+  // LAN
+  'lan.password': 'Password',
+
+  // LAN
+  'lan.unchanged': 'unchanged',
+
+  // LAN
+  'lan.pskHelp': '8–63 characters; empty: unchanged. Also protects the setup network iot-&lt;mac&gt;',
+
+  // LAN
+  'lan.emptyMac': 'Empty: iot-&lt;mac&gt;',
+
+  // LAN
+  'lan.address': 'Address',
+
+  // LAN
+  'lan.addressHelp': 'Device address; clients use the rest of its /24',
+
+  // LAN
+  'lan.webAccess': 'Web UI access',
+
+  // LAN
+  'lan.apOnly': 'Access point only',
+
+  // LAN
+  'lan.bothSides': 'Both sides',
+
+  // LAN
+  'lan.webAccessHelp': 'Who reaches this page while the access point is enabled',
+
+  // LAN
+  'lan.resetDefaults': 'Reset to defaults',
+
+  // LAN
+  'lan.radio': 'Radio',
+
+  // LAN
+  'lan.country': 'Country',
+
+  // LAN
+  'lan.countryHelp': 'Sets the legal channels and power limit',
+
+  // LAN
+  'lan.txPower': 'Transmit power',
+
+  // LAN
+  'lan.channel': 'Channel',
+
+  // LAN
+  'lan.channelHelp': 'Clients rejoin after a change',
+
+  // LAN
+  'lan.saveRadio': 'Save radio',
+
+  // LAN
+  'lan.lockoutTitle': 'Close this page to your network?',
+
+  // LAN
+  'common.cancel': 'Cancel',
+
+  // LAN
+  'lan.saveAnyway': 'Save anyway',
+
+  // LAN
+  'lan.resetTitle': 'Reset the access point?',
+
+  // LAN
+  'common.reset': 'Reset',
+
+  // LAN
+  'lan.networks': 'Networks',
+
+  // LAN
+  'lan.securityCol': 'Security',
+
+  // LAN
+  'lan.clients': 'Clients',
+
+  // LAN
+  'lan.oneNetwork': '1 network',
+
+  // LAN
+  'lan.connected': 'Connected Clients',
+
+  // LAN
+  'lan.noClients': 'No client has joined the access point.',
+
+  // LAN
+  'lan.nameSaved': 'Device name saved',
+
+  // LAN
+  'lan.resetFailed': 'Reset failed',
+
+  // LAN
+  'lan.resetDone': 'Access point reset to defaults',
+
+  // LAN
+  'lan.noAnswer': 'No answer. If you were on this network it may have changed; join it again.',
+
+  // LAN
+  'lan.radioSaved': 'Radio settings saved',
+
+  // LAN
+  'lan.saved': 'LAN config saved',
+
+  // LAN
+  'lan.countryNotSet': 'Not set (world safe)',
 };
 
 export type TextKey = keyof typeof en;

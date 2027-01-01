@@ -6,18 +6,20 @@ import { WifiStatus } from '../../../common/app-globals';
 
 interface ScanEntry { ssid: string; bssid: string; signal: number; flags: string; }
 
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-wifi-scan',
   template: `
     <div class="page">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
-        <h3 style="margin:0;">WiFi Scan Results</h3>
+        <h3 style="margin:0;">{{ 'scan.title' | t }}</h3>
         <button class="btn btn-primary btn-sm" (click)="scan()" [disabled]="scanning">
-          {{ scanning ? 'Scanning…' : 'Scan Now' }}
+          {{ (scanning ? 'scan.scanning' : 'scan.now') | t }}
         </button>
-        <span *ngIf="scanMsg" [style.color]="scanMsg.startsWith('Scan')?'#66bb6a':'#c62828'">{{ scanMsg }}</span>
+        <span *ngIf="scanMsg" [style.color]="scanOk?'#66bb6a':'#c62828'">{{ scanMsg }}</span>
         <span style="margin-left:auto;font-size:12px;color:#757575;">
-          {{ status?.ssid ? 'Connected to ' + status.ssid : 'Disconnected' }}
+          {{ status?.ssid ? ('scan.connectedTo' | t: { ssid: status.ssid || '' }) : ('state.disconnected' | t) }}
           <span *ngIf="status?.rssi != null"> &middot; {{ status.rssi }} dBm</span>
         </span>
       </div>
@@ -25,11 +27,11 @@ interface ScanEntry { ssid: string; bssid: string; signal: number; flags: string
       <clr-datagrid *ngIf="results.length > 0">
         <clr-dg-column>SSID</clr-dg-column>
         <clr-dg-column>BSSID</clr-dg-column>
-        <clr-dg-column>Signal</clr-dg-column>
-        <clr-dg-column>Flags</clr-dg-column>
+        <clr-dg-column>{{ 'scan.signal' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'scan.flags' | t }}</clr-dg-column>
 
         <clr-dg-row *clrDgItems="let r of results">
-          <clr-dg-cell><strong>{{ r.ssid || '(hidden)' }}</strong></clr-dg-cell>
+          <clr-dg-cell><strong>{{ r.ssid || ('scan.hidden' | t) }}</strong></clr-dg-cell>
           <clr-dg-cell><code>{{ r.bssid }}</code></clr-dg-cell>
           <clr-dg-cell>
             <span class="signal-bars">
@@ -40,10 +42,10 @@ interface ScanEntry { ssid: string; bssid: string; signal: number; flags: string
           <clr-dg-cell><span class="flags">{{ r.flags }}</span></clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ results.length }} networks found</clr-dg-footer>
+        <clr-dg-footer>{{ 'scan.found' | t: { n: results.length } }}</clr-dg-footer>
       </clr-datagrid>
-      <p *ngIf="results.length===0 && !loading" style="color:#757575;">No scan results yet — click "Scan Now" to trigger a scan.</p>
-      <p *ngIf="loading">Loading…</p>
+      <p *ngIf="results.length===0 && !loading" style="color:#757575;">{{ 'scan.empty' | t }}</p>
+      <p *ngIf="loading">{{ 'common.loading' | t }}</p>
     </div>
   `,
   styles: [`
@@ -57,10 +59,10 @@ interface ScanEntry { ssid: string; bssid: string; signal: number; flags: string
 export class WifiScanComponent implements OnInit, OnDestroy {
   results: ScanEntry[] = [];
   status: WifiStatus = {};
-  loading = true; scanning = false; scanMsg = '';
+  loading = true; scanning = false; scanMsg = ''; scanOk = false;
   private sub = new Subscription();
 
-  constructor(private http: HttpsvcService, private ds: DataStoreService) {}
+  constructor(private http: HttpsvcService, private ds: DataStoreService, private i18n: I18nService) {}
 
   /// Connection status rides the single shared /status stream; scan results
   /// (wifi.scan.results — large/volatile, not cached) are fetched on each
@@ -90,10 +92,13 @@ export class WifiScanComponent implements OnInit, OnDestroy {
     this.http.triggerScan().subscribe({
       next: (r) => {
         this.scanning = false;
-        this.scanMsg = r.ok ? 'Scan triggered (request #'+r.scan_request+')' : 'Error: '+r.err;
+        this.scanOk = r.ok;
+        this.scanMsg = r.ok
+          ? this.i18n.text('scan.triggered', { n: r.scan_request ?? '' })
+          : this.i18n.text('common.error', { err: r.err ?? '' });
         if (r.ok) setTimeout(() => this.tryParseScan(), 3000);
       },
-      error: () => { this.scanning = false; this.scanMsg = 'Scan request failed'; }
+      error: () => { this.scanning = false; this.scanOk = false; this.scanMsg = this.i18n.text('scan.failed'); }
     });
   }
 
