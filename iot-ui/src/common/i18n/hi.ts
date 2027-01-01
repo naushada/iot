@@ -972,4 +972,627 @@ export const dictionary: Dictionary = {
 
   // Services
   'svc.uptime': 'चालू समय',
+
+  // Users
+  'users.adminEsp': 'पहले से बने admin का पासवर्ड बदलने के लिए <code>admin</code> लिखें।',
+
+  // Users
+  'users.adminLinux': 'पहले से बना <code>admin</code> यहाँ न बनाया जा सकता है, न हटाया जा सकता है।',
+
+  // Counts
+  'count.user.one': '{n} उपयोगकर्ता',
+  'count.user.many': '{n} उपयोगकर्ता',
+
+  // Users
+  'users.hint': 'मौजूदा आईडी देने पर उस उपयोगकर्ता का पासवर्ड और एक्सेस बदलता है।',
+  'users.add': 'जोड़ें / बदलें',
+  'common.noDevice': 'डिवाइस से जवाब नहीं मिला।',
+
+  // Users
+  'users.saved': 'उपयोगकर्ता {id} सहेजा गया',
+
+  // Users
+  'users.deleted': 'उपयोगकर्ता {id} हटाया गया',
+
+  // Users
+  'users.access': 'एक्सेस',
+
+  // Users
+  'common.retry': 'दोबारा कोशिश करें',
+
+  // Users
+  'users.builtin': 'पहले से बना',
+
+  // Users
+  'users.noAccess': 'उपयोगकर्ता प्रबंधन के लिए Admin एक्सेस चाहिए।',
+
+  // Users
+  'users.required': 'आईडी और पासवर्ड ज़रूरी हैं',
+
+  // Users
+  'users.saveFailed': 'उपयोगकर्ता सहेजा नहीं जा सका',
+
+  // Users
+  'users.deleteFailed': 'हटाया नहीं जा सका',
+
+  // Logs
+  'log.setTo': '{level} पर सेट किया',
+
+  // Logs
+  'log.level': 'लॉग स्तर',
+
+  // Logs
+  'log.entries': '{n} प्रविष्टियाँ',
+
+  // Logs
+  'log.keySet': '{key} को {level} पर सेट किया',
+
+  // Logs
+  'log.inherited': 'विरासत में मिला',
+
+  // Logs
+  'log.all': 'सभी डेमन',
+
+  // Logs
+  'log.globalHelp': 'सामान्य डिफ़ॉल्ट — जब किसी डेमन का अलग स्तर तय न हो',
+
+  // Logs
+  'log.counter': 'काउंटर',
+
+  // Logs
+  'log.noCounters': 'अभी कोई काउंटर नहीं।',
+
+  // Logs
+  'log.output': 'आउटपुट',
+
+  // Logs
+  'log.export': 'एक्सपोर्ट',
+
+  // Logs
+  'log.auto': 'अपने आप',
+
+  // Logs
+  'log.empty': 'अभी कोई लॉग नहीं...',
+
+  // Logs
+  'log.setFailed': 'लॉग स्तर सेट नहीं हो सका',
+
+  // Advanced
+  'adv.rebootHint': 'डिवाइस को अभी दोबारा शुरू करें। उसके लौटने तक सेवाएँ कुछ देर बंद रहती हैं; कॉन्फ़िगरेशन और क्रेडेंशियल बने रहते हैं।',
+
+  // Advanced
+  'adv.factoryWarn': '⚠ यह <b>सहेजा हुआ सारा कॉन्फ़िगरेशन, क्रेडेंशियल और नेटवर्क सेटिंग मिटा देता है</b>, डिवाइस को पहली बार शुरू होने वाले डिफ़ॉल्ट पर लौटाता है और फिर रीबूट करता है। डिवाइस शायद नेटवर्क से हट जाएगा और उसे कंसोल से दोबारा सेट करना होगा। <b>इसे पलटा नहीं जा सकता।</b>',
+
+  // Advanced
+  'adv.transferWarn': '⚠ यह <b>डिवाइस को नए मालिक को सौंपता है</b>: मौजूदा ग्राहक के क्रेडेंशियल और VPN भरोसा मिटाता है, क्लाउड से जोड़ भूल जाता है, और दोबारा चालू किए जाने का इंतज़ार करता है। <b>नेटवर्क सेटिंग (WiFi / सेल्युलर) बनी रहती हैं</b> ताकि नया मालिक इसी UI से इसे चालू कर सके — यह फ़ैक्टरी रीसेट नहीं है। डिवाइस आपके बेड़े से निकल जाता है।',
+
+  // Advanced
+  'adv.needAdmin': 'इन कार्रवाइयों के लिए Admin एक्सेस चाहिए।',
+
+  // Advanced
+  'adv.typePre': 'पुष्टि के लिए',
+  'adv.typePost': 'लिखें:',
+  'adv.understand': 'मैं समझता/समझती हूँ कि डिवाइस तुरंत रीबूट होगा।',
+  'adv.rebootButton': 'डिवाइस रीबूट करें',
+  'adv.transferButton': 'डिवाइस सौंपें',
+  'adv.failed': 'विफल',
+
+  // Advanced
+  'adv.rebooting': 'रीबूट का अनुरोध भेजा गया — डिवाइस दोबारा शुरू हो रहा है…',
+
+  // Advanced
+  'adv.rebootSent': 'अनुरोध भेजा गया; हो सकता है डिवाइस रीबूट हो रहा हो।',
+
+  // Advanced
+  'adv.resetting': 'फ़ैक्टरी रीसेट का अनुरोध — डिफ़ॉल्ट पर लौटकर रीबूट हो रहा है…',
+
+  // Advanced
+  'adv.resetSent': 'अनुरोध भेजा गया; हो सकता है डिवाइस रीसेट हो रहा हो।',
+
+  // Advanced
+  'adv.transferring': 'ट्रांसफ़र का अनुरोध — मालिक के क्रेडेंशियल मिटाए जा रहे हैं; डिवाइस दोबारा चालू किए जाने का इंतज़ार करेगा।',
+
+  // Advanced
+  'adv.transferFailed': 'त्रुटि: ट्रांसफ़र का अनुरोध विफल हुआ।',
+
+  // Firmware
+  'fw2.choose': '<code>iot-esp32s3-&lt;version&gt;.tar</code> पैकेज चुनें। नया फ़र्मवेयर दोबारा शुरू होने पर चलता है। यदि वह 10 मिनट में कोई पेज न दे, तो डिवाइस इसी फ़र्मवेयर पर लौट आता है, इसलिए यह पेज खुला रखें।',
+
+  // Firmware
+  'fw2.updateBy': '{source} से अपडेट: {stage}',
+  'fw2.received': '{total} में से {done} KB प्राप्त',
+  'fw2.written': '{n} KB फ़्लैश में लिखा गया',
+  'fw2.rolledBackAt': 'वापस लौटाया गया ({when} को इंस्टॉल हुआ था)',
+
+  // Firmware
+  'fw2.update': 'अपडेट',
+
+  // Firmware
+  'fw2.needHttps': 'अपलोड के लिए HTTPS चाहिए।',
+
+  // Firmware
+  'fw2.adminOnly': 'केवल admin अपडेट कर सकता है।',
+
+  // Firmware
+  'fw2.install': 'इंस्टॉल करें',
+
+  // Firmware
+  'fw2.version': 'संस्करण',
+
+  // Firmware
+  'fw2.board': 'बोर्ड',
+
+  // Firmware
+  'fw2.runningSlot': 'चालू स्लॉट',
+
+  // Firmware
+  'fw2.otherSlot': 'दूसरा स्लॉट',
+
+  // Firmware
+  'fw2.empty': 'खाली',
+
+  // Firmware
+  'fw2.pending': 'अभी पुष्टि नहीं हुई',
+
+  // Firmware
+  'fw2.confirmed': 'पुष्टि हो चुकी',
+
+  // Firmware
+  'fw2.rolledBack': 'वापस लौटाया गया',
+
+  // Firmware
+  'fw2.uploading': 'अपलोड हो रहा है…',
+
+  // Firmware
+  'fw2.installed': 'इंस्टॉल हो गया। डिवाइस दोबारा शुरू हो रहा है…',
+
+  // Firmware
+  'fw2.notBack': 'डिवाइस वापस नहीं आया। 10 मिनट के भीतर यह पेज फिर खोलें, नहीं तो वह पुराने फ़र्मवेयर पर लौट जाएगा।',
+
+  // System
+  'sys.firmware': 'फ़र्मवेयर',
+  'sys.web': 'वेब UI',
+  'sys.system': 'सेटिंग और सिस्टम',
+  'sys.free': 'आवंटित नहीं',
+  'sys.flash': 'फ़्लैश',
+  'sys.count': '{n} पार्टिशन',
+  'sys.area': 'सिस्टम क्षेत्र',
+  'sys.notKnown': 'पता नहीं',
+  'sys.running': 'चालू',
+  'sys.previous': 'पिछला',
+  'sys.firmwareIn': 'फ़र्मवेयर {version} ({state})',
+  'sys.webRunning': 'वेब UI (चालू)',
+  'sys.webSpare': 'वेब UI (अतिरिक्त)',
+
+  // System
+  'sys.partitions': 'फ़्लैश पार्टिशन',
+
+  // System
+  'sys.used': 'इस्तेमाल हुई जगह',
+
+  // System
+  'sys.partition': 'पार्टिशन',
+
+  // System
+  'sys.contents': 'सामग्री',
+
+  // System
+  'sys.size': 'आकार',
+
+  // System
+  'sys.usedCol': 'इस्तेमाल',
+
+  // System
+  'sys.usage': 'उपयोग',
+
+  // System
+  'sys.empty': 'खाली फ़र्मवेयर स्लॉट',
+
+  // System
+  'sys.nvs': 'Wi-Fi और सिस्टम डेटा',
+
+  // System
+  'sys.phy': 'रेडियो कैलिब्रेशन',
+
+  // System
+  'sys.otadata': 'कौन सा फ़र्मवेयर स्लॉट बूट होता है',
+
+  // System
+  'sys.config': 'सेटिंग (दोनों स्लॉट में साझा)',
+
+  // Terminal
+  'shell.hint': 'इस डिवाइस का शेल — <code>iot-httpd</code> सेवा उपयोगकर्ता के रूप में चलता है, <strong>root के रूप में नहीं</strong> (इसलिए <code>ping</code>, पैकेज इंस्टॉल और <code>/etc</code> में लिखने का अधिकार नहीं है)। केवल Admin के लिए; खाली रहने पर या पेज छोड़ने पर सत्र ख़त्म हो जाता है।',
+
+  // Terminal
+  'shell.closed': 'बंद',
+  'shell.connecting': 'जुड़ रहा है…',
+
+  // Terminal
+  'shell.new': 'नया सत्र',
+
+  // HTTP
+  'http.info': 'डिवाइस का वेब UI / REST API <code>http.*</code> स्कीमा से <code>iot-httpd</code> चलाता है। TLS पाथ और Auth ~2s में लागू हो जाते हैं; <code>http.workers</code> के लिए दोबारा शुरू करना पड़ता है। <strong>Listen IP / Port / Scheme केवल पढ़ने के लिए हैं</strong> — डिवाइस कंटेनर एक तय पोर्ट खोलता है (और क्लाउड अपने VPN प्रॉक्सी से इसी पर पहुँचता है); इन्हें बदलने पर UI तक पहुँच बंद हो जाएगी।',
+
+  // HTTP
+  'http.shellWarn': 'इस डिवाइस पर रिमोट <strong>शेल</strong> — <code>iot-httpd</code> सेवा उपयोगकर्ता के रूप में चलता है (<strong>root नहीं</strong>), फिर भी यह रिमोट शेल है और यहाँ हमले का सबसे बड़ा रास्ता है। केवल Admin, खाली रहने पर बंद। ज़रूरत न हो तो बंद रखें। हर खुला टर्मिनल एक HTTP वर्कर रोकता है, इसलिए चालू करने से पहले वर्कर थ्रेड ≥ 2 रखें (और दोबारा शुरू करें)।',
+
+  // HTTP
+  'http.tlsHint': '(https के लिए ज़रूरी)',
+  'http.ca': 'CA बंडल (PEM)',
+  'http.caHint': '(वैकल्पिक — mTLS चालू करता है)',
+  'http.shell': 'रिमोट शेल',
+  'http.shellPage': '(टर्मिनल पेज)',
+
+  // HTTP
+  'http.authState': 'Auth {state}',
+
+  // HTTP
+  'http.shellState': 'रिमोट शेल {state}',
+
+  // HTTP
+  'http.on': 'चालू',
+  'http.off': 'बंद',
+
+  // HTTP
+  'http.title': 'HTTP सर्वर कॉन्फ़िगरेशन',
+
+  // HTTP
+  'http.listen': 'सुनने का पता',
+
+  // HTTP
+  'http.portHelp': 'डिवाइस पर कंटेनर इसे तय करता है।',
+
+  // HTTP
+  'http.scheme': 'स्कीम',
+
+  // HTTP
+  'http.workers': 'वर्कर थ्रेड',
+
+  // HTTP
+  'http.workersHelp': '0 = उसी थ्रेड में। बदलने के लिए दोबारा शुरू करना होगा।',
+
+  // HTTP
+  'http.cert': 'सर्टिफ़िकेट (PEM)',
+
+  // HTTP
+  'http.key': 'निजी कुंजी (PEM)',
+
+  // HTTP
+  'http.auth': 'प्रमाणीकरण चालू करें',
+
+  // HTTP
+  'http.authHelp': 'बंद होने पर सभी /api/v1/* रास्ते सार्वजनिक होते हैं',
+
+  // HTTP
+  'http.enableShell': 'रिमोट शेल (टर्मिनल) चालू करें',
+
+  // HTTP
+  'http.toggleFailed': 'बदला नहीं जा सका',
+
+  // HTTP
+  'http.saved': 'HTTP कॉन्फ़िगरेशन सहेजा गया',
+
+  // LwM2M
+  'm2m.pushed': 'ये मान चालू करते समय बूटस्ट्रैप सर्वर भेजता है और केवल पढ़े जा सकते हैं। बूटस्ट्रैप सर्वर और PSK <strong>सुरक्षा</strong> टैब पर सेट करें।',
+  'm2m.securityTitle': 'LwM2M सुरक्षा (बूटस्ट्रैप)',
+  'm2m.serverTitle': 'LwM2M सर्वर (डिवाइस प्रबंधन)',
+  'm2m.generating': 'बनाया जा रहा है…',
+  'm2m.generate': 'BS PSK बनाएँ',
+  'm2m.saveCustom': 'कस्टम BS PSK सहेजें',
+
+  // LwM2M
+  'm2m.pskText': 'बूटस्ट्रैप हैंडशेक के लिए 32-बाइट की साझा कुंजी बनाएँ, फिर <strong>क्रम संख्या</strong> और बनी कुंजी cloud-ui के प्रोविज़निंग पेज में डालें। कुंजी सहेजी जाती है पर पढ़ी नहीं जा सकती, और यहाँ केवल एक बार दिखती है।',
+
+  // LwM2M
+  'm2m.pskDev': 'BS PSK बनाने और सहेजने के लिए कमीशनिंग मोड (<code>iot.dev.mode</code>) चालू करें।',
+
+  // LwM2M
+  'm2m.overrideHelp': 'बंद → पहचान sha256(endpoint) से बनती है (डिफ़ॉल्ट)। चालू → नीचे दी गई वेंडर की पहचान और कुंजी इस्तेमाल होती है। DM कॉन्फ़िगरेशन नहीं बदलता।',
+
+  // LwM2M
+  'm2m.overrideNote': 'सहेजने पर मौजूदा बूटस्ट्रैप DTLS सत्र बंद होता है और क्लाइंट इन क्रेडेंशियल से अपने आप नया सत्र बनाता है।',
+
+  // LwM2M
+  'm2m.useCustom': 'कस्टम बूटस्ट्रैप PSK इस्तेमाल करें (तीसरे पक्ष का वेंडर)',
+
+  // LwM2M
+  'm2m.dmUri': 'DM सर्वर URI',
+
+  // LwM2M
+  'm2m.binding': 'बाइंडिंग मोड',
+
+  // LwM2M
+  'm2m.lifetime': 'अवधि (s)',
+
+  // LwM2M
+  'm2m.serial': 'क्रम संख्या',
+
+  // LwM2M
+  'm2m.serialPh': 'डिवाइस की क्रम संख्या लिखें',
+
+  // LwM2M
+  'm2m.serialSet': 'पहले से तय — केवल पढ़ने के लिए। endpoint और BS PSK पहचान के रूप में इस्तेमाल होती है।',
+
+  // LwM2M
+  'm2m.serialPrinted': 'डिवाइस पर छपी है। endpoint और BS PSK पहचान के रूप में इस्तेमाल होती है।',
+
+  // LwM2M
+  'm2m.serialNeedDev': 'क्रम संख्या डालने के लिए कमीशनिंग मोड (iot.dev.mode) चालू करें',
+
+  // LwM2M
+  'm2m.bsUri': 'बूटस्ट्रैप सर्वर URI',
+
+  // LwM2M
+  'm2m.bsFrom': 'डिवाइस कहाँ से बूटस्ट्रैप होता है',
+
+  // LwM2M
+  'm2m.bsNeedDev': 'बूटस्ट्रैप URI डालने के लिए कमीशनिंग मोड चालू करें',
+
+  // LwM2M
+  'm2m.pskTitle': 'बूटस्ट्रैप PSK (कमीशनिंग)',
+
+  // LwM2M
+  'm2m.generated': 'बनी हुई BS PSK (अभी कॉपी करें)',
+
+  // LwM2M
+  'm2m.identity': 'BS PSK पहचान',
+
+  // LwM2M
+  'm2m.identityPh': 'वेंडर की बूटस्ट्रैप पहचान',
+
+  // LwM2M
+  'm2m.identityHelp': 'DTLS PSK पहचान के रूप में जैसी की तैसी इस्तेमाल होती है',
+
+  // LwM2M
+  'm2m.keyHex': 'BS PSK कुंजी (hex)',
+
+  // LwM2M
+  'm2m.keyPh': 'hex, जैसे 64 अक्षर — मौजूदा रखने के लिए खाली छोड़ें',
+
+  // LwM2M
+  'm2m.keyHelp': 'केवल लिखने के लिए। खाली सहेजने पर पुरानी कुंजी बनी रहती है।',
+
+  // LwM2M
+  'm2m.commSaved': 'कमीशनिंग सहेजी गई',
+
+  // LwM2M
+  'm2m.pskDone': 'BS PSK बन गई — क्रम संख्या और कुंजी cloud-ui प्रोविज़निंग में डालें',
+
+  // LwM2M
+  'm2m.pskFailed': 'PSK सहेजी नहीं जा सकी',
+
+  // LwM2M
+  'm2m.needIdentity': 'बूटस्ट्रैप PSK पहचान लिखें',
+
+  // LwM2M
+  'm2m.notHex': 'PSK कुंजी hex होनी चाहिए (0-9, a-f)',
+
+  // LwM2M
+  'm2m.oddHex': 'PSK कुंजी की hex लंबाई सम होनी चाहिए',
+
+  // LwM2M
+  'm2m.customOn': 'कस्टम बूटस्ट्रैप PSK सहेजी गई — DTLS फिर बनाने के लिए क्लाइंट दोबारा शुरू हो रहा है',
+
+  // LwM2M
+  'm2m.customOff': 'कस्टम बूटस्ट्रैप PSK बंद की गई — क्लाइंट दोबारा शुरू हो रहा है (निकाली गई पहचान)',
+
+  // Software
+  'sw.switchHint': 'बदलने पर चुना हुआ बैंक अगले बूट के लिए तय होता है और डिवाइस रीबूट होता है। यदि नया बैंक {bootAttempts} प्रयासों के बाद भी ठीक से न चले, तो बूटलोडर अपने आप मौजूदा बैंक पर लौट आता है।',
+
+  // Software
+  'sw.switchWarn': 'डिवाइस तुरंत रीबूट होता है। यदि चुना हुआ बैंक ठीक से न चले तो वह अपने आप मौजूदा बैंक पर लौट आता है — पर दोनों हालत में डिवाइस कुछ देर ऑफ़लाइन रहेगा।',
+
+  // Software
+  'sw.opkgHint': 'डिवाइस पर <code>opkg install</code> चलाता है और प्रभावित डेमन दोबारा शुरू करता है। URL में <code>?sha256=</code> और <code>?version=</code> हो सकते हैं।',
+
+  // Software
+  'sw.drop': '<code>.ipk</code> / <code>.tar.gz</code> / <code>.raucb</code> यहाँ खींचकर छोड़ें, या चुनने के लिए क्लिक करें',
+
+  // Software
+  'sw.chunks': 'डिवाइस पर टुकड़ों में अपलोड होकर वहीं इंस्टॉल होता है: <code>.ipk</code>/<code>.tar.gz</code> <code>opkg</code> से, <code>.raucb</code> <code>rauc</code> से (A/B इमेज — RAUC वाली इमेज चाहिए)।',
+
+  // Software
+  'sw.installing': 'अपलोड हो गया — {name} इंस्टॉल हो रहा है…',
+
+  // Software
+  'sw.rebootInto': 'इस बैंक में रीबूट करें',
+  'sw.versionLower': 'संस्करण {version}',
+  'sw.runningBank': 'चालू बैंक',
+  'sw.abImage': '(A/B इमेज)',
+  'sw.banks': 'A/B बैंक',
+  'sw.dualBank': '(दो बैंक वाली इमेज)',
+  'sw.unconfirmed': 'पुष्टि नहीं',
+  'sw.standby': 'तैयार',
+  'sw.switch': 'बदलें और रीबूट करें',
+  'sw.uploadingFile': '{name} अपलोड हो रहा है — {pct}%…',
+  'sw.applying': 'लागू हो रहा है…',
+  'sw.apply': 'लागू करें',
+  'sw.idle': 'खाली',
+  'sw.downloading': 'डाउनलोड हो रहा है',
+  'sw.downloaded': 'डाउनलोड हो गया',
+  'sw.updating': 'अपडेट हो रहा है',
+  'sw.success': 'सफल',
+  'sw.integrity': 'अखंडता त्रुटि',
+  'sw.uri': 'URI त्रुटि',
+  'sw.install': 'इंस्टॉल त्रुटि',
+  'sw.skipped': 'छोड़ा गया',
+  'sw.errorN': 'त्रुटि {n}',
+
+  // Software
+  'sw.title': 'सॉफ़्टवेयर अपडेट',
+
+  // Software
+  'sw.installedVersion': 'इंस्टॉल किया संस्करण',
+
+  // Software
+  'sw.package': 'पैकेज',
+
+  // Software
+  'sw.download': 'डाउनलोड',
+
+  // Software
+  'sw.downloadingDots': 'डाउनलोड हो रहा है…',
+
+  // Software
+  'sw.result': 'नतीजा',
+
+  // Software
+  'sw.bank': 'बैंक',
+
+  // Software
+  'sw.status': 'स्थिति',
+
+  // Software
+  'sw.current': 'मौजूदा',
+
+  // Software
+  'sw.switchTitle': 'बैंक बदलें और रीबूट करें?',
+
+  // Software
+  'sw.rebooting': 'रीबूट हो रहा है…',
+
+  // Software
+  'sw.applyTitle': 'पैकेज लागू करें (.ipk URL)',
+
+  // Software
+  'sw.packageUrl': 'पैकेज URL',
+
+  // Software
+  'sw.orDrop': 'या पैकेज यहाँ छोड़ें',
+
+  // Software
+  'sw.noAccess': 'सॉफ़्टवेयर अपडेट के लिए Admin एक्सेस चाहिए।',
+
+  // Software
+  'sw.switchRequested': 'बैंक बदलने का अनुरोध — डिवाइस रीबूट हो रहा है…',
+
+  // Software
+  'sw.switchFailed': 'बैंक बदला नहीं जा सका',
+
+  // Software
+  'sw.urlRequired': 'पैकेज URL ज़रूरी है',
+
+  // Software
+  'sw.started': 'अपडेट शुरू हुआ',
+
+  // Software
+  'sw.updateFailed': 'अपडेट विफल हुआ',
+
+  // Software
+  'sw.pick': '.ipk, .tar, .tar.gz, .tgz या .raucb फ़ाइल चुनें',
+
+  // Software
+  'sw.uploadFailed': 'अपलोड विफल हुआ',
+
+  // Containers
+  'ct.hint': 'इस डिवाइस के आर्किटेक्चर (linux/arm64) के लिए OCI/Docker रजिस्ट्री से ऊपर दिए नाम के नए कंटेनर में इमेज लाता है, फिर उसकी पंक्ति से <strong>चलाएँ</strong>। <strong>Host</strong> नेटवर्किंग डिवाइस का IP साझा करती है; <strong>Bridge</strong> हर कंटेनर को अपना IP देती है (<code>10.88.0.2</code>, <code>.3</code>, …)। क्रेडेंशियल केवल एक बार भेजे जाते हैं, वापस पढ़े नहीं जाते।',
+
+  // Counts
+  'count.container.one': '{n} कंटेनर',
+  'count.container.many': '{n} कंटेनर',
+
+  // Containers
+  'ct.pullingPct': 'लाया जा रहा है {pct}%',
+  'ct.pulling': 'लाया जा रहा है…',
+  'ct.pull': 'लाएँ',
+  'ct.limit': 'सीमा {n}',
+  'ct.noLimit': 'कोई सीमा नहीं',
+  'ct.override': '(बदलने के लिए)',
+  'ct.regUser': 'रजिस्ट्री यूज़र',
+  'ct.regPass': 'रजिस्ट्री पासवर्ड',
+  'ct.orBlank': 'या खाली',
+  'ct.noOutput': '(कंसोल का कोई आउटपुट नहीं)',
+
+  // Containers
+  'ct.fetching': '{name} के लॉग लाए जा रहे हैं…',
+
+  // Containers
+  'ct.refreshing': 'लॉग ताज़ा हो रहे हैं…',
+
+  // Containers
+  'ct.pullingAs': '{image} को {name} के रूप में लाया जा रहा है…',
+
+  // Containers
+  'ct.starting': '{name} शुरू हो रहा है…',
+
+  // Containers
+  'ct.stopFirst': '{name} रुक रहा है — रुकने पर फिर हटाएँ',
+
+  // Containers
+  'ct.stopping': '{name} रुक रहा है…',
+
+  // Containers
+  'ct.removing': '{name} हटाया जा रहा है…',
+
+  // Containers
+  'ct.actionFailed': '{action} विफल हुआ',
+
+  // Containers
+  'ct.image': 'इमेज',
+
+  // Containers
+  'ct.net': 'नेट',
+
+  // Containers
+  'ct.mem': 'मेमोरी',
+
+  // Containers
+  'ct.run': 'चलाएँ',
+
+  // Containers
+  'ct.stop': 'रोकें',
+
+  // Containers
+  'ct.empty': 'अभी कोई कंटेनर नहीं — बनाने के लिए नीचे से इमेज लाएँ।',
+
+  // Containers
+  'ct.add': 'कंटेनर जोड़ें',
+
+  // Containers
+  'ct.imageRef': 'इमेज का पता',
+
+  // Containers
+  'ct.network': 'नेटवर्क',
+
+  // Containers
+  'ct.host': 'Host (डिवाइस का साझा IP)',
+
+  // Containers
+  'ct.bridge': 'Bridge (अपना IP)',
+
+  // Containers
+  'ct.memLimit': 'मेमोरी सीमा',
+
+  // Containers
+  'ct.close': 'बंद करें',
+
+  // Containers
+  'ct.noAccess': 'कंटेनर प्रबंधन के लिए Admin एक्सेस चाहिए।',
+
+  // Containers
+  'ct.nameRequired': 'कंटेनर का नाम ज़रूरी है',
+
+  // Containers
+  'ct.refRequired': 'इमेज का पता ज़रूरी है',
+
+  // Containers
+  'ct.pullFailed': 'इमेज लाई नहीं जा सकी',
+
+  // Routes
+  'rt.routerState': 'राउटर की स्थिति',
+
+  // Routes
+  'rt.table': 'रूटिंग तालिका',
+
+  // Routes
+  'rt.ifaces': 'इंटरफ़ेस',
+
+  // Logs
+  'log.diag': 'जाँच जानकारी',
+
+  // Containers
+  'ct.entrypoint': 'एंट्रीपॉइंट',
+
+  // Port forward
+  'pf.client': '(LwM2M क्लाइंट)',
 };

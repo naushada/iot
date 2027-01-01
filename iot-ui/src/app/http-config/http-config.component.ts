@@ -5,24 +5,20 @@ import { SessionService } from '../../common/session.service';
 import { ToastService } from '../../common/toast.service';
 import { DataStoreService } from '../../common/datastore.service';
 
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-http-config',
   template: `
     <div class="page">
-      <h3>HTTP Server Configuration</h3>
+      <h3>{{ 'http.title' | t }}</h3>
 
       <div class="info-card">
-        <p>The device web UI / REST API is served by <code>iot-httpd</code>
-        from the <code>http.*</code> schema. TLS paths + Auth hot-reload within
-        ~2s; <code>http.workers</code> needs a restart.
-        <strong>Listen IP / Port / Scheme are read-only</strong> — the device
-        container publishes a fixed port (and the cloud reaches this UI through
-        its VPN proxy on it); editing them would rebind the server into a
-        publish mismatch and lock the device UI out.</p>
+        <p [innerHTML]="'http.info' | t"></p>
       </div>
 
       <form [formGroup]="form" (ngSubmit)="save()" *ngIf="!loading">
-        <h4 style="margin-top:24px;">Listen</h4>
+        <h4 style="margin-top:24px;">{{ 'http.listen' | t }}</h4>
         <div class="form-grid">
           <clr-input-container>
             <label>IP</label>
@@ -31,14 +27,14 @@ import { DataStoreService } from '../../common/datastore.service';
             <clr-control-helper *dsDebug><app-ds-hint key="http.listen.ip"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container>
-            <label>Port</label>
+            <label>{{ 'vpn.port' | t }}</label>
             <input clrInput [disabled]="!isAdmin" type="number"
                    formControlName="port" min="1" max="65535" />
-            <clr-control-helper>Fixed by the container on a device deploy.</clr-control-helper>
+            <clr-control-helper>{{ 'http.portHelp' | t }}</clr-control-helper>
             <clr-control-helper *dsDebug><app-ds-hint key="http.listen.port"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-select-container>
-            <label>Scheme</label>
+            <label>{{ 'http.scheme' | t }}</label>
             <select clrSelect [disabled]="!isAdmin" formControlName="scheme">
               <option value="http">HTTP</option>
               <option value="https">HTTPS</option>
@@ -46,30 +42,30 @@ import { DataStoreService } from '../../common/datastore.service';
             <clr-control-helper *dsDebug><app-ds-hint key="http.listen.scheme"></app-ds-hint></clr-control-helper>
           </clr-select-container>
           <clr-input-container>
-            <label>Worker Threads</label>
+            <label>{{ 'http.workers' | t }}</label>
             <input clrInput [disabled]="!isAdmin" type="number"
                    formControlName="workers" min="0" max="64" />
-            <clr-control-helper>0 = inline. Requires restart to change.</clr-control-helper>
+            <clr-control-helper>{{ 'http.workersHelp' | t }}</clr-control-helper>
             <clr-control-helper *dsDebug><app-ds-hint key="http.workers"></app-ds-hint></clr-control-helper>
           </clr-input-container>
         </div>
 
-        <h4 style="margin-top:32px;">TLS <span class="hint">(required for https)</span></h4>
+        <h4 style="margin-top:32px;">TLS <span class="hint">{{ 'http.tlsHint' | t }}</span></h4>
         <div class="form-grid">
           <clr-input-container>
-            <label>Certificate (PEM)</label>
+            <label>{{ 'http.cert' | t }}</label>
             <input clrInput [disabled]="!isAdmin" formControlName="cert"
                    placeholder="/etc/iot/certs/server.crt" />
             <clr-control-helper *dsDebug><app-ds-hint key="http.tls.cert"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container>
-            <label>Private Key (PEM)</label>
+            <label>{{ 'http.key' | t }}</label>
             <input clrInput [disabled]="!isAdmin" formControlName="key"
                    placeholder="/etc/iot/certs/server.key" />
             <clr-control-helper *dsDebug><app-ds-hint key="http.tls.key"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container>
-            <label>CA Bundle (PEM) <span class="hint">(optional — enables mTLS)</span></label>
+            <label>{{ 'http.ca' | t }} <span class="hint">{{ 'http.caHint' | t }}</span></label>
             <input clrInput [disabled]="!isAdmin" formControlName="ca"
                    placeholder="/etc/iot/certs/ca.crt" />
             <clr-control-helper *dsDebug><app-ds-hint key="http.tls.ca"></app-ds-hint></clr-control-helper>
@@ -84,21 +80,14 @@ import { DataStoreService } from '../../common/datastore.service';
                      [ngModel]="authEnabled"
                      (ngModelChange)="toggleAuth($event)"
                      [ngModelOptions]="{standalone: true}" />
-              <label>Enable Authentication</label>
+              <label>{{ 'http.auth' | t }}</label>
             </clr-checkbox-wrapper>
-            <clr-control-helper>When disabled, all /api/v1/* routes are public</clr-control-helper>
+            <clr-control-helper>{{ 'http.authHelp' | t }}</clr-control-helper>
           </clr-checkbox-container>
         </div>
 
-        <h4 style="margin-top:32px;">Remote Shell
-          <span class="hint">(device-ui Terminal page)</span></h4>
-        <div class="warn-card">
-          A remote <strong>shell</strong> on this device — runs as the
-          <code>iot-httpd</code> service user (<strong>not root</strong>), but
-          still a remote shell and the largest attack surface here. Admin-only,
-          idle-reaped. Leave OFF unless you need it. Each open terminal holds one
-          HTTP worker, so set Worker Threads ≥ 2 (and restart) before enabling.
-        </div>
+        <h4 style="margin-top:32px;">{{ 'http.shell' | t }} <span class="hint">{{ 'http.shellPage' | t }}</span></h4>
+        <div class="warn-card" [innerHTML]="'http.shellWarn' | t"></div>
         <div class="form-grid">
           <clr-checkbox-container>
             <clr-checkbox-wrapper>
@@ -106,7 +95,7 @@ import { DataStoreService } from '../../common/datastore.service';
                      [ngModel]="shellEnabled"
                      (ngModelChange)="toggleShell($event)"
                      [ngModelOptions]="{standalone: true}" />
-              <label>Enable Remote Shell (Terminal)</label>
+              <label>{{ 'http.enableShell' | t }}</label>
             </clr-checkbox-wrapper>
             <clr-control-helper *dsDebug><app-ds-hint key="http.shell.enabled"></app-ds-hint></clr-control-helper>
           </clr-checkbox-container>
@@ -114,7 +103,7 @@ import { DataStoreService } from '../../common/datastore.service';
 
         <div style="margin-top:24px;" *ngIf="isAdmin">
           <button type="submit" class="btn btn-primary" [disabled]="saving">
-            {{ saving ? 'Saving…' : 'Save' }}
+            {{ (saving ? 'common.saving' : 'common.save') | t }}
           </button>
         </div>
       </form>
@@ -130,7 +119,7 @@ import { DataStoreService } from '../../common/datastore.service';
       background: #f0f5ff; border: 1px solid #b3d4ff; border-radius: 4px;
       padding: 12px 16px; font-size: 13px; color: #333;
     }
-    .info-card code { background: #d0e4ff; padding: 1px 4px; border-radius: 2px; font-size: 12px; }
+    ::ng-deep .info-card code { background: #d0e4ff; padding: 1px 4px; border-radius: 2px; font-size: 12px; }
     .warn-card {
       background: #fff7e6; border: 1px solid #ffd591; border-radius: 4px;
       padding: 12px 16px; font-size: 13px; color: #663c00; margin-bottom: 12px;
@@ -156,8 +145,7 @@ export class HttpConfigComponent implements OnInit, OnDestroy {
     fb: FormBuilder,
     private session: SessionService,
     private toast: ToastService,
-    private ds: DataStoreService
-  ) {
+    private ds: DataStoreService, private i18n: I18nService) {
     this.form = fb.group({
       ip:      ['0.0.0.0'],
       port:    [8080],
@@ -209,20 +197,20 @@ export class HttpConfigComponent implements OnInit, OnDestroy {
   toggleAuth(v: boolean): void {
     this.ds.write([{ key: 'http.auth.enabled', value: v }]).subscribe({
       next: (r) => {
-        if (r.ok) { this.authEnabled = v; this.toast.success('Auth ' + (v ? 'enabled' : 'disabled')); }
-        else this.toast.error(r.err || 'Toggle failed');
+        if (r.ok) { this.authEnabled = v; this.toast.success(this.i18n.text('http.authState', { state: this.i18n.text(v ? 'http.on' : 'http.off') })); }
+        else this.toast.error(r.err || this.i18n.text('http.toggleFailed'));
       },
-      error: () => this.toast.error('Toggle failed')
+      error: () => this.toast.error(this.i18n.text('http.toggleFailed'))
     });
   }
 
   toggleShell(v: boolean): void {
     this.ds.write([{ key: 'http.shell.enabled', value: v }]).subscribe({
       next: (r) => {
-        if (r.ok) { this.shellEnabled = v; this.toast.success('Remote shell ' + (v ? 'enabled' : 'disabled')); }
-        else this.toast.error(r.err || 'Toggle failed');
+        if (r.ok) { this.shellEnabled = v; this.toast.success(this.i18n.text('http.shellState', { state: this.i18n.text(v ? 'http.on' : 'http.off') })); }
+        else this.toast.error(r.err || this.i18n.text('http.toggleFailed'));
       },
-      error: () => this.toast.error('Toggle failed')
+      error: () => this.toast.error(this.i18n.text('http.toggleFailed'))
     });
   }
 
@@ -239,10 +227,10 @@ export class HttpConfigComponent implements OnInit, OnDestroy {
     ]).subscribe({
       next: (r) => {
         this.saving = false;
-        if (r.ok) this.toast.success('HTTP config saved');
-        else this.toast.error(r.err || 'Save failed');
+        if (r.ok) this.toast.success(this.i18n.text('http.saved'));
+        else this.toast.error(r.err || this.i18n.text('common.saveFailed'));
       },
-      error: () => { this.saving = false; this.toast.error('Save failed'); }
+      error: () => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 }

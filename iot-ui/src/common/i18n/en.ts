@@ -512,10 +512,10 @@ export const en = {
   'lan.unchanged': 'unchanged',
 
   // LAN
-  'lan.pskHelp': '8–63 characters; empty: unchanged. Also protects the setup network iot-&lt;mac&gt;',
+  'lan.pskHelp': '8–63 characters; empty: unchanged. Also protects the setup network iot-<mac>',
 
   // LAN
-  'lan.emptyMac': 'Empty: iot-&lt;mac&gt;',
+  'lan.emptyMac': 'Empty: iot-<mac>',
 
   // LAN
   'lan.address': 'Address',
@@ -971,6 +971,629 @@ export const en = {
 
   // Services
   'svc.uptime': 'Uptime',
+
+  // Users
+  'users.adminEsp': 'Enter <code>admin</code> to change the built-in admin\'s password.',
+
+  // Users
+  'users.adminLinux': 'The built-in <code>admin</code> can\'t be created or deleted here.',
+
+  // Counts
+  'count.user.one': '{n} user',
+  'count.user.many': '{n} users',
+
+  // Users
+  'users.hint': 'Existing ID updates that user\'s password & access.',
+  'users.add': 'Add / Update',
+  'common.noDevice': 'The device did not answer.',
+
+  // Users
+  'users.saved': 'User {id} saved',
+
+  // Users
+  'users.deleted': 'User {id} deleted',
+
+  // Users
+  'users.access': 'Access',
+
+  // Users
+  'common.retry': 'Retry',
+
+  // Users
+  'users.builtin': 'built-in',
+
+  // Users
+  'users.noAccess': 'You need Admin access to manage users.',
+
+  // Users
+  'users.required': 'ID and password required',
+
+  // Users
+  'users.saveFailed': 'Failed to save user',
+
+  // Users
+  'users.deleteFailed': 'Delete failed',
+
+  // Logs
+  'log.setTo': 'Set to {level}',
+
+  // Logs
+  'log.level': 'Log Level',
+
+  // Logs
+  'log.entries': '{n} entries',
+
+  // Logs
+  'log.keySet': '{key} set to {level}',
+
+  // Logs
+  'log.inherited': 'inherited',
+
+  // Logs
+  'log.all': 'All Daemons',
+
+  // Logs
+  'log.globalHelp': 'Global default — used when per-daemon is unset',
+
+  // Logs
+  'log.counter': 'Counter',
+
+  // Logs
+  'log.noCounters': 'No counters yet.',
+
+  // Logs
+  'log.output': 'Output',
+
+  // Logs
+  'log.export': 'Export',
+
+  // Logs
+  'log.auto': 'auto',
+
+  // Logs
+  'log.empty': 'No log output yet...',
+
+  // Logs
+  'log.setFailed': 'Failed to set log level',
+
+  // Advanced
+  'adv.rebootHint': 'Restart the device now. Services are briefly unavailable while it comes back up; configuration and credentials are preserved.',
+
+  // Advanced
+  'adv.factoryWarn': '⚠ This <b>wipes ALL persisted configuration, credentials, and network settings</b>, returning the device to first-boot (Lua schema) defaults, then reboots. The device will likely drop off the network and need re-setup from the console. <b>This cannot be undone.</b>',
+
+  // Advanced
+  'adv.transferWarn': '⚠ This <b>re-homes the device to a new owner</b>: it wipes the current customer\'s credentials and VPN trust and forgets the cloud binding, then parks for re-commissioning. <b>Network settings (WiFi / cellular) are kept</b> so the new owner can re-commission from this UI — this is not a factory reset. The device leaves your fleet.',
+
+  // Advanced
+  'adv.needAdmin': 'Admin access is required for these actions.',
+
+  // Advanced
+  'adv.typePre': 'Type',
+  'adv.typePost': 'to confirm:',
+  'adv.understand': 'I understand the device will reboot immediately.',
+  'adv.rebootButton': 'Reboot Device',
+  'adv.transferButton': 'Transfer Device',
+  'adv.failed': 'failed',
+
+  // Advanced
+  'adv.rebooting': 'Reboot requested — the device is restarting…',
+
+  // Advanced
+  'adv.rebootSent': 'Request sent; the device may already be rebooting.',
+
+  // Advanced
+  'adv.resetting': 'Factory reset requested — wiping to defaults and rebooting…',
+
+  // Advanced
+  'adv.resetSent': 'Request sent; the device may already be resetting.',
+
+  // Advanced
+  'adv.transferring': 'Transfer requested — wiping owner credentials; the device will park for re-commissioning.',
+
+  // Advanced
+  'adv.transferFailed': 'Error: transfer request failed.',
+
+  // Firmware
+  'fw2.choose': 'Choose an <code>iot-esp32s3-&lt;version&gt;.tar</code> package. The new firmware starts after a restart. If it serves no page within 10 minutes, the device goes back to this one, so keep this page open.',
+
+  // Firmware
+  'fw2.updateBy': 'Update by {source}: {stage}',
+  'fw2.received': '{done} of {total} KB received by the core',
+  'fw2.written': '{n} KB written to flash',
+  'fw2.rolledBackAt': 'rolled back (installed {when})',
+
+  // Firmware
+  'fw2.update': 'Update',
+
+  // Firmware
+  'fw2.needHttps': 'Uploading needs HTTPS.',
+
+  // Firmware
+  'fw2.adminOnly': 'Only an admin can update.',
+
+  // Firmware
+  'fw2.install': 'Install',
+
+  // Firmware
+  'fw2.version': 'Version',
+
+  // Firmware
+  'fw2.board': 'Board',
+
+  // Firmware
+  'fw2.runningSlot': 'Running slot',
+
+  // Firmware
+  'fw2.otherSlot': 'Other slot',
+
+  // Firmware
+  'fw2.empty': 'empty',
+
+  // Firmware
+  'fw2.pending': 'not yet confirmed',
+
+  // Firmware
+  'fw2.confirmed': 'confirmed',
+
+  // Firmware
+  'fw2.rolledBack': 'rolled back',
+
+  // Firmware
+  'fw2.uploading': 'Uploading…',
+
+  // Firmware
+  'fw2.installed': 'Installed. Restarting the device…',
+
+  // Firmware
+  'fw2.notBack': 'The device has not come back. Open this page again within 10 minutes, or it goes back to the old firmware.',
+
+  // System
+  'sys.firmware': 'Firmware',
+  'sys.web': 'Web UI',
+  'sys.system': 'Settings and system',
+  'sys.free': 'Not allocated',
+  'sys.flash': 'flash',
+  'sys.count': '{n} partitions',
+  'sys.area': 'system area',
+  'sys.notKnown': 'not known',
+  'sys.running': 'running',
+  'sys.previous': 'previous',
+  'sys.firmwareIn': 'Firmware {version} ({state})',
+  'sys.webRunning': 'Web UI (running)',
+  'sys.webSpare': 'Web UI (spare)',
+
+  // System
+  'sys.partitions': 'Flash partitions',
+
+  // System
+  'sys.used': 'Utilised space',
+
+  // System
+  'sys.partition': 'Partition',
+
+  // System
+  'sys.contents': 'Contents',
+
+  // System
+  'sys.size': 'Size',
+
+  // System
+  'sys.usedCol': 'Used',
+
+  // System
+  'sys.usage': 'Usage',
+
+  // System
+  'sys.empty': 'Empty firmware slot',
+
+  // System
+  'sys.nvs': 'Wi-Fi and system data',
+
+  // System
+  'sys.phy': 'Radio calibration',
+
+  // System
+  'sys.otadata': 'Which firmware slot boots',
+
+  // System
+  'sys.config': 'Settings (shared by both slots)',
+
+  // Terminal
+  'shell.hint': 'Shell on this device — runs as the <code>iot-httpd</code> service user, <strong>not root</strong> (so <code>ping</code>, package installs, and writes under <code>/etc</code> lack privilege). Admin-only; session ends on idle or when you leave the page.',
+
+  // Terminal
+  'shell.closed': 'closed',
+  'shell.connecting': 'connecting…',
+
+  // Terminal
+  'shell.new': 'New session',
+
+  // HTTP
+  'http.info': 'The device web UI / REST API is served by <code>iot-httpd</code> from the <code>http.*</code> schema. TLS paths + Auth hot-reload within ~2s; <code>http.workers</code> needs a restart. <strong>Listen IP / Port / Scheme are read-only</strong> — the device container publishes a fixed port (and the cloud reaches this UI through its VPN proxy on it); editing them would rebind the server into a publish mismatch and lock the device UI out.',
+
+  // HTTP
+  'http.shellWarn': 'A remote <strong>shell</strong> on this device — runs as the <code>iot-httpd</code> service user (<strong>not root</strong>), but still a remote shell and the largest attack surface here. Admin-only, idle-reaped. Leave OFF unless you need it. Each open terminal holds one HTTP worker, so set Worker Threads ≥ 2 (and restart) before enabling.',
+
+  // HTTP
+  'http.tlsHint': '(required for https)',
+  'http.ca': 'CA Bundle (PEM)',
+  'http.caHint': '(optional — enables mTLS)',
+  'http.shell': 'Remote Shell',
+  'http.shellPage': '(device-ui Terminal page)',
+
+  // HTTP
+  'http.authState': 'Auth {state}',
+
+  // HTTP
+  'http.shellState': 'Remote shell {state}',
+
+  // HTTP
+  'http.on': 'enabled',
+  'http.off': 'disabled',
+
+  // HTTP
+  'http.title': 'HTTP Server Configuration',
+
+  // HTTP
+  'http.listen': 'Listen',
+
+  // HTTP
+  'http.portHelp': 'Fixed by the container on a device deploy.',
+
+  // HTTP
+  'http.scheme': 'Scheme',
+
+  // HTTP
+  'http.workers': 'Worker Threads',
+
+  // HTTP
+  'http.workersHelp': '0 = inline. Requires restart to change.',
+
+  // HTTP
+  'http.cert': 'Certificate (PEM)',
+
+  // HTTP
+  'http.key': 'Private Key (PEM)',
+
+  // HTTP
+  'http.auth': 'Enable Authentication',
+
+  // HTTP
+  'http.authHelp': 'When disabled, all /api/v1/* routes are public',
+
+  // HTTP
+  'http.enableShell': 'Enable Remote Shell (Terminal)',
+
+  // HTTP
+  'http.toggleFailed': 'Toggle failed',
+
+  // HTTP
+  'http.saved': 'HTTP config saved',
+
+  // LwM2M
+  'm2m.pushed': 'These values are pushed by the bootstrap server during commissioning and are read-only. Configure the bootstrap server + PSK on the <strong>Security</strong> tab.',
+  'm2m.securityTitle': 'LwM2M Security (Bootstrap)',
+  'm2m.serverTitle': 'LwM2M Server (Device Management)',
+  'm2m.generating': 'Generating…',
+  'm2m.generate': 'Generate BS PSK',
+  'm2m.saveCustom': 'Save custom BS PSK',
+
+  // LwM2M
+  'm2m.pskText': 'Generate the 32-byte pre-shared key for the bootstrap handshake, then copy the <strong>Serial Number</strong> and the generated key into the cloud-ui provisioning page. The key is stored write-only and shown here only once.',
+
+  // LwM2M
+  'm2m.pskDev': 'Enable commissioning mode (<code>iot.dev.mode</code>) to generate and store the BS PSK.',
+
+  // LwM2M
+  'm2m.overrideHelp': 'Off → identity is derived as sha256(endpoint) (default). On → use the vendor-supplied identity + key below. Does not change DM config.',
+
+  // LwM2M
+  'm2m.overrideNote': 'Saving tears down the current bootstrap DTLS session and the client re-establishes a new one with these credentials automatically.',
+
+  // LwM2M
+  'm2m.useCustom': 'Use custom Bootstrap PSK (third-party vendor)',
+
+  // LwM2M
+  'm2m.dmUri': 'DM Server URI',
+
+  // LwM2M
+  'm2m.binding': 'Binding Mode',
+
+  // LwM2M
+  'm2m.lifetime': 'Lifetime (s)',
+
+  // LwM2M
+  'm2m.serial': 'Serial Number',
+
+  // LwM2M
+  'm2m.serialPh': 'enter device serial number',
+
+  // LwM2M
+  'm2m.serialSet': 'Already set — read-only. Used as endpoint + BS PSK identity.',
+
+  // LwM2M
+  'm2m.serialPrinted': 'Printed on the device. Used as endpoint + BS PSK identity.',
+
+  // LwM2M
+  'm2m.serialNeedDev': 'Enable commissioning mode (iot.dev.mode) to set the serial',
+
+  // LwM2M
+  'm2m.bsUri': 'Bootstrap Server URI',
+
+  // LwM2M
+  'm2m.bsFrom': 'Where the device bootstraps from',
+
+  // LwM2M
+  'm2m.bsNeedDev': 'Enable commissioning mode to set the bootstrap URI',
+
+  // LwM2M
+  'm2m.pskTitle': 'Bootstrap PSK (commissioning)',
+
+  // LwM2M
+  'm2m.generated': 'Generated BS PSK (copy now)',
+
+  // LwM2M
+  'm2m.identity': 'BS PSK Identity',
+
+  // LwM2M
+  'm2m.identityPh': 'vendor bootstrap identity',
+
+  // LwM2M
+  'm2m.identityHelp': 'Used verbatim as the DTLS PSK identity',
+
+  // LwM2M
+  'm2m.keyHex': 'BS PSK Key (hex)',
+
+  // LwM2M
+  'm2m.keyPh': 'hex, e.g. 64 chars — leave blank to keep current',
+
+  // LwM2M
+  'm2m.keyHelp': 'Write-only. Blank on save keeps the stored key.',
+
+  // LwM2M
+  'm2m.commSaved': 'Commissioning saved',
+
+  // LwM2M
+  'm2m.pskDone': 'BS PSK generated — copy serial + key into cloud-ui provisioning',
+
+  // LwM2M
+  'm2m.pskFailed': 'PSK store failed',
+
+  // LwM2M
+  'm2m.needIdentity': 'Enter the bootstrap PSK identity',
+
+  // LwM2M
+  'm2m.notHex': 'PSK key must be hex (0-9, a-f)',
+
+  // LwM2M
+  'm2m.oddHex': 'PSK key hex length must be even',
+
+  // LwM2M
+  'm2m.customOn': 'Custom bootstrap PSK saved — client restarting to re-establish DTLS',
+
+  // LwM2M
+  'm2m.customOff': 'Custom bootstrap PSK disabled — client restarting (derived identity)',
+
+  // Software
+  'sw.switchHint': 'Switching marks the selected bank for the next boot and reboots the device. If the new bank fails to come up cleanly after {bootAttempts} attempts, the bootloader automatically rolls back to the current bank.',
+
+  // Software
+  'sw.switchWarn': 'The device reboots immediately. If the selected bank does not come up cleanly it rolls back to the current bank automatically — but the device will be briefly offline either way.',
+
+  // Software
+  'sw.opkgHint': 'Runs <code>opkg install</code> on the device and restarts the affected daemons. The URL may carry <code>?sha256=</code> &amp; <code>?version=</code>.',
+
+  // Software
+  'sw.drop': 'Drag &amp; drop a <code>.ipk</code> / <code>.tar.gz</code> / <code>.raucb</code>, or click to browse',
+
+  // Software
+  'sw.chunks': 'Uploaded to the device in chunks and installed there: <code>.ipk</code>/<code>.tar.gz</code> via <code>opkg</code>, <code>.raucb</code> via <code>rauc</code> (A/B image — requires the RAUC-enabled image).',
+
+  // Software
+  'sw.installing': 'Uploaded — installing {name}…',
+
+  // Software
+  'sw.rebootInto': 'Reboot into bank',
+  'sw.versionLower': 'version {version}',
+  'sw.runningBank': 'Running Bank',
+  'sw.abImage': '(A/B image)',
+  'sw.banks': 'A/B Banks',
+  'sw.dualBank': '(dual-bank image)',
+  'sw.unconfirmed': 'unconfirmed',
+  'sw.standby': 'standby',
+  'sw.switch': 'Switch & reboot',
+  'sw.uploadingFile': 'Uploading {name} — {pct}%…',
+  'sw.applying': 'Applying…',
+  'sw.apply': 'Apply',
+  'sw.idle': 'idle',
+  'sw.downloading': 'downloading',
+  'sw.downloaded': 'downloaded',
+  'sw.updating': 'updating',
+  'sw.success': 'success',
+  'sw.integrity': 'integrity error',
+  'sw.uri': 'uri error',
+  'sw.install': 'install error',
+  'sw.skipped': 'skipped',
+  'sw.errorN': 'error {n}',
+
+  // Software
+  'sw.title': 'Software Update',
+
+  // Software
+  'sw.installedVersion': 'Installed Version',
+
+  // Software
+  'sw.package': 'Package',
+
+  // Software
+  'sw.download': 'Download',
+
+  // Software
+  'sw.downloadingDots': 'downloading…',
+
+  // Software
+  'sw.result': 'Result',
+
+  // Software
+  'sw.bank': 'Bank',
+
+  // Software
+  'sw.status': 'Status',
+
+  // Software
+  'sw.current': 'current',
+
+  // Software
+  'sw.switchTitle': 'Switch bank & reboot?',
+
+  // Software
+  'sw.rebooting': 'Rebooting…',
+
+  // Software
+  'sw.applyTitle': 'Apply a package (.ipk URL)',
+
+  // Software
+  'sw.packageUrl': 'Package URL',
+
+  // Software
+  'sw.orDrop': 'Or drop a package',
+
+  // Software
+  'sw.noAccess': 'You need Admin access to update software.',
+
+  // Software
+  'sw.switchRequested': 'Bank switch requested — the device is rebooting…',
+
+  // Software
+  'sw.switchFailed': 'Bank switch failed',
+
+  // Software
+  'sw.urlRequired': 'Package URL required',
+
+  // Software
+  'sw.started': 'Update started',
+
+  // Software
+  'sw.updateFailed': 'Update failed',
+
+  // Software
+  'sw.pick': 'Pick a .ipk, .tar, .tar.gz, .tgz or .raucb file',
+
+  // Software
+  'sw.uploadFailed': 'Upload failed',
+
+  // Containers
+  'ct.hint': 'Pulls from an OCI/Docker registry for this device\'s architecture (linux/arm64) into a new container named above, then <strong>Run</strong> it from its row. <strong>Host</strong> networking shares the device IP; <strong>Bridge</strong> gives each container its own IP (<code>10.88.0.2</code>, <code>.3</code>, …) with masqueraded egress. Credentials are write-only — sent once, never read back.',
+
+  // Counts
+  'count.container.one': '{n} container',
+  'count.container.many': '{n} containers',
+
+  // Containers
+  'ct.pullingPct': 'pulling {pct}%',
+  'ct.pulling': 'Pulling…',
+  'ct.pull': 'Pull',
+  'ct.limit': 'limit {n}',
+  'ct.noLimit': 'no limit',
+  'ct.override': '(override)',
+  'ct.regUser': 'Registry user',
+  'ct.regPass': 'Registry password',
+  'ct.orBlank': 'or blank',
+  'ct.noOutput': '(no console output captured)',
+
+  // Containers
+  'ct.fetching': 'Fetching logs for {name}…',
+
+  // Containers
+  'ct.refreshing': 'Refreshing logs…',
+
+  // Containers
+  'ct.pullingAs': 'Pulling {image} as {name}…',
+
+  // Containers
+  'ct.starting': 'Starting {name}…',
+
+  // Containers
+  'ct.stopFirst': 'Stopping {name} — Remove again once stopped',
+
+  // Containers
+  'ct.stopping': 'Stopping {name}…',
+
+  // Containers
+  'ct.removing': 'Removing {name}…',
+
+  // Containers
+  'ct.actionFailed': '{action} failed',
+
+  // Containers
+  'ct.image': 'Image',
+
+  // Containers
+  'ct.net': 'Net',
+
+  // Containers
+  'ct.mem': 'Mem',
+
+  // Containers
+  'ct.run': 'Run',
+
+  // Containers
+  'ct.stop': 'Stop',
+
+  // Containers
+  'ct.empty': 'No containers yet — pull an image below to create one.',
+
+  // Containers
+  'ct.add': 'Add a container',
+
+  // Containers
+  'ct.imageRef': 'Image reference',
+
+  // Containers
+  'ct.network': 'Network',
+
+  // Containers
+  'ct.host': 'Host (shared device IP)',
+
+  // Containers
+  'ct.bridge': 'Bridge (own IP)',
+
+  // Containers
+  'ct.memLimit': 'Memory limit',
+
+  // Containers
+  'ct.close': 'Close',
+
+  // Containers
+  'ct.noAccess': 'You need Admin access to manage containers.',
+
+  // Containers
+  'ct.nameRequired': 'Container name required',
+
+  // Containers
+  'ct.refRequired': 'Image reference required',
+
+  // Containers
+  'ct.pullFailed': 'Pull failed',
+
+  // Routes
+  'rt.routerState': 'Router State',
+
+  // Routes
+  'rt.table': 'Routing Table',
+
+  // Routes
+  'rt.ifaces': 'Interfaces',
+
+  // Logs
+  'log.diag': 'Diagnostics',
+
+  // Containers
+  'ct.entrypoint': 'Entrypoint',
+
+  // Port forward
+  'pf.client': '(LwM2M client)',
 };
 
 export type TextKey = keyof typeof en;

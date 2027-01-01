@@ -8,23 +8,25 @@ import { ToastService } from '../../common/toast.service';
 import { environment } from '../../environments/environment';
 import { apiBase } from '../../common/httpsvc.service';
 
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-log-viewer',
   template: `
     <div class="page">
-      <h3>Logs</h3>
+      <h3>{{ 'nav.logs' | t }}</h3>
 
       <!-- Per-service log level (mirrors cloud-ui). "lwm2m" is implicit —
            client on the device. -->
-      <h4 *ngIf="!esp32">Log Level</h4>
+      <h4 *ngIf="!esp32">{{ 'log.level' | t }}</h4>
       <div class="form-grid" *ngIf="!esp32">
         <clr-select-container *ngIf="!esp32">
-          <label>All Daemons</label>
+          <label>{{ 'log.all' | t }}</label>
           <select clrSelect [disabled]="!isAdmin"
                   [ngModel]="logLevel" (ngModelChange)="setLevel('log.level', $event)">
             <option *ngFor="let l of levels" [value]="l">{{ l }}</option>
           </select>
-          <clr-control-helper>Global default — used when per-daemon is unset</clr-control-helper>
+          <clr-control-helper>{{ 'log.globalHelp' | t }}</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="log.level"></app-ds-hint></clr-control-helper>
         </clr-select-container>
         <clr-select-container *ngIf="!esp32">
@@ -63,33 +65,33 @@ import { apiBase } from '../../common/httpsvc.service';
 
       <!-- Counters: why it failed and how often, for diagnosing without a log. -->
       <ng-container *ngIf="esp32">
-        <h4 style="margin-top:8px;">Diagnostics <app-ds-hint *dsDebug key="iot.stats"></app-ds-hint></h4>
+        <h4 style="margin-top:8px;">{{ 'log.diag' | t }} <app-ds-hint *dsDebug key="iot.stats"></app-ds-hint></h4>
         <clr-datagrid class="diag">
-          <clr-dg-column>Counter</clr-dg-column>
-          <clr-dg-column>Value</clr-dg-column>
-          <clr-dg-placeholder>No counters yet.</clr-dg-placeholder>
+          <clr-dg-column>{{ 'log.counter' | t }}</clr-dg-column>
+          <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
+          <clr-dg-placeholder>{{ 'log.noCounters' | t }}</clr-dg-placeholder>
           <clr-dg-row *clrDgItems="let c of counters">
             <clr-dg-cell>{{ c.name }}</clr-dg-cell>
             <clr-dg-cell>{{ c.value }}</clr-dg-cell>
           </clr-dg-row>
-          <clr-dg-footer>{{ counters.length }} entries</clr-dg-footer>
+          <clr-dg-footer>{{ 'log.entries' | t: { n: counters.length } }}</clr-dg-footer>
         </clr-datagrid>
       </ng-container>
 
       <!-- Log output -->
-      <h4 style="margin-top:28px;">Output</h4>
+      <h4 style="margin-top:28px;">{{ 'log.output' | t }}</h4>
       <div class="log-toolbar">
-        <button class="btn btn-sm" (click)="refresh()">Refresh</button>
-        <button class="btn btn-sm" (click)="exportLog()" [disabled]="!logText">Export</button>
-        <button class="btn btn-sm" (click)="clearLog()" [disabled]="!logText">Clear</button>
+        <button class="btn btn-sm" (click)="refresh()">{{ 'top.refresh' | t }}</button>
+        <button class="btn btn-sm" (click)="exportLog()" [disabled]="!logText">{{ 'log.export' | t }}</button>
+        <button class="btn btn-sm" (click)="clearLog()" [disabled]="!logText">{{ 'common.clear' | t }}</button>
         <label class="auto-refresh">
           <input type="checkbox" [checked]="autoRefresh" (change)="toggleAuto()" />
-          auto
+          {{ 'log.auto' | t }}
         </label>
       </div>
       <textarea #ta class="log-textarea" readonly
                 [value]="logText"
-                placeholder="No log output yet..."></textarea>
+                [placeholder]="'log.empty' | t"></textarea>
     </div>
   `,
   styles: [`
@@ -135,7 +137,7 @@ export class LogViewerComponent implements OnInit, OnDestroy {
 
   constructor(private http: HttpClient, private httpSvc: HttpsvcService,
               private ds: DataStoreService,
-              private session: SessionService, private toast: ToastService) {}
+              private session: SessionService, private toast: ToastService, private i18n: I18nService) {}
 
   /// Levels paint instantly from the prefetched cache; the log text refreshes
   /// whenever the shared /status long-poll pushes a log.version bump. No
@@ -165,10 +167,10 @@ export class LogViewerComponent implements OnInit, OnDestroy {
           else if (key === 'log.level.lwm2m') this.logLevelLwm2m = level;
           else if (key === 'log.level.vpn') this.logLevelVpn = level;
           else if (key === 'log.level.dtls') this.logLevelDtls = level;
-          this.toast.success(key + ' set to ' + (level || 'inherited'));
-        } else { this.toast.error(r.err || 'Failed to set log level'); }
+          this.toast.success(this.i18n.text('log.keySet', { key: key, level: level || this.i18n.text('log.inherited') }));
+        } else { this.toast.error(r.err || this.i18n.text('log.setFailed')); }
       },
-      error: () => this.toast.error('Failed to set log level')
+      error: () => this.toast.error(this.i18n.text('log.setFailed'))
     });
   }
 

@@ -16,7 +16,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
         <h3>{{ 'tab.dnat' | t }}</h3>
         <div class="form-grid" style="align-items:end;">
           <clr-input-container>
-            <label>{{ 'pf.targetIp' | t }} <span class="hint">(LwM2M client)</span></label>
+            <label>{{ 'pf.targetIp' | t }} <span class="hint">{{ 'pf.client' | t }}</span></label>
             <input clrInput [disabled]="!isAdmin" [(ngModel)]="targetIp" placeholder="192.168.1.100" />
             <clr-control-helper *dsDebug><app-ds-hint key="net.lwm2m.target.ip"></app-ds-hint></clr-control-helper>
           </clr-input-container>

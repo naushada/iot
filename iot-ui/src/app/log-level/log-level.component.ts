@@ -2,15 +2,17 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { DataStoreService } from '../../common/datastore.service';
 
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-log-level',
   template: `
     <div class="log-level">
-      <label>Log Level</label>
+      <label>{{ 'log.level' | t }}</label>
       <select class="clr-select" [(ngModel)]="level" (change)="save()">
         <option *ngFor="let l of levels" [value]="l">{{ l }}</option>
       </select>
-      <span *ngIf="msg" [style.color]="msg==='Set to '+level?'#66bb6a':'#c62828'"
+      <span *ngIf="msg" [style.color]="ok?'#66bb6a':'#c62828'"
             style="margin-left:10px;font-size:12px;">{{ msg }}</span>
     </div>
   `,
@@ -25,9 +27,10 @@ export class LogLevelComponent implements OnInit, OnDestroy {
   level = 'INFO';
   levels = ['DEBUG', 'INFO', 'WARNING', 'ERROR'];
   msg = '';
+  ok = false;
   private sub = new Subscription();
 
-  constructor(private ds: DataStoreService) {}
+  constructor(private ds: DataStoreService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     // Paint from the shared prefetched cache, then stay live off the appglobal
@@ -48,9 +51,11 @@ export class LogLevelComponent implements OnInit, OnDestroy {
     this.msg = '';
     this.ds.write([{ key: 'log.level', value: this.level }]).subscribe({
       next: (r) => {
-        this.msg = r.ok ? 'Set to ' + this.level : 'Error: ' + r.err;
+        this.ok = r.ok;
+        this.msg = r.ok ? this.i18n.text('log.setTo', { level: this.level })
+          : this.i18n.text('common.error', { err: r.err ?? '' });
       },
-      error: () => { this.msg = 'Save failed'; }
+      error: () => { this.ok = false; this.msg = this.i18n.text('common.saveFailed'); }
     });
   }
 }

@@ -5,40 +5,42 @@ import { DataStoreService } from '../../common/datastore.service';
 import { SessionService } from '../../common/session.service';
 import { ToastService } from '../../common/toast.service';
 
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-software-update',
   template: `
     <div class="page">
-      <h3>Software Update</h3>
+      <h3>{{ 'sw.title' | t }}</h3>
 
       <ng-container *ngIf="isAdmin; else noAccess">
         <!-- Current state -->
         <clr-datagrid style="margin-bottom:20px;">
-          <clr-dg-column>Property</clr-dg-column>
-          <clr-dg-column>Value</clr-dg-column>
+          <clr-dg-column>{{ 'common.property' | t }}</clr-dg-column>
+          <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
           <clr-dg-row>
-            <clr-dg-cell>Serial Number
+            <clr-dg-cell>{{ 'm2m.serial' | t }}
               <app-ds-hint *dsDebug key="iot.serial"></app-ds-hint></clr-dg-cell>
             <clr-dg-cell>{{ serial || '—' }}</clr-dg-cell>
           </clr-dg-row>
           <clr-dg-row>
-            <clr-dg-cell>Installed Version
+            <clr-dg-cell>{{ 'sw.installedVersion' | t }}
               <app-ds-hint *dsDebug key="iot.version"></app-ds-hint></clr-dg-cell>
             <clr-dg-cell>{{ version || '—' }}</clr-dg-cell>
           </clr-dg-row>
           <clr-dg-row *ngIf="pkg">
-            <clr-dg-cell>Package
+            <clr-dg-cell>{{ 'sw.package' | t }}
               <app-ds-hint *dsDebug key="iot.update.package"></app-ds-hint></clr-dg-cell>
             <clr-dg-cell><code>{{ pkg }}</code></clr-dg-cell>
           </clr-dg-row>
           <clr-dg-row>
-            <clr-dg-cell>State
+            <clr-dg-cell>{{ 'vpn.state' | t }}
               <app-ds-hint *dsDebug key="iot.update.state"></app-ds-hint></clr-dg-cell>
             <clr-dg-cell><app-status-badge [label]="stateLabel"
               [state]="state===0 ? 'connected' : 'idle'"></app-status-badge></clr-dg-cell>
           </clr-dg-row>
           <clr-dg-row *ngIf="state===1">
-            <clr-dg-cell>Download
+            <clr-dg-cell>{{ 'sw.download' | t }}
               <app-ds-hint *dsDebug key="iot.update.progress"></app-ds-hint></clr-dg-cell>
             <clr-dg-cell>
               <ng-container *ngIf="progress > 0; else indeterminate">
@@ -47,12 +49,12 @@ import { ToastService } from '../../common/toast.service';
               </ng-container>
               <ng-template #indeterminate>
                 <div class="pbar indet"><span></span></div>
-                <span class="pbar-pct">downloading…</span>
+                <span class="pbar-pct">{{ 'sw.downloadingDots' | t }}</span>
               </ng-template>
             </clr-dg-cell>
           </clr-dg-row>
           <clr-dg-row>
-            <clr-dg-cell>Result
+            <clr-dg-cell>{{ 'sw.result' | t }}
               <app-ds-hint *dsDebug key="iot.update.result"></app-ds-hint></clr-dg-cell>
             <clr-dg-cell><app-status-badge [label]="resultLabel"
               [state]="result===1 ? 'connected' : (result>=5 ? 'exited' : 'idle')"></app-status-badge>
@@ -63,9 +65,9 @@ import { ToastService } from '../../common/toast.service';
             </clr-dg-cell>
           </clr-dg-row>
           <clr-dg-row *ngIf="bank && !banks.length">
-            <clr-dg-cell>Running Bank <span class="hint">(A/B image)</span>
+            <clr-dg-cell>{{ 'sw.runningBank' | t }} <span class="hint">{{ 'sw.abImage' | t }}</span>
               <app-ds-hint *dsDebug key="iot.boot.bank"></app-ds-hint></clr-dg-cell>
-            <clr-dg-cell><app-status-badge [label]="bank + (confirmed ? ' · confirmed' : ' · unconfirmed')"
+            <clr-dg-cell><app-status-badge [label]="bank + ' · ' + ((confirmed ? 'fw2.confirmed' : 'sw.unconfirmed') | t)"
               [state]="confirmed ? 'connected' : 'starting'"></app-status-badge></clr-dg-cell>
           </clr-dg-row>
         </clr-datagrid>
@@ -73,89 +75,83 @@ import { ToastService } from '../../common/toast.service';
         <!-- A/B banks: both rootfs banks, their installed version, and a
              switch-and-reboot action on the inactive one. -->
         <ng-container *ngIf="banks.length">
-          <h4>A/B Banks <span class="hint">(dual-bank image)</span>
+          <h4>{{ 'sw.banks' | t }} <span class="hint">{{ 'sw.dualBank' | t }}</span>
             <app-ds-hint *dsDebug key="iot.boot.banks"></app-ds-hint></h4>
           <clr-datagrid style="margin-bottom:8px;">
-            <clr-dg-column>Bank</clr-dg-column>
-            <clr-dg-column>Installed Version</clr-dg-column>
-            <clr-dg-column>Status</clr-dg-column>
-            <clr-dg-column>Action</clr-dg-column>
+            <clr-dg-column>{{ 'sw.bank' | t }}</clr-dg-column>
+            <clr-dg-column>{{ 'sw.installedVersion' | t }}</clr-dg-column>
+            <clr-dg-column>{{ 'sw.status' | t }}</clr-dg-column>
+            <clr-dg-column>{{ 'fw.action' | t }}</clr-dg-column>
             <clr-dg-row *ngFor="let b of banks">
               <clr-dg-cell>{{ b.bootname || '?' }} <span class="hint">({{ b.slot }})</span></clr-dg-cell>
               <clr-dg-cell>{{ b.version || '—' }}</clr-dg-cell>
               <clr-dg-cell>
                 <app-status-badge
-                  [label]="b.booted ? ('running' + (confirmed ? ' · confirmed' : ' · unconfirmed')) : (b.state || 'standby')"
+                  [label]="b.booted ? (('sys.running' | t) + ' · ' + ((confirmed ? 'fw2.confirmed' : 'sw.unconfirmed') | t)) : (b.state || ('sw.standby' | t))"
                   [state]="b.booted ? (confirmed ? 'connected' : 'starting') : (b.state === 'bad' ? 'exited' : 'idle')">
                 </app-status-badge>
               </clr-dg-cell>
               <clr-dg-cell>
                 <button *ngIf="!b.booted" class="btn btn-sm btn-outline" (click)="askSwitch(b)"
-                        [disabled]="switching">Switch &amp; reboot</button>
-                <span *ngIf="b.booted" class="hint">current</span>
+                        [disabled]="switching">{{ 'sw.switch' | t }}</button>
+                <span *ngIf="b.booted" class="hint">{{ 'sw.current' | t }}</span>
               </clr-dg-cell>
             </clr-dg-row>
           </clr-datagrid>
-          <p class="hint">Switching marks the selected bank for the next boot and reboots the device.
-            If the new bank fails to come up cleanly after {{ bootAttempts }} attempts, the bootloader
-            automatically rolls back to the current bank.</p>
+          <p class="hint" [innerHTML]="'sw.switchHint' | t: { bootAttempts: bootAttempts }"></p>
         </ng-container>
 
         <!-- Reboot confirmation (switching banks reboots the device). -->
         <clr-modal [(clrModalOpen)]="showSwitchModal">
-          <h3 class="modal-title">Switch bank &amp; reboot?</h3>
+          <h3 class="modal-title">{{ 'sw.switchTitle' | t }}</h3>
           <div class="modal-body">
-            <p>Reboot into bank <strong>{{ switchTarget?.bootname }}</strong>
-               (version {{ switchTarget?.version || 'unknown' }})?</p>
-            <p class="hint">The device reboots immediately. If the selected bank does not come up
-               cleanly it rolls back to the current bank automatically — but the device will be
-               briefly offline either way.</p>
+            <p>{{ 'sw.rebootInto' | t }} <strong>{{ switchTarget?.bootname }}</strong>
+               ({{ 'sw.versionLower' | t: { version: switchTarget?.version || ('common.unknown' | t) } }})?</p>
+            <p class="hint" [innerHTML]="'sw.switchWarn' | t"></p>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-outline" (click)="showSwitchModal=false"
-                    [disabled]="switching">Cancel</button>
+                    [disabled]="switching">{{ 'common.cancel' | t }}</button>
             <button type="button" class="btn btn-danger" (click)="confirmSwitch()"
                     [disabled]="switching">
-              <span *ngIf="!switching">Switch &amp; reboot</span>
-              <span *ngIf="switching">Rebooting…</span>
+              <span *ngIf="!switching">{{ 'sw.switch' | t }}</span>
+              <span *ngIf="switching">{{ 'sw.rebooting' | t }}</span>
             </button>
           </div>
         </clr-modal>
 
         <!-- Self-update trigger -->
-        <h4>Apply a package (.ipk URL)</h4>
+        <h4>{{ 'sw.applyTitle' | t }}</h4>
         <div class="form-grid" style="align-items:end;">
           <clr-input-container style="grid-column: span 3;">
-            <label>Package URL</label>
+            <label>{{ 'sw.packageUrl' | t }}</label>
             <input clrInput [(ngModel)]="url" style="width:100%;"
                    placeholder="https://<cloud-host>/firmware/<package>.ipk?sha256=<hash>" />
             <clr-control-helper *dsDebug><app-ds-hint key="iot.update.request"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <div class="btn-cell">
             <button class="btn btn-primary" (click)="apply()" [disabled]="busy || !url">
-              {{ busy ? 'Applying…' : 'Apply' }}
+              {{ (busy ? 'sw.applying' : 'sw.apply') | t }}
             </button>
           </div>
         </div>
-        <p class="hint">Runs <code>opkg install</code> on the device and restarts the affected daemons. The URL may carry <code>?sha256=</code> &amp; <code>?version=</code>.</p>
+        <p class="hint" [innerHTML]="'sw.opkgHint' | t"></p>
 
         <!-- Drag-and-drop local package (chunked upload) -->
-        <h4>Or drop a package</h4>
+        <h4>{{ 'sw.orDrop' | t }}</h4>
         <div class="dropzone" [class.over]="dragOver" [class.busy]="uploading"
              (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)"
              (drop)="onDrop($event)" (click)="fileInput.click()">
           <input #fileInput type="file" accept=".ipk,.tar,.tar.gz,.tgz,.raucb" hidden
                  (change)="onPick($event)" />
           <clr-icon shape="upload-cloud" size="28"></clr-icon>
-          <span *ngIf="!uploading">Drag &amp; drop a <code>.ipk</code> / <code>.tar.gz</code> / <code>.raucb</code>, or click to browse</span>
-          <span *ngIf="uploading">Uploading {{ uploadName }} — {{ uploadPct }}%…</span>
+          <span *ngIf="!uploading" [innerHTML]="'sw.drop' | t"></span>
+          <span *ngIf="uploading">{{ 'sw.uploadingFile' | t: { name: uploadName, pct: uploadPct } }}</span>
         </div>
-        <p class="hint">Uploaded to the device in chunks and installed there:
-          <code>.ipk</code>/<code>.tar.gz</code> via <code>opkg</code>,
-          <code>.raucb</code> via <code>rauc</code> (A/B image — requires the RAUC-enabled image).</p>
+        <p class="hint" [innerHTML]="'sw.chunks' | t"></p>
       </ng-container>
 
-      <ng-template #noAccess><p class="hint">You need Admin access to update software.</p></ng-template>
+      <ng-template #noAccess><p class="hint">{{ 'sw.noAccess' | t }}</p></ng-template>
     </div>
   `,
   styles: [`
@@ -207,21 +203,22 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
 
   get isAdmin(): boolean { return this.session.canEdit; }
   get stateLabel(): string {
-    return ['idle', 'downloading', 'downloaded', 'updating'][this.state] || 'unknown';
+    const key = (['sw.idle', 'sw.downloading', 'sw.downloaded', 'sw.updating'] as const)[this.state];
+    return this.i18n.text(key || 'common.unknown');
   }
   get resultLabel(): string {
     if (this.result === 0) return '—';
-    if (this.result === 1) return 'success';
-    if (this.result === 2) return 'rolled back';
-    if (this.result === 5) return 'integrity error';
-    if (this.result === 8) return 'uri error';
-    if (this.result === 9) return 'install error';
-    if (this.result === 10) return 'skipped';
-    return 'error ' + this.result;
+    if (this.result === 1) return this.i18n.text('sw.success');
+    if (this.result === 2) return this.i18n.text('fw2.rolledBack');
+    if (this.result === 5) return this.i18n.text('sw.integrity');
+    if (this.result === 8) return this.i18n.text('sw.uri');
+    if (this.result === 9) return this.i18n.text('sw.install');
+    if (this.result === 10) return this.i18n.text('sw.skipped');
+    return this.i18n.text('sw.errorN', { n: this.result });
   }
 
   constructor(private http: HttpsvcService, private ds: DataStoreService,
-              private session: SessionService, private toast: ToastService) {}
+              private session: SessionService, private toast: ToastService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     this.sub.add(this.ds.observe('iot.serial').subscribe((v) => { this.serial = String(v || ''); }));
@@ -297,23 +294,23 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
       next: (r) => {
         this.switching = false;
         this.showSwitchModal = false;
-        if (r.ok) this.toast.success('Bank switch requested — the device is rebooting…');
-        else this.toast.error(r.err || 'Bank switch failed');
+        if (r.ok) this.toast.success(this.i18n.text('sw.switchRequested'));
+        else this.toast.error(r.err || this.i18n.text('sw.switchFailed'));
       },
-      error: () => { this.switching = false; this.toast.error('Bank switch failed'); }
+      error: () => { this.switching = false; this.toast.error(this.i18n.text('sw.switchFailed')); }
     });
   }
 
   apply(): void {
-    if (!this.url) { this.toast.error('Package URL required'); return; }
+    if (!this.url) { this.toast.error(this.i18n.text('sw.urlRequired')); return; }
     this.busy = true;
     this.http.dbSet([{ key: 'iot.update.request', value: this.url }]).subscribe({
       next: (r) => {
         this.busy = false;
-        if (r.ok) { this.toast.success('Update started'); }
-        else { this.toast.error(r.err || 'Update failed'); }
+        if (r.ok) { this.toast.success(this.i18n.text('sw.started')); }
+        else { this.toast.error(r.err || this.i18n.text('sw.updateFailed')); }
       },
-      error: () => { this.busy = false; this.toast.error('Update failed'); }
+      error: () => { this.busy = false; this.toast.error(this.i18n.text('sw.updateFailed')); }
     });
   }
 
@@ -343,7 +340,7 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
     // (macOS Safari/Archive Utility strips the .gz); the device detects gzip by
     // content, so an uncompressed tar installs the same way.
     if (!/\.(ipk|tar\.gz|tgz|tar|raucb)$/i.test(file.name)) {
-      this.toast.error('Pick a .ipk, .tar, .tar.gz, .tgz or .raucb file'); return;
+      this.toast.error(this.i18n.text('sw.pick')); return;
     }
     this.uploading = true; this.uploadName = file.name; this.uploadPct = 0;
     const total = file.size;
@@ -352,12 +349,12 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
       const final = end >= total;
       this.sub.add(this.http.uploadUpdateChunk(file.name, file.slice(offset, end), offset, final).subscribe({
         next: (r) => {
-          if (!r.ok) { this.uploading = false; this.toast.error(r.err || 'Upload failed'); return; }
+          if (!r.ok) { this.uploading = false; this.toast.error(r.err || this.i18n.text('sw.uploadFailed')); return; }
           this.uploadPct = total ? Math.round((end / total) * 100) : 100;
-          if (final) { this.uploading = false; this.toast.success('Uploaded — installing ' + file.name + '…'); }
+          if (final) { this.uploading = false; this.toast.success(this.i18n.text('sw.installing', { name: file.name })); }
           else sendFrom(end);
         },
-        error: (e) => { this.uploading = false; this.toast.error((e?.error?.err) || 'Upload failed'); }
+        error: (e) => { this.uploading = false; this.toast.error((e?.error?.err) || this.i18n.text('sw.uploadFailed')); }
       }));
     };
     sendFrom(0);

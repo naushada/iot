@@ -17,11 +17,11 @@ import { RouteEntry, IfaceEntry, RoutingStatus, WanStatus } from '../../../commo
         <clr-dg-column>{{ 'common.property' | t }}</clr-dg-column>
         <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
         <clr-dg-row>
-          <clr-dg-cell>Router State <app-ds-hint *dsDebug key="net.state"></app-ds-hint></clr-dg-cell>
+          <clr-dg-cell>{{ 'rt.routerState' | t }} <app-ds-hint *dsDebug key="net.state"></app-ds-hint></clr-dg-cell>
           <clr-dg-cell><app-status-badge [label]="r.state || ('common.unknown' | t)" [state]="r.state || ''"></app-status-badge></clr-dg-cell>
         </clr-dg-row>
         <clr-dg-row>
-          <clr-dg-cell>Active Interface <app-ds-hint *dsDebug key="net.iface.active"></app-ds-hint></clr-dg-cell>
+          <clr-dg-cell>{{ 'prio.active' | t }} <app-ds-hint *dsDebug key="net.iface.active"></app-ds-hint></clr-dg-cell>
           <clr-dg-cell>{{ wan.active_iface || '—' }}</clr-dg-cell>
         </clr-dg-row>
         <clr-dg-row>
@@ -34,7 +34,7 @@ import { RouteEntry, IfaceEntry, RoutingStatus, WanStatus } from '../../../commo
         </clr-dg-row>
       </clr-datagrid>
 
-      <h4>Routing Table <app-ds-hint *dsDebug key="net.routes"></app-ds-hint></h4>
+      <h4>{{ 'rt.table' | t }} <app-ds-hint *dsDebug key="net.routes"></app-ds-hint></h4>
       <clr-datagrid>
         <clr-dg-column>{{ 'nat.destination' | t }}</clr-dg-column>
         <clr-dg-column>{{ 'vpn.gateway' | t }}</clr-dg-column>
@@ -59,7 +59,7 @@ import { RouteEntry, IfaceEntry, RoutingStatus, WanStatus } from '../../../commo
         <clr-dg-footer>{{ (routes.length === 1 ? 'count.route.one' : 'count.route.many') | t: { n: routes.length } }}</clr-dg-footer>
       </clr-datagrid>
 
-      <h4>Interfaces <app-ds-hint *dsDebug key="net.ifaces"></app-ds-hint></h4>
+      <h4>{{ 'rt.ifaces' | t }} <app-ds-hint *dsDebug key="net.ifaces"></app-ds-hint></h4>
       <clr-datagrid>
         <clr-dg-column>{{ 'rt.name' | t }}</clr-dg-column>
         <clr-dg-column>{{ 'vpn.state' | t }}</clr-dg-column>

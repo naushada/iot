@@ -16,52 +16,55 @@ interface Partition {
 
 interface Slice {
   key: string;
-  label: string;
+  label: TextKey;
   size: number;
   share: number;   // percent of the flash
   start: number;   // percent of the circle before it
 }
 
+import { TextKey } from '../../common/i18n/en';
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-storage',
   template: `
     <div class="page">
-    <h3>System</h3>
+    <h3>{{ 'nav.system' | t }}</h3>
     <p class="note" *ngIf="loading && !partitions.length">
-      <span class="spinner spinner-inline"></span> Loading…
+      <span class="spinner spinner-inline"></span> {{ 'common.loading' | t }}
     </p>
     <div *ngIf="failed && !partitions.length">
-      <p class="note">The device did not answer.</p>
-      <button type="button" class="btn btn-sm" (click)="retry()">Retry</button>
+      <p class="note">{{ 'common.noDevice' | t }}</p>
+      <button type="button" class="btn btn-sm" (click)="retry()">{{ 'common.retry' | t }}</button>
     </div>
     <ng-container *ngIf="partitions.length">
-      <h4>Flash partitions</h4>
+      <h4>{{ 'sys.partitions' | t }}</h4>
       <div class="chart">
         <svg viewBox="0 0 42 42" role="img" [attr.aria-label]="summary">
           <circle *ngFor="let s of slices" [class]="'slice ' + s.key"
                   cx="21" cy="21" r="15.915" pathLength="100"
                   [attr.stroke-dasharray]="dash(s)"
                   [attr.stroke-dashoffset]="25 - s.start">
-            <title>{{ s.label }}: {{ text(s.size) }} ({{ s.share | number:'1.0-0' }}%)</title>
+            <title>{{ s.label | t }}: {{ text(s.size) }} ({{ s.share | number:'1.0-0' }}%)</title>
           </circle>
           <text x="21" y="21" class="total">{{ text(flash) }}</text>
-          <text x="21" y="25.5" class="unit">flash</text>
+          <text x="21" y="25.5" class="unit">{{ 'sys.flash' | t }}</text>
         </svg>
         <ul>
           <li *ngFor="let s of slices">
             <span class="key" [class]="'key ' + s.key"></span>
-            {{ s.label }} — {{ text(s.size) }} ({{ s.share | number:'1.0-0' }}%)
+            {{ s.label | t }} — {{ text(s.size) }} ({{ s.share | number:'1.0-0' }}%)
           </li>
         </ul>
       </div>
 
-      <h4>Utilised space</h4>
+      <h4>{{ 'sys.used' | t }}</h4>
       <clr-datagrid>
-        <clr-dg-column>Partition</clr-dg-column>
-        <clr-dg-column>Contents</clr-dg-column>
-        <clr-dg-column>Size</clr-dg-column>
-        <clr-dg-column>Used</clr-dg-column>
-        <clr-dg-column>Usage</clr-dg-column>
+        <clr-dg-column>{{ 'sys.partition' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'sys.contents' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'sys.size' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'sys.usedCol' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'sys.usage' | t }}</clr-dg-column>
         <clr-dg-row *clrDgItems="let p of partitions">
           <clr-dg-cell>{{ p.name }}</clr-dg-cell>
           <clr-dg-cell>{{ contents(p) }}</clr-dg-cell>
@@ -72,10 +75,10 @@ interface Slice {
               <span class="track"><span class="fill" [style.width.%]="percent(p)"></span></span>
               {{ percent(p) | number:'1.0-0' }}%
             </ng-container>
-            <ng-template #unknown>{{ fixed(p) ? 'system area' : 'not known' }}</ng-template>
+            <ng-template #unknown>{{ (fixed(p) ? 'sys.area' : 'sys.notKnown') | t }}</ng-template>
           </clr-dg-cell>
         </clr-dg-row>
-        <clr-dg-footer>{{ partitions.length }} partitions</clr-dg-footer>
+        <clr-dg-footer>{{ 'sys.count' | t: { n: partitions.length } }}</clr-dg-footer>
       </clr-datagrid>
     </ng-container>
     </div>
@@ -115,7 +118,7 @@ export class StorageComponent implements OnInit, OnDestroy {
   failed = false;
   private sub?: Subscription;
 
-  constructor(private ds: DataStoreService) {}
+  constructor(private ds: DataStoreService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     this.sub = this.ds.storage.changes.subscribe((s) => {
@@ -147,19 +150,19 @@ export class StorageComponent implements OnInit, OnDestroy {
   }
 
   contents(p: Partition): string {
-    const state = p.running ? 'running' : 'previous';
+    const state = this.i18n.text(p.running ? 'sys.running' : 'sys.previous');
     if (p.group === 'firmware') {
-      if (p.used === 0) return 'Empty firmware slot';
-      return `Firmware ${p.version || ''} (${state})`.replace('  ', ' ');
+      if (p.used === 0) return this.i18n.text('sys.empty');
+      return this.i18n.text('sys.firmwareIn', { version: p.version || '', state }).replace('  ', ' ');
     }
-    if (p.group === 'web') return `Web UI (${p.running ? 'running' : 'spare'})`;
+    if (p.group === 'web') return this.i18n.text(p.running ? 'sys.webRunning' : 'sys.webSpare');
     const known: { [name: string]: string } = {
-      nvs: 'Wi-Fi and system data',
-      phy_init: 'Radio calibration',
-      otadata: 'Which firmware slot boots',
-      config: 'Settings (shared by both slots)',
+      nvs: this.i18n.text('sys.nvs'),
+      phy_init: this.i18n.text('sys.phy'),
+      otadata: this.i18n.text('sys.otadata'),
+      config: this.i18n.text('sys.config'),
     };
-    return known[p.name] || 'System';
+    return known[p.name] || this.i18n.text('nav.system');
   }
 
   /// The arc of one slice, with a small gap before the next.
@@ -181,15 +184,15 @@ export class StorageComponent implements OnInit, OnDestroy {
     const system = sum('system') + boot;
     let start = 0;
     this.slices = [
-      { key: 'firmware', label: 'Firmware', size: firmware },
-      { key: 'web', label: 'Web UI', size: web },
-      { key: 'system', label: 'Settings and system', size: system },
-      { key: 'free', label: 'Not allocated', size: Math.max(0, flash - firmware - web - system) },
+      { key: 'firmware', label: 'sys.firmware' as const, size: firmware },
+      { key: 'web', label: 'sys.web' as const, size: web },
+      { key: 'system', label: 'sys.system' as const, size: system },
+      { key: 'free', label: 'sys.free' as const, size: Math.max(0, flash - firmware - web - system) },
     ].filter(s => s.size > 0).map(s => {
       const slice = { ...s, share: 100 * s.size / flash, start };
       start += slice.share;
       return slice;
     });
-    this.summary = this.slices.map(s => `${s.label} ${this.text(s.size)}`).join(', ');
+    this.summary = this.slices.map(s => `${this.i18n.text(s.label)} ${this.text(s.size)}`).join(', ');
   }
 }
