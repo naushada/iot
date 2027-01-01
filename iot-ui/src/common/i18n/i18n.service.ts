@@ -8,8 +8,7 @@ const STORAGE_KEY = 'iot.lang';
 /** Where the browser keeps the chosen text size. */
 const SIZE_KEY = 'iot.textSize';
 
-/** Text sizes in percent, offered for right-to-left languages: Urdu letters
- *  are small at the usual size. */
+/** Text sizes in percent, offered in every language. */
 export const TEXT_SIZES = [100, 115, 130, 150];
 
 const byCode = (code: string | null | undefined) =>
@@ -20,7 +19,7 @@ const byCode = (code: string | null | undefined) =>
 export class I18nService {
   language: Language = LANGUAGES[0];
   private dictionary: Record<string, string> = en;
-  /** The chosen size; applies only while the language offers it. */
+  /** The chosen size, the same in every language. */
   textSize = Number(this.stored(SIZE_KEY)) || 100;
 
   /** The chooser's entries: the released languages and the one in use. */
@@ -66,8 +65,8 @@ export class I18nService {
 
   // The whole page is zoomed: most font sizes are fixed in pixels.
   private applySize(): void {
-    const percent = this.language.rtl && TEXT_SIZES.includes(this.textSize)
-        ? this.textSize : 100;
+    const percent =
+        TEXT_SIZES.includes(this.textSize) ? this.textSize : 100;
     document.documentElement.style.setProperty('--ui-zoom', String(percent / 100));
   }
 

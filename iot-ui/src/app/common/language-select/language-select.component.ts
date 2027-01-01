@@ -2,11 +2,11 @@ import { Component } from '@angular/core';
 import { I18nService, TEXT_SIZES } from '../../../common/i18n/i18n.service';
 
 /** The language chooser, hidden while there is only one to choose, and beside
- *  it the text size where the language offers one. */
+ *  it the text size. */
 @Component({
   selector: 'app-language-select',
   template: `
-    <select class="language size" *ngIf="i18n.language.rtl"
+    <select class="language size"
             [attr.aria-label]="'lang.size' | t" [title]="'lang.size' | t"
             [ngModel]="i18n.textSize" (ngModelChange)="i18n.resize($event)">
       <option *ngFor="let s of sizes" [ngValue]="s">{{ s }}%</option>
