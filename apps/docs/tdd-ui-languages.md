@@ -28,22 +28,21 @@ English, Hindi, Marathi and Urdu, chosen by the person using them.
 
 ### Translation at run time
 
-One JSON file per language in `src/assets/i18n/`, loaded when the language is
-chosen. Proposed library: `@ngx-translate/core` 14 (its fit with Angular 14 is
-to be confirmed by the first build).
+One TypeScript file per language in `src/common/i18n/`. English is built in;
+each other language is a separate chunk, fetched when chosen. A small service
+and the `t` pipe look the text up.
 
 | Option | Verdict |
 |---|---|
-| Run-time JSON files | **chosen**: one build, switching needs no reload, little flash |
+| Own service, typed dictionaries | **chosen**: the compiler rejects a missing or extra key, chunk names carry a hash so no stale copy is served, and there is no new dependency |
+| `@ngx-translate/core` with JSON files | not chosen: needs its own check of the keys and its own cache busting |
 | `@angular/localize` | not chosen: one full build of the UI per language, which does not fit the board's flash |
-| Own pipe and service | possible, but it would grow into the library |
 
-- Keys name the place and meaning (`wifi.connect`), not the English text.
-- A key missing from a language shows the English text, never the key.
-- The build fails when a language file has keys that `en.json` does not have,
-  or lacks some that it has.
-- The files are not hash-named, so the request carries the UI version
-  (`en.json?v=...`) to avoid a stale cached copy.
+- Keys name the place and meaning (`nav.signOut`), not the English text.
+- `en.ts` defines the keys. Every other file is typed against it.
+- A language that cannot be fetched leaves the UI as it was.
+- A language is listed in `languages.ts` with `released: false` until a speaker
+  has reviewed it; `?lang=<code>` previews it.
 
 ### Choosing
 
@@ -84,7 +83,7 @@ version.
 
 | # | Requirement |
 |---|---|
-| FR-1 | Device UI: translation loading, English fallback, chooser, stored choice, build check |
+| FR-1 | Device UI: translation loading, chooser, stored choice; login page and shell translated |
 | FR-2 | Try Clarity 13 right to left, then make both UIs' layout direction-independent |
 | FR-3 | Device UI: move all text into `en.json` |
 | FR-4 | Cloud UI: the same loading and chooser, and move all text into `en.json` |
@@ -105,7 +104,7 @@ that phase 2 has less to change.
 
 ## Testing
 
-- Build check on the language files.
+- The build, which fails when a language file differs in keys.
 - Screenshots of every page in each language, from a headless browser in
   Podman, looked over for clipped or overlapping text and, in Urdu, mirroring.
 - ESP32-S3: the UI partition size after the change, and switching language on a

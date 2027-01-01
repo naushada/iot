@@ -11,37 +11,37 @@
        [class.dragging]="dragId === m.id"
        draggable="true" (dragstart)="onDragStart(m.id)"
        (dragover)="onDragOver($event, m.id)" (dragend)="onDragEnd()"
-       (click)="onMenuSelect(m.id)" title="Drag to reorder">
+       (click)="onMenuSelect(m.id)" [title]="'nav.drag' | t">
       <img [src]="m.svg" class="nav-icon" alt="" />
-      <span>{{ m.label }}</span>
+      <span>{{ m.label | t }}</span>
     </a>
 
-    <a class="nav-item nav-reset" (click)="resetNav()" title="Reset menu order to default">
+    <a class="nav-item nav-reset" (click)="resetNav()" [title]="'nav.resetOrderHint' | t">
       <span class="nav-icon nav-reset-glyph">↺</span>
-      <span>Reset order</span>
+      <span>{{ 'nav.resetOrder' | t }}</span>
     </a>
 
     <div class="sidebar-spacer"></div>
 
-    <a class="nav-item" (click)="theme.toggle()" title="Toggle theme">
+    <a class="nav-item" (click)="theme.toggle()" [title]="'nav.theme' | t">
       <img [src]="theme.dark ? 'assets/icons/sun.svg' : 'assets/icons/moon.svg'" class="nav-icon" alt="" />
-      <span>{{ theme.dark ? 'Light' : 'Dark' }}</span>
+      <span>{{ (theme.dark ? 'nav.light' : 'nav.dark') | t }}</span>
     </a>
 
     <a class="nav-item" [class.active]="debug.on" (click)="debug.toggle()"
-       title="Show the data-store key under each form field">
+       [title]="'nav.debugHint' | t">
       <img src="assets/icons/debug.svg" class="nav-icon" alt="" />
-      <span>{{ debug.on ? 'Debug Off' : 'Debug' }}</span>
+      <span>{{ (debug.on ? 'nav.debugOff' : 'nav.debug') | t }}</span>
     </a>
 
     <a class="nav-item nav-logout" (click)="onLogout()">
       <img src="assets/icons/logout.svg" class="nav-icon" alt="" />
-      <span>Sign out</span>
+      <span>{{ 'nav.signOut' | t }}</span>
     </a>
-    <div class="nav-version" *ngIf="serial" title="Serial number">
+    <div class="nav-version" *ngIf="serial" [title]="'nav.serialHint' | t">
       <span>S/N {{ serial }}</span>
     </div>
-    <div class="nav-version" *ngIf="version" title="Running release">
+    <div class="nav-version" *ngIf="version" [title]="'nav.releaseHint' | t">
       <img src="assets/icons/version.svg" class="nav-icon" alt="" /><span>v{{ version }}</span>
     </div>
   </nav>
@@ -52,7 +52,7 @@
     <div class="live-strip">
       <div class="live-tag">
         <span class="live-pulse"></span>
-        <span class="live-label">LIVE</span>
+        <span class="live-label">{{ 'top.live' | t }}</span>
       </div>
       <span class="live-date">{{ today }}</span>
 
@@ -60,12 +60,13 @@
       <app-status-badge icon="shield" [label]="'VPN ' + vpnState" [state]="vpnState"></app-status-badge>
       <app-status-badge icon="wifi" [label]="'WiFi ' + wifiState" [state]="wifiState"></app-status-badge>
       <span class="live-stat"><clr-icon shape="world"></clr-icon> {{ wanIface }}</span>
-      <span class="live-stat"><clr-icon shape="cog"></clr-icon> {{ serviceCount }} services</span>
-      <span class="live-stat" *ngIf="deviceUptime"><clr-icon shape="clock"></clr-icon> up {{ deviceUptime }}</span>
+      <span class="live-stat"><clr-icon shape="cog"></clr-icon> {{ 'top.services' | t: { n: serviceCount } }}</span>
+      <span class="live-stat" *ngIf="deviceUptime"><clr-icon shape="clock"></clr-icon> {{ 'top.uptime' | t: { time: deviceUptime } }}</span>
       <span class="access-badge" [class.viewer]="!isAdmin">{{ accessLabel }}</span>
 
       <div class="live-spacer"></div>
-      <button class="refresh-btn" (click)="refreshStatus()" title="Refresh">
+      <app-language-select></app-language-select>
+      <button class="refresh-btn" (click)="refreshStatus()" [title]="'top.refresh' | t">
         <clr-icon shape="sync"></clr-icon>
       </button>
     </div>
