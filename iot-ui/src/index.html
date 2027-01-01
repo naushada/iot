@@ -8,8 +8,27 @@
   <!-- favicon.svg, inlined: through the cloud relay a separate request is one
        more thing that can fail. Regenerate after changing the file. -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIj4KICA8IS0tIEZhdmljb246IHNhbWUgSW9UIG5vZGUtbWVzaCBtYXJrIGFzIHRoZSBsb2dpbi9zaWRlYmFyIGxvZ28sIHR1bmVkCiAgICAgICBmb3Igc21hbGwgc2l6ZXMgKGJvbGRlciBlZGdlcyAmIG5vZGVzKS4gTm8gdGhpcmQtcGFydHkgYXJ0d29yay4gLS0+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImlvdEZhdkJhZGdlIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEyN2Q5OSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwYTU0NjgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgoKICA8IS0tIEJhZGdlIC0tPgogIDxyZWN0IHg9IjQiIHk9IjQiIHdpZHRoPSIxMTIiIGhlaWdodD0iMTEyIiByeD0iMjgiIGZpbGw9InVybCgjaW90RmF2QmFkZ2UpIi8+CgogIDwhLS0gRWRnZXM6IGh1YiAtPiBzYXRlbGxpdGUgbm9kZXMgLS0+CiAgPGcgc3Ryb2tlPSIjYmZlZWY2IiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIwLjkiPgogICAgPGxpbmUgeDE9IjYwIiB5MT0iNjAiIHgyPSI2MCIgeTI9IjI2Ii8+CiAgICA8bGluZSB4MT0iNjAiIHkxPSI2MCIgeDI9Ijg5IiB5Mj0iNDMiLz4KICAgIDxsaW5lIHgxPSI2MCIgeTE9IjYwIiB4Mj0iODkiIHkyPSI3NyIvPgogICAgPGxpbmUgeDE9IjYwIiB5MT0iNjAiIHgyPSI2MCIgeTI9Ijk0Ii8+CiAgICA8bGluZSB4MT0iNjAiIHkxPSI2MCIgeDI9IjMxIiB5Mj0iNzciLz4KICAgIDxsaW5lIHgxPSI2MCIgeTE9IjYwIiB4Mj0iMzEiIHkyPSI0MyIvPgogIDwvZz4KCiAgPCEtLSBTYXRlbGxpdGUgbm9kZXMgLS0+CiAgPGcgZmlsbD0iI2VhZmNmZiI+CiAgICA8Y2lyY2xlIGN4PSI2MCIgY3k9IjI2IiByPSI4Ii8+CiAgICA8Y2lyY2xlIGN4PSI4OSIgY3k9Ijc3IiByPSI4Ii8+CiAgICA8Y2lyY2xlIGN4PSI2MCIgY3k9Ijk0IiByPSI4Ii8+CiAgICA8Y2lyY2xlIGN4PSIzMSIgY3k9IjQzIiByPSI4Ii8+CiAgPC9nPgoKICA8IS0tIEFjY2VudCBub2RlcyAtLT4KICA8ZyBmaWxsPSIjNGZkMWM1Ij4KICAgIDxjaXJjbGUgY3g9Ijg5IiBjeT0iNDMiIHI9IjgiLz4KICAgIDxjaXJjbGUgY3g9IjMxIiBjeT0iNzciIHI9IjgiLz4KICA8L2c+CgogIDwhLS0gQ2VudHJhbCBodWIgKHRoZSAidGhpbmciKSAtLT4KICA8Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSIxNiIgZmlsbD0iI2VhZmNmZiIvPgogIDxjaXJjbGUgY3g9IjYwIiBjeT0iNjAiIHI9IjgiIGZpbGw9IiMwYTU0NjgiLz4KPC9zdmc+Cg==">
+  <!-- Through the cloud relay a file of the page can fail to arrive. Without
+       this the page stays blank; reload it, three times at most. -->
+  <script>
+    addEventListener('error', function (e) {
+      var t = e.target;
+      if (!t || !(t.tagName === 'SCRIPT' ||
+                  (t.tagName === 'LINK' && t.rel === 'stylesheet'))) return;
+      if (window.iotRetrying) return;
+      window.iotRetrying = true;
+      var tries = 0;
+      try {
+        tries = Number(sessionStorage.getItem('iot.reloads')) || 0;
+        sessionStorage.setItem('iot.reloads', String(tries + 1));
+      } catch (x) { tries = 3; }
+      if (tries < 3) return setTimeout(function () { location.reload(); }, 2000);
+      var note = document.getElementById('boot');
+      if (note) note.textContent = 'The page could not be loaded. Reload to try again.';
+    }, true);
+  </script>
 </head>
 <body>
-  <app-root></app-root>
+  <app-root><p id="boot" style="font-family:sans-serif;padding:24px">Loading…</p></app-root>
 </body>
 </html>
