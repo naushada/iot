@@ -70,6 +70,24 @@ today (04), which are filled from `state`.
 - NVS holds the generated access point password (and the radio's calibration).
 - Factory reset erases all of it (below).
 
+## Updates and rollbacks
+
+Both firmware slots share `/data/config.lua`, so each release must be able to
+read what another one saved.
+
+- A saved entry the firmware does not know, or does not accept, is not used but
+  is written back unchanged. Resetting the key or a factory reset removes it.
+- **A key never changes its type or meaning.** Add a new key instead.
+- **To rename a key**, give the new one `was = "old.key"`. It takes the old
+  value when it has none of its own, and the old entry stays for a rollback.
+  The type stays the same.
+- `test/config_test.cc` compares the schema with the last release's,
+  `test/released_schema.lua`, and fails if a key is gone or changed type. A key
+  dropped on purpose is listed in that test.
+
+This protects rollbacks to firmware that has it; older firmware still drops
+what it does not know.
+
 ## Factory reset
 
 Started by an admin on the Advanced page (`POST /v1/actions/factory-reset`).
@@ -82,6 +100,23 @@ There is no marker file and one restart:
 3. It restarts.
 4. The device starts as new: default login, no saved networks, a new access
    point password on the USB console and, on the ESP32-S3, a new certificate.
+
+What each partition holds, and what a reset does to it (ESP32-S3 names; the
+DevKit has one `factory` and one `www` partition, and no `otadata`):
+
+| Partition | Holds | Factory reset |
+|---|---|---|
+| `config` | changed settings (`config.lua`, with secrets and saved Wi-Fi networks), user accounts, the web UI's certificate and key | **erased** |
+| `nvs` | generated access point password, Wi-Fi and system data | **erased** |
+| `www_0`, `www_1` | web UI and `schema.lua`, which has the **defaults** | kept |
+| `ota_0`, `ota_1` | firmware, the running one and the previous one | kept |
+| `otadata` | which firmware slot boots | kept |
+| `phy_init` | radio calibration defaults | kept |
+
+The running settings are not stored: they are built in RAM at each start from
+the running slot's `schema.lua` with `config.lua` on top. So after a reset the
+device has the defaults of the firmware it is running, and does not go back to
+an older firmware.
 
 The firmware and the web UI are not touched, so a Wi-Fi network built into the
 firmware is still there. If power is lost during step 2, the settings are

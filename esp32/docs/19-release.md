@@ -57,3 +57,10 @@ are told apart from local ones.
 To ask for a build through an issue, run `esp32/scripts/request-build.sh` (it
 needs the `gh` CLI, logged in), or add the `firmware-build` label to any issue.
 It builds `main`, posts the download link on the issue and closes it.
+
+## After a release
+
+Replace `test/released_schema.lua` with the released `config/schema.lua`,
+keeping the comment at the top, and empty the retired keys in
+`test/config_test.cc`. The test then guards the settings saved by that release
+([03](03-config.md)).

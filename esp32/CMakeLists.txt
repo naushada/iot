@@ -87,6 +87,7 @@ enable_testing()
 find_package(GTest REQUIRED)
 # The server halves are test doubles for the cloud.
 add_executable(core_test
+    test/config_test.cc
     test/core_test.cc
     test/data_store_test.cc
     test/firewall_test.cc
@@ -114,5 +115,6 @@ target_include_directories(core_test PRIVATE ports/posix ${RELAY}/inc)
 find_library(CRYPTO crypto REQUIRED)
 target_link_libraries(core_test PRIVATE core ${CRYPTO} GTest::gtest_main)
 target_compile_definitions(core_test PRIVATE
-    SCHEMA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/config/schema.lua")
+    SCHEMA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/config/schema.lua"
+    RELEASED_SCHEMA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/test/released_schema.lua")
 add_test(NAME core_test COMMAND core_test)
