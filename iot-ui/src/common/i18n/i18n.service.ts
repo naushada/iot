@@ -20,14 +20,11 @@ export class I18nService {
   }
 
   /** At startup: ?lang= in the address (stored), else the stored choice, else
-   *  the browser's language if it is released, else English. An unknown code
-   *  is ignored. */
+   *  English. An unknown code is ignored. */
   init(): Promise<void> {
     const asked = byCode(new URLSearchParams(window.location.search).get('lang'));
     if (asked) return this.choose(asked.code);
-    const preferred = byCode(navigator.language?.slice(0, 2));
-    return this.use(byCode(this.stored()) ??
-                    (preferred?.released ? preferred : LANGUAGES[0]));
+    return this.use(byCode(this.stored()) ?? LANGUAGES[0]);
   }
 
   /** Switches language and remembers it. */

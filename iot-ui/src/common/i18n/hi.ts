@@ -1,4 +1,4 @@
-// Hindi. Draft, not yet reviewed by a speaker: see languages.ts.
+// Hindi. Not yet reviewed by a speaker.
 import { Dictionary } from './en';
 
 export const dictionary: Dictionary = {

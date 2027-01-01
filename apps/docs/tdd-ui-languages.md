@@ -41,15 +41,16 @@ and the `t` pipe look the text up.
 - Keys name the place and meaning (`nav.signOut`), not the English text.
 - `en.ts` defines the keys. Every other file is typed against it.
 - A language that cannot be fetched leaves the UI as it was.
-- A language is listed in `languages.ts` with `released: false` until a speaker
-  has reviewed it; `?lang=<code>` previews it.
+- The chooser offers English, Hindi and Marathi. Hindi and Marathi were offered
+  before a speaker reviewed them (decided 2027-01-01). A language listed in
+  `languages.ts` with `released: false` is only previewed with `?lang=<code>`.
 
 ### Choosing
 
 - A chooser in the header and on the login page, listing each language in its
   own script.
-- Kept in the browser (`localStorage`, key `iot.lang`). With nothing stored, the
-  browser's language is used if it is one of the four, else English. No new
+- Kept in the browser (`localStorage`, key `iot.lang`). With nothing stored, English;
+  the browser's language is not used. No new
   data-store key.
 - A device opened from the cloud is on another host name, so it does not see the
   console's choice. **Launch UI** adds `?lang=<code>`; the device UI applies and
@@ -92,7 +93,7 @@ version.
 | FR-7 | Launch UI passes the chosen language to the device |
 
 Released in two phases (decided 2026-12-31). A language is offered in the chooser
-only when its file is complete and reviewed.
+only when its file is complete; Urdu also when it has been reviewed.
 
 | Phase | Ships | Requirements |
 |---|---|---|
