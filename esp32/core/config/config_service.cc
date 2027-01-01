@@ -58,7 +58,21 @@ bool ConfigService::Load(const std::string& schema_path) {
   schema_ = std::move(*schema);
   if (const auto saved = lua_file::Read(saved_path_)) {
     for (const auto& [key, value] : saved->items()) {
-      // A value the current schema does not accept falls back to default.
+      // A value the current schema does not accept falls back to default,
+      // and stays in the file. Only what WriteTable can write is kept.
+      if (Check(key, value, Role::kAdmin).status == 202) {
+        saved_[key] = value;
+      } else if (value.is_string() || value.is_boolean() ||
+                 value.is_number_integer()) {
+        kept_[key] = value;
+      }
+    }
+    for (const auto& [key, entry] : schema_["config"].items()) {
+      const std::string was = entry.value("was", std::string());
+      if (was.empty() || saved->contains(key) || !saved->contains(was)) {
+        continue;
+      }
+      const auto& value = (*saved)[was];
       if (Check(key, value, Role::kAdmin).status == 202) saved_[key] = value;
     }
   }
@@ -102,7 +116,9 @@ Result ConfigService::Check(const std::string& key, const nlohmann::json& value,
 }
 
 bool ConfigService::Save() const {
-  if (lua_file::WriteTable(saved_path_, saved_)) return true;
+  nlohmann::json table = kept_;
+  table.update(saved_);  // A value in use replaces a kept one.
+  if (lua_file::WriteTable(saved_path_, table)) return true;
   Log("config: cannot write " + saved_path_);
   return false;
 }
@@ -134,6 +150,9 @@ Result ConfigService::Reset(const std::string& key, Role role) {
     return {403, "role may not change " + key};
   }
   saved_.erase(key);
+  kept_.erase(key);
+  // Or the old name's value would come back at the next start.
+  kept_.erase(entry->value("was", std::string()));
   if (!Save()) return {500, "cannot store config"};
   Mirror(key);
   return {204, ""};
@@ -141,6 +160,7 @@ Result ConfigService::Reset(const std::string& key, Role role) {
 
 void ConfigService::FactoryReset() {
   saved_ = nlohmann::json::object();
+  kept_ = nlohmann::json::object();
   static_cast<void>(Save());
   for (const auto& key : Keys(false)) Mirror(key);
   Log("config: factory reset");

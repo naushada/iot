@@ -54,6 +54,11 @@ class ConfigService {
   void SetValidator(const std::string& key, Validator validator);
 
   /// @brief Loads the schema and saved values and publishes every mirror.
+  ///
+  /// Saved entries this firmware does not know or accept are written back
+  /// unchanged on every save, so newer firmware finds them after a rollback.
+  /// A schema key with `was = "old.key"` takes the old key's saved value when
+  /// it has none of its own.
   /// @param schema_path The schema Lua file.
   /// @return False if the schema cannot be read.
   bool Load(const std::string& schema_path);
@@ -103,6 +108,8 @@ class ConfigService {
   std::string saved_path_;
   nlohmann::json schema_;
   nlohmann::json saved_ = nlohmann::json::object();
+  /// Saved entries not in use: unknown here, or not accepted.
+  nlohmann::json kept_ = nlohmann::json::object();
   std::map<std::string, Validator> validators_;
 };
 
