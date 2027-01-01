@@ -31,6 +31,7 @@ add_library(core STATIC
     core/config/lua_file.cc
     core/config/users.cc
     core/protocol/line.cc
+    core/protocol/line_queue.cc
     core/protocol/server.cc
     core/store/data_store.cc
     core/store/log.cc
@@ -92,6 +93,7 @@ add_executable(core_test
     test/data_store_test.cc
     test/firewall_test.cc
     test/https_test.cc
+    test/line_queue_test.cc
     test/mdns_test.cc
     test/ota_test.cc
     test/radio_settings_test.cc

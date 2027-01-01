@@ -91,8 +91,8 @@ struct Device {
   // The mDNS host label, set by the core task from iot.serial.
   std::mutex name_mutex;
   std::string host_label;
-  iot::esp32_port::LineQueue to_core;
-  iot::esp32_port::LineQueue to_web;
+  iot::line::Queue to_core;
+  iot::line::Queue to_web;
   // Relayed requests, between the relay task and the web task.
   iot::posix_port::RelayBridge relay;
   iot::DataStore store;
@@ -277,6 +277,7 @@ void PublishServices(Device* device) {
 
 void RunCore(Device* device) {
   const auto boot_at = std::chrono::steady_clock::now();
+  std::size_t dropped = 0;  // Messages the web channel has dropped.
   iot::DeviceRunner runner(&device->store, [] {
     return std::make_unique<iot::MbedtlsChannel>(
         std::make_unique<iot::posix_port::UdpSocket>());
@@ -476,6 +477,13 @@ void RunCore(Device* device) {
       server.Handle(*line);
     }
     server.Flush();
+    const std::size_t lost =
+        device->to_core.Dropped() + device->to_web.Dropped();
+    if (lost != dropped) {
+      dropped = lost;
+      iot::Log("web: requests or replies dropped so far: " +
+               std::to_string(lost));
+    }
     LogStackMargin("core");
   }
 }

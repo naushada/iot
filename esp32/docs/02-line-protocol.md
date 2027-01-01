@@ -74,8 +74,11 @@ The watch is one request:
 - After the 200, each update is sent as soon as it is published: on change, or
   every time for `notify = "every"` keys. No rate limit and no batching.
 - The web side keeps no copy of values. It asks the core each time.
-- The one exception is a reader that falls behind: the send queue is bounded, so
-  a value still waiting to be sent is replaced by the newer one for that key.
+- The one exception is a reader that falls behind: a value still waiting to be
+  sent is replaced by the newer one for that key, so the queue stays bounded and
+  no key is lost. A value is never cut: its `PART` lines go or stay together.
+- Requests and replies are not replaced. On the ESP32, more than 64 KB of them
+  waiting drops the oldest ones whole, and the log counts them.
 - After either side restarts, the web side sends the watch again.
 
 ## What can be watched
