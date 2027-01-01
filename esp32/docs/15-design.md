@@ -20,8 +20,8 @@ flowchart LR
             http --> api --> link
         end
 
-        toCore[["to_core LineQueue"]]
-        toWeb[["to_web LineQueue"]]
+        toCore[["to_core line::Queue"]]
+        toWeb[["to_web line::Queue"]]
 
         subgraph core["core task"]
             proto["ProtocolServer<br/>line dispatcher, no HTTP"]
@@ -284,8 +284,5 @@ timeout ends.
 | Spec | Says | Code does |
 |---|---|---|
 | 02 | the watch covers `/v1/config` and `/v1/state`, sent when the first browser connects | watches `/v1/state` only, sent on the first long-poll |
-| 02 | a full send queue replaces a waiting value with the newer one for that key | `LineQueue` drops the oldest lines past 24 KB, whatever they are |
 | `ports/posix/http_server.h` | the ESP32 port uses `esp_http_server` | the firmware uses this same `HttpServer` |
 
-The second row matters: a read can still answer `200` with values missing,
-because the dropped lines are the oldest events of its snapshot ([#589](https://github.com/naushada/iot/issues/589)).

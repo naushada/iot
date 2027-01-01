@@ -25,7 +25,7 @@ endif()
 
 idf_component_register(
     SRCS
-        main.cc line_queue.cc netif_uplink.cc wifi.cc
+        main.cc netif_uplink.cc wifi.cc
         ${ESP32_DIR}/core/app/device_runner.cc
         ${ESP32_DIR}/core/app/runner_config.cc
         ${ESP32_DIR}/core/config/config_service.cc
@@ -38,6 +38,7 @@ idf_component_register(
         ${ESP32_DIR}/core/config/lua_file.cc
         ${ESP32_DIR}/core/config/users.cc
         ${ESP32_DIR}/core/protocol/line.cc
+        ${ESP32_DIR}/core/protocol/line_queue.cc
         ${ESP32_DIR}/core/protocol/server.cc
         ${ESP32_DIR}/core/store/data_store.cc
         ${ESP32_DIR}/core/store/log.cc
