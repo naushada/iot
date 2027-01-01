@@ -69,6 +69,8 @@ and the `t` pipe look the text up.
 
 ### Fonts and formats
 
+- In Urdu the device UI offers a text size (100, 115, 130, 150%) beside the
+  language list, kept in the browser (`iot.textSize`). It zooms the whole page.
 - System fonts only. No web font is added: a Nastaliq font for Urdu would take a
   large part of the board's UI partition. Urdu therefore shows in whatever
   Arabic-script font the computer has.

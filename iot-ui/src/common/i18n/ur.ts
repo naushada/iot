@@ -3,6 +3,7 @@ import { Dictionary } from './en';
 
 export const dictionary: Dictionary = {
   'lang.label': 'زبان',
+  'lang.size': 'حروف کا سائز',
   'login.subtitle': 'LwM2M ڈیوائس مینجمنٹ',
   'login.userId': 'صارف آئی ڈی',
   'login.password': 'پاس ورڈ',

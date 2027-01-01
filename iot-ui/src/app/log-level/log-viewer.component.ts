@@ -95,7 +95,7 @@ import { I18nService } from '../../common/i18n/i18n.service';
     </div>
   `,
   styles: [`
-    .page { padding: 16px 24px; display: flex; flex-direction: column; height: calc(100vh - 150px); }
+    .page { padding: 16px 24px; display: flex; flex-direction: column; height: calc(100vh / var(--ui-zoom, 1) - 150px); }
     h3 { font-size: 16px; font-weight: 600; color: #333; margin: 0 0 12px 0; }
     h4 { font-size: 13px; font-weight: 600; color: #555; margin: 0 0 10px 0; }
     .log-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
