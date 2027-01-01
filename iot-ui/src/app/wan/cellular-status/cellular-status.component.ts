@@ -80,7 +80,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
           </clr-dg-row>
 
           <clr-dg-footer>
-            {{ 'cell.contexts' | t: { n: apnProfiles.length } }}
+            {{ (apnProfiles.length === 1 ? 'count.context.one' : 'count.context.many') | t: { n: apnProfiles.length } }}
           </clr-dg-footer>
         </clr-datagrid>
       </div>
@@ -106,7 +106,7 @@ import { I18nService } from '../../../common/i18n/i18n.service';
             <clr-dg-cell class="msg-cell">{{ m.text || '—' }}</clr-dg-cell>
           </clr-dg-row>
 
-          <clr-dg-footer>{{ 'cell.messages' | t: { n: smsInbox.length } }}</clr-dg-footer>
+          <clr-dg-footer>{{ (smsInbox.length === 1 ? 'count.message.one' : 'count.message.many') | t: { n: smsInbox.length } }}</clr-dg-footer>
         </clr-datagrid>
       </div>
 

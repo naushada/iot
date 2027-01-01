@@ -5,27 +5,29 @@ import { PubSubService } from '../../../common/pubsubsvc.service';
 import { ToastService } from '../../../common/toast.service';
 import { DataStoreService } from '../../../common/datastore.service';
 
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-port-forward',
   template: `
     <div class="page">
       <!-- DNAT Target view -->
       <ng-container *ngIf="view === 'dnat'">
-        <h3>DNAT Target</h3>
+        <h3>{{ 'tab.dnat' | t }}</h3>
         <div class="form-grid" style="align-items:end;">
           <clr-input-container>
-            <label>Target IP <span class="hint">(LwM2M client)</span></label>
+            <label>{{ 'pf.targetIp' | t }} <span class="hint">(LwM2M client)</span></label>
             <input clrInput [disabled]="!isAdmin" [(ngModel)]="targetIp" placeholder="192.168.1.100" />
             <clr-control-helper *dsDebug><app-ds-hint key="net.lwm2m.target.ip"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container>
-            <label>Target Port</label>
+            <label>{{ 'pf.targetPort' | t }}</label>
             <input clrInput type="number" [disabled]="!isAdmin" [(ngModel)]="targetPort" />
             <clr-control-helper *dsDebug><app-ds-hint key="net.lwm2m.target.port"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <div class="btn-cell" *ngIf="isAdmin">
             <button class="btn btn-primary" (click)="saveDnat()" [disabled]="savingDnat">
-              {{ savingDnat ? 'Saving…' : 'Save DNAT' }}
+              {{ (savingDnat ? 'common.saving' : 'pf.saveDnat') | t }}
             </button>
           </div>
         </div>
@@ -33,35 +35,35 @@ import { DataStoreService } from '../../../common/datastore.service';
 
       <!-- Port Forward view -->
       <ng-container *ngIf="view === 'ports'">
-        <h3>Forwarded Ports</h3>
+        <h3>{{ 'pf.ports' | t }}</h3>
         <div class="form-grid" style="align-items:end;">
           <clr-input-container style="grid-column: span 2;">
-            <label>Port List</label>
+            <label>{{ 'pf.portList' | t }}</label>
             <input clrInput [disabled]="!isAdmin" [(ngModel)]="forwardPorts" placeholder="80,443,5684" />
-            <clr-control-helper>Comma-separated, DNAT'd to {{ targetIp || 'target IP' }}:{{ targetPort }}</clr-control-helper>
+            <clr-control-helper>{{ 'pf.portsHelp' | t: { ip: targetIp || ('pf.targetIpShort' | t), port: targetPort } }}</clr-control-helper>
             <clr-control-helper *dsDebug><app-ds-hint key="net.forward.ports"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <div class="btn-cell" *ngIf="isAdmin">
             <button class="btn btn-primary" (click)="savePorts()" [disabled]="savingPorts">
-              {{ savingPorts ? 'Saving…' : 'Save Ports' }}
+              {{ (savingPorts ? 'common.saving' : 'pf.savePorts') | t }}
             </button>
           </div>
         </div>
       </ng-container>
 
       <clr-datagrid style="margin-top:24px;">
-        <clr-dg-column>Property</clr-dg-column>
-        <clr-dg-column>Value</clr-dg-column>
+        <clr-dg-column>{{ 'common.property' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
         <clr-dg-row>
-          <clr-dg-cell>State</clr-dg-cell>
-          <clr-dg-cell><app-status-badge [label]="routeState||'unknown'" [state]="routeState||''"></app-status-badge></clr-dg-cell>
+          <clr-dg-cell>{{ 'vpn.state' | t }}</clr-dg-cell>
+          <clr-dg-cell><app-status-badge [label]="routeState || ('common.unknown' | t)" [state]="routeState||''"></app-status-badge></clr-dg-cell>
         </clr-dg-row>
         <clr-dg-row>
-          <clr-dg-cell>Rules Applied</clr-dg-cell>
+          <clr-dg-cell>{{ 'pf.rulesApplied' | t }}</clr-dg-cell>
           <clr-dg-cell>{{ rulesApplied }}</clr-dg-cell>
         </clr-dg-row>
         <clr-dg-row>
-          <clr-dg-cell>Last Apply</clr-dg-cell>
+          <clr-dg-cell>{{ 'pf.lastApply' | t }}</clr-dg-cell>
           <clr-dg-cell>{{ lastApply || '—' }}</clr-dg-cell>
         </clr-dg-row>
       </clr-datagrid>
@@ -89,7 +91,7 @@ export class PortForwardComponent implements OnInit, OnDestroy {
 
   constructor(private session: SessionService,
               private toast: ToastService, private pubsub: PubSubService,
-              private ds: DataStoreService) {}
+              private ds: DataStoreService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     // Paint instantly from the shared prefetched cache, then stay live off the
@@ -129,8 +131,8 @@ export class PortForwardComponent implements OnInit, OnDestroy {
       { key: 'net.lwm2m.target.ip',   value: this.targetIp },
       { key: 'net.lwm2m.target.port', value: this.targetPort },
     ]).subscribe({
-      next: (r) => { this.savingDnat = false; if(r.ok) this.toast.success('DNAT saved'); else this.toast.error(r.err||'DNAT save failed'); },
-      error: () => { this.savingDnat = false; this.toast.error('DNAT save failed'); }
+      next: (r) => { this.savingDnat = false; if(r.ok) this.toast.success(this.i18n.text('pf.dnatSaved')); else this.toast.error(r.err||this.i18n.text('pf.dnatFailed')); },
+      error: () => { this.savingDnat = false; this.toast.error(this.i18n.text('pf.dnatFailed')); }
     });
   }
 
@@ -139,8 +141,8 @@ export class PortForwardComponent implements OnInit, OnDestroy {
     this.ds.write([
       { key: 'net.forward.ports', value: this.forwardPorts },
     ]).subscribe({
-      next: (r) => { this.savingPorts = false; if(r.ok) this.toast.success('Ports saved'); else this.toast.error(r.err||'Port save failed'); },
-      error: () => { this.savingPorts = false; this.toast.error('Port save failed'); }
+      next: (r) => { this.savingPorts = false; if(r.ok) this.toast.success(this.i18n.text('pf.portsSaved')); else this.toast.error(r.err||this.i18n.text('pf.portsFailed')); },
+      error: () => { this.savingPorts = false; this.toast.error(this.i18n.text('pf.portsFailed')); }
     });
   }
 

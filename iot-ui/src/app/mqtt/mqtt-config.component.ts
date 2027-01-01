@@ -8,41 +8,42 @@ import { ToastService } from '../../common/toast.service';
 /// mqtt.* (read by the iot-mqttd daemon). A SEPARATE, VPN-independent plane
 /// (device → broker over the WAN). The password is write-only: blank on save
 /// keeps the stored value.
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-mqtt-config',
   template: `
     <div class="page">
-      <h3>MQTT Mirror</h3>
+      <h3>{{ 'svc.mqtt' | t }}</h3>
       <p class="hint">
-        Publish vehicle telemetry to your own MQTT broker. Topic:
-        <code>&lt;serial&gt;/{{ form.value.suffix || 'telemetry' }}</code>. The
-        client stays parked until a broker host is set.
+        {{ 'mqtt.hint1' | t }}
+        <code>&lt;serial&gt;/{{ form.value.suffix || 'telemetry' }}</code>. {{ 'mqtt.hint2' | t }}
       </p>
       <form [formGroup]="form" (ngSubmit)="save()">
         <div class="form-grid">
           <clr-input-container>
-            <label>Broker Host</label>
+            <label>{{ 'mqtt.brokerHost' | t }}</label>
             <input clrInput formControlName="host" [disabled]="!isAdmin" placeholder="mqtt.example.com" />
             <clr-control-helper *dsDebug><app-ds-hint key="mqtt.broker.host"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container>
-            <label>Port</label>
+            <label>{{ 'vpn.port' | t }}</label>
             <input clrInput type="number" formControlName="port" [disabled]="!isAdmin" />
             <clr-control-helper *dsDebug><app-ds-hint key="mqtt.broker.port"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container>
-            <label>Username</label>
-            <input clrInput formControlName="user" [disabled]="!isAdmin" placeholder="(optional)" />
+            <label>{{ 'mqtt.user' | t }}</label>
+            <input clrInput formControlName="user" [disabled]="!isAdmin" [placeholder]="'common.optional' | t" />
             <clr-control-helper *dsDebug><app-ds-hint key="mqtt.broker.user"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container>
-            <label>Password</label>
+            <label>{{ 'lan.password' | t }}</label>
             <input clrInput type="password" formControlName="pass" [disabled]="!isAdmin"
-                   autocomplete="new-password" placeholder="(unchanged)" />
+                   autocomplete="new-password" [placeholder]="'lan.unchanged' | t" />
             <clr-control-helper *dsDebug><app-ds-hint key="mqtt.broker.pass"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container>
-            <label>Topic Suffix</label>
+            <label>{{ 'mqtt.suffix' | t }}</label>
             <input clrInput formControlName="suffix" [disabled]="!isAdmin" placeholder="telemetry" />
             <clr-control-helper *dsDebug><app-ds-hint key="mqtt.topic.suffix"></app-ds-hint></clr-control-helper>
           </clr-input-container>
@@ -50,13 +51,13 @@ import { ToastService } from '../../common/toast.service';
         <clr-checkbox-container>
           <clr-checkbox-wrapper>
             <input type="checkbox" clrCheckbox formControlName="mirror" [disabled]="!isAdmin" />
-            <label>Mirror vehicle telemetry to the broker</label>
+            <label>{{ 'mqtt.mirror' | t }}</label>
           </clr-checkbox-wrapper>
           <clr-control-helper *dsDebug><app-ds-hint key="mqtt.mirror.enable"></app-ds-hint></clr-control-helper>
         </clr-checkbox-container>
         <div style="margin-top:16px;" *ngIf="isAdmin">
           <button type="submit" class="btn btn-primary" [disabled]="saving">
-            {{ saving ? 'Saving…' : 'Save' }}
+            {{ (saving ? 'common.saving' : 'common.save') | t }}
           </button>
         </div>
       </form>
@@ -74,7 +75,7 @@ export class MqttConfigComponent implements OnInit {
   get isAdmin(): boolean { return this.session.isAdmin; }
 
   constructor(private http: HttpsvcService, fb: FormBuilder,
-              private session: SessionService, private toast: ToastService) {
+              private session: SessionService, private toast: ToastService, private i18n: I18nService) {
     this.form = fb.group({
       host: [''], port: [1883], user: [''], pass: [''], suffix: ['telemetry'], mirror: [false],
     });
@@ -111,9 +112,9 @@ export class MqttConfigComponent implements OnInit {
     this.http.dbSet(pairs).subscribe({
       next: (r) => {
         this.saving = false;
-        if (r.ok) this.toast.success('MQTT settings saved'); else this.toast.error(r.err || 'Save failed');
+        if (r.ok) this.toast.success(this.i18n.text('mqtt.saved')); else this.toast.error(r.err || this.i18n.text('common.saveFailed'));
       },
-      error: () => { this.saving = false; this.toast.error('Save failed'); }
+      error: () => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 }

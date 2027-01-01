@@ -6,24 +6,25 @@ import { DataStoreService } from '../../common/datastore.service';
 /// published by the iot-vehicled daemon. These keys are volatile and not on the
 /// /status stream, so they are polled: 2s after each answer, 10s with no data. Property/Value
 /// datagrid (Project Rule 4).
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-vehicle-status',
   template: `
     <div class="page">
-      <h3>Vehicle (OBD-II)</h3>
+      <h3>{{ 'vehicle.title' | t }}</h3>
       <p class="hint">
-        Bus link:
+        {{ 'vehicle.busLink' | t }}
         <span [style.color]="link==='up' ? '#2e7d32' : (link==='no-ecu' ? '#b26a00' : '#c62828')">
           {{ linkLabel }}
         </span>
       </p>
       <p class="hint" *ngIf="!hasData">
-        No vehicle telemetry yet — the iot-vehicled service publishes this once a
-        CAN/OBD-II adapter is attached (can0 up) and the service is enabled.
+        {{ 'vehicle.none' | t }}
       </p>
       <clr-datagrid>
-        <clr-dg-column>Signal</clr-dg-column>
-        <clr-dg-column>Value</clr-dg-column>
+        <clr-dg-column>{{ 'scan.signal' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
 
         <clr-dg-row *clrDgItems="let row of rows">
           <clr-dg-cell>
@@ -33,7 +34,7 @@ import { DataStoreService } from '../../common/datastore.service';
           <clr-dg-cell>{{ row.value }}</clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ rows.length }} signals</clr-dg-footer>
+        <clr-dg-footer>{{ 'vehicle.count' | t: { n: rows.length } }}</clr-dg-footer>
       </clr-datagrid>
     </div>
   `,
@@ -48,9 +49,9 @@ export class VehicleStatusComponent implements OnInit, OnDestroy {
   private sub = new Subscription();
   get link(): string { return (this.d['vehicle.link'] as string) || 'down'; }
   get linkLabel(): string {
-    return this.link === 'up' ? 'Connected'
-         : this.link === 'no-ecu' ? 'Bus up, no ECU response'
-         : 'Down';
+    return this.link === 'up' ? this.i18n.text('state.connected')
+         : this.link === 'no-ecu' ? this.i18n.text('vehicle.noEcu')
+         : this.i18n.text('vehicle.down');
   }
   get hasData(): boolean {
     return ['vehicle.speed', 'vehicle.rpm', 'vehicle.coolant', 'vehicle.throttle',
@@ -64,19 +65,19 @@ export class VehicleStatusComponent implements OnInit, OnDestroy {
 
   get rows(): { key: string; value: string; dsKey: string }[] {
     return [
-      { key: 'Speed',           value: this.v('vehicle.speed', 'km/h'), dsKey: 'vehicle.speed' },
-      { key: 'Engine RPM',      value: this.v('vehicle.rpm'),           dsKey: 'vehicle.rpm' },
-      { key: 'Coolant Temp',    value: this.v('vehicle.coolant', '°C'), dsKey: 'vehicle.coolant' },
-      { key: 'Throttle',        value: this.v('vehicle.throttle', '%'), dsKey: 'vehicle.throttle' },
-      { key: 'Engine Load',     value: this.v('vehicle.load', '%'),     dsKey: 'vehicle.load' },
-      { key: 'Fuel Level',      value: this.v('vehicle.fuel', '%'),     dsKey: 'vehicle.fuel' },
-      { key: 'Intake Air Temp', value: this.v('vehicle.iat', '°C'),     dsKey: 'vehicle.iat' },
+      { key: this.i18n.text('gps.speed'),           value: this.v('vehicle.speed', 'km/h'), dsKey: 'vehicle.speed' },
+      { key: this.i18n.text('vehicle.rpm'),      value: this.v('vehicle.rpm'),           dsKey: 'vehicle.rpm' },
+      { key: this.i18n.text('vehicle.coolant'),    value: this.v('vehicle.coolant', '°C'), dsKey: 'vehicle.coolant' },
+      { key: this.i18n.text('vehicle.throttle'),        value: this.v('vehicle.throttle', '%'), dsKey: 'vehicle.throttle' },
+      { key: this.i18n.text('vehicle.load'),     value: this.v('vehicle.load', '%'),     dsKey: 'vehicle.load' },
+      { key: this.i18n.text('vehicle.fuel'),      value: this.v('vehicle.fuel', '%'),     dsKey: 'vehicle.fuel' },
+      { key: this.i18n.text('vehicle.iat'), value: this.v('vehicle.iat', '°C'),     dsKey: 'vehicle.iat' },
       { key: 'MAF',             value: this.v('vehicle.maf', 'g/s'),    dsKey: 'vehicle.maf' },
       { key: 'DTCs',            value: this.v('vehicle.dtc'),           dsKey: 'vehicle.dtc' },
     ];
   }
 
-  constructor(private ds: DataStoreService) {}
+  constructor(private ds: DataStoreService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     this.sub.add(

@@ -183,7 +183,7 @@ import { I18nService } from '../../common/i18n/i18n.service';
           <clr-dg-cell>{{ c.mac }}</clr-dg-cell>
           <clr-dg-cell>{{ c.ip || '—' }}</clr-dg-cell>
         </clr-dg-row>
-        <clr-dg-footer>{{ 'lan.clientCount' | t: { n: clients.length } }}</clr-dg-footer>
+        <clr-dg-footer>{{ (clients.length === 1 ? 'count.client.one' : 'count.client.many') | t: { n: clients.length } }}</clr-dg-footer>
       </clr-datagrid>
     </div>
   `,

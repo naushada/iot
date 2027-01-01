@@ -6,18 +6,19 @@ import { SensorStatus } from '../../../common/app-globals';
 /// mangOH Yellow onboard sensors (BME680 env, BMI160 IMU, light), read from
 /// iot.sensor.* off the shared /status stream (published by iot-sensord).
 /// Property/Value datagrid (Project Rule 4).
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-sensors-status',
   template: `
     <div class="page">
-      <h3>Sensors</h3>
+      <h3>{{ 'tab.sensors' | t }}</h3>
       <p class="hint" *ngIf="!hasData">
-        No sensor telemetry yet — the iot-sensord service publishes this once the
-        mangOH Yellow board is attached and the service is enabled.
+        {{ 'sensors.none' | t }}
       </p>
       <clr-datagrid>
-        <clr-dg-column>Sensor</clr-dg-column>
-        <clr-dg-column>Value</clr-dg-column>
+        <clr-dg-column>{{ 'sensors.sensor' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
 
         <clr-dg-row *clrDgItems="let row of rows">
           <clr-dg-cell>
@@ -27,7 +28,7 @@ import { SensorStatus } from '../../../common/app-globals';
           <clr-dg-cell>{{ row.value }}</clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ rows.length }} sensors</clr-dg-footer>
+        <clr-dg-footer>{{ 'sensors.count' | t: { n: rows.length } }}</clr-dg-footer>
       </clr-datagrid>
     </div>
   `,
@@ -62,16 +63,16 @@ export class SensorsStatusComponent implements OnInit, OnDestroy {
 
   get rows(): { key: string; value: string; dsKey: string }[] {
     return [
-      { key: 'Temperature',   value: this.s.temp ? `${this.s.temp} °C` : '—',         dsKey: 'iot.sensor.temp' },
-      { key: 'Humidity',      value: this.s.humidity ? `${this.s.humidity} %RH` : '—', dsKey: 'iot.sensor.humidity' },
-      { key: 'Pressure',      value: this.pressureText(),                              dsKey: 'iot.sensor.pressure' },
-      { key: 'Illuminance',   value: this.s.lux ? `${this.s.lux} lux` : '—',           dsKey: 'iot.sensor.lux' },
-      { key: 'Accelerometer', value: this.axes(this.s.accel),                          dsKey: 'iot.sensor.accel' },
-      { key: 'Gyroscope',     value: this.axes(this.s.gyro),                           dsKey: 'iot.sensor.gyro' },
+      { key: this.i18n.text('sensors.temp'),   value: this.s.temp ? `${this.s.temp} °C` : '—',         dsKey: 'iot.sensor.temp' },
+      { key: this.i18n.text('sensors.humidity'),      value: this.s.humidity ? `${this.s.humidity} %RH` : '—', dsKey: 'iot.sensor.humidity' },
+      { key: this.i18n.text('sensors.pressure'),      value: this.pressureText(),                              dsKey: 'iot.sensor.pressure' },
+      { key: this.i18n.text('sensors.lux'),   value: this.s.lux ? `${this.s.lux} lux` : '—',           dsKey: 'iot.sensor.lux' },
+      { key: this.i18n.text('sensors.accel'), value: this.axes(this.s.accel),                          dsKey: 'iot.sensor.accel' },
+      { key: this.i18n.text('sensors.gyro'),     value: this.axes(this.s.gyro),                           dsKey: 'iot.sensor.gyro' },
     ];
   }
 
-  constructor(private ds: DataStoreService) {}
+  constructor(private ds: DataStoreService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     this.sub.add(this.ds.observeStatus().subscribe((st) => { this.s = st.sensor || {}; }));

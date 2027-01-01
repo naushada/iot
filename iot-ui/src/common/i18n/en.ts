@@ -356,8 +356,6 @@ export const en = {
   'common.clear': 'Clear',
   'cell.sending': 'Sending…',
   'cell.send': 'Send',
-  'cell.contexts': 'Contexts: {n}',
-  'cell.messages': 'Messages: {n}',
   'cell.sendStatus': 'Status: {status}',
   'cell.undefined': '(undefined)',
 
@@ -477,7 +475,6 @@ export const en = {
   'lan.maximum': 'maximum',
   'lan.up': 'up',
   'lan.off': 'off',
-  'lan.clientCount': 'Clients: {n}',
   'lan.moving': 'Moving to {url}; sign in again there',
   'lan.apNote': 'The network the device hosts. Clients get addresses from its /24 and share the uplink. An address that is not private or that overlaps the uplink is refused. Turning it off disconnects its clients.',
   'lan.offNote': 'Saving with Enabled unticked turns router mode off: this network disappears. On a build with no Wi-Fi built in, the setup network iot-<mac> at 192.168.4.1 takes its place, with your password, or the generated one if you have set none. The name, password and address here are kept for when you enable it again.',
@@ -615,6 +612,365 @@ export const en = {
 
   // LAN
   'lan.countryNotSet': 'Not set (world safe)',
+
+  // Counts
+  'count.client.one': '{n} client',
+  'count.client.many': '{n} clients',
+  'count.context.one': '{n} context',
+  'count.context.many': '{n} contexts',
+  'count.message.one': '{n} message',
+  'count.message.many': '{n} messages',
+
+  // Counts
+  'count.rule.one': '{n} rule',
+  'count.rule.many': '{n} rules',
+
+  // Firewall
+  'fw.addButton': 'Add Rule',
+  'fw.router': 'router {state}',
+  'common.optional': 'optional',
+
+  // Firewall
+  'fw.badJson': 'Malformed rules JSON — the daemon kept the previous ruleset.',
+
+  // Firewall
+  'fw.addTitle': 'Add Firewall Rule',
+
+  // Firewall
+  'fw.action': 'Action',
+
+  // Firewall
+  'fw.dport': 'Dest Port',
+
+  // Firewall
+  'fw.sport': 'Src Port',
+
+  // Firewall
+  'fw.toIp': 'Forward To IP',
+
+  // Firewall
+  'fw.toPort': 'Forward To Port',
+
+  // Firewall
+  'fw.to': 'Forward To',
+
+  // Firewall
+  'common.delete': 'Delete',
+
+  // Firewall
+  'fw.required': 'Action and protocol are required',
+
+  // Firewall
+  'fw.needIp': 'forward action needs a target IP',
+
+  // Firewall
+  'fw.added': 'Rule added',
+
+  // Firewall
+  'fw.deleted': 'Rule deleted',
+
+  // Counts
+  'count.flow.one': '{n} flow',
+  'count.flow.many': '{n} flows',
+
+  // NAT
+  'nat.note': 'Connections of the clients on the device\'s access point, shared through the uplink address. TCP flows are kept for 30 minutes without traffic, others for 30 seconds.',
+
+  // NAT
+  'nat.client': 'Client',
+
+  // NAT
+  'nat.destination': 'Destination',
+
+  // NAT
+  'nat.packets': 'Packets',
+
+  // NAT
+  'nat.bytes': 'Bytes',
+
+  // NAT
+  'nat.idle': 'Idle (s)',
+
+  // NAT
+  'nat.empty': 'No client connections. The router must be enabled (Services) and a client joined to its access point.',
+
+  // Port forward
+  'pf.saveDnat': 'Save DNAT',
+  'pf.savePorts': 'Save Ports',
+  'pf.targetIp': 'Target IP',
+  'pf.portsHelp': 'Comma-separated, DNAT\'d to {ip}:{port}',
+  'pf.targetIpShort': 'target IP',
+
+  // Port forward
+  'pf.targetPort': 'Target Port',
+
+  // Port forward
+  'pf.ports': 'Forwarded Ports',
+
+  // Port forward
+  'pf.portList': 'Port List',
+
+  // Port forward
+  'pf.rulesApplied': 'Rules Applied',
+
+  // Port forward
+  'pf.lastApply': 'Last Apply',
+
+  // Port forward
+  'pf.dnatSaved': 'DNAT saved',
+
+  // Port forward
+  'pf.dnatFailed': 'DNAT save failed',
+
+  // Port forward
+  'pf.portsSaved': 'Ports saved',
+
+  // Port forward
+  'pf.portsFailed': 'Port save failed',
+
+  // Counts
+  'count.route.one': '{n} route',
+  'count.route.many': '{n} routes',
+
+  // Counts
+  'count.iface.one': '{n} interface',
+  'count.iface.many': '{n} interfaces',
+
+  // Routes
+  'rt.defaultGw': 'Default Gateway',
+
+  // Routes
+  'rt.scope': 'Scope',
+
+  // Routes
+  'rt.source': 'Source',
+
+  // Routes
+  'rt.metric': 'Metric',
+
+  // Routes
+  'rt.noRoutes': 'No routes published yet — the net-router service refreshes these every few seconds.',
+
+  // Routes
+  'rt.name': 'Name',
+
+  // Routes
+  'rt.noIfaces': 'No interfaces published yet.',
+
+  // GPS
+  'gps.noFix': 'No GPS fix yet — needs the WP module\'s GNSS enabled (cell.gps.enable) and sky visibility. Fix:',
+
+  // GPS
+  'gps.fix': 'Fix',
+
+  // GPS
+  'gps.position': 'Position',
+
+  // GPS
+  'gps.altitude': 'Altitude',
+
+  // GPS
+  'gps.speed': 'Speed',
+
+  // GPS
+  'gps.course': 'Course',
+
+  // GPS
+  'gps.sats': 'Satellites',
+
+  // Sensors
+  'sensors.count': '{n} sensors',
+
+  // Sensors
+  'sensors.none': 'No sensor telemetry yet — the iot-sensord service publishes this once the mangOH Yellow board is attached and the service is enabled.',
+
+  // Sensors
+  'sensors.sensor': 'Sensor',
+
+  // Sensors
+  'sensors.temp': 'Temperature',
+
+  // Sensors
+  'sensors.humidity': 'Humidity',
+
+  // Sensors
+  'sensors.pressure': 'Pressure',
+
+  // Sensors
+  'sensors.lux': 'Illuminance',
+
+  // Sensors
+  'sensors.accel': 'Accelerometer',
+
+  // Sensors
+  'sensors.gyro': 'Gyroscope',
+
+  // Vehicle
+  'vehicle.count': '{n} signals',
+
+  // Vehicle
+  'vehicle.title': 'Vehicle (OBD-II)',
+
+  // Vehicle
+  'vehicle.busLink': 'Bus link:',
+
+  // Vehicle
+  'vehicle.none': 'No vehicle telemetry yet — the iot-vehicled service publishes this once a CAN/OBD-II adapter is attached (can0 up) and the service is enabled.',
+
+  // Vehicle
+  'vehicle.noEcu': 'Bus up, no ECU response',
+
+  // Vehicle
+  'vehicle.down': 'Down',
+
+  // Vehicle
+  'vehicle.rpm': 'Engine RPM',
+
+  // Vehicle
+  'vehicle.coolant': 'Coolant Temp',
+
+  // Vehicle
+  'vehicle.throttle': 'Throttle',
+
+  // Vehicle
+  'vehicle.load': 'Engine Load',
+
+  // Vehicle
+  'vehicle.fuel': 'Fuel Level',
+
+  // Vehicle
+  'vehicle.iat': 'Intake Air Temp',
+
+  // MQTT
+  'mqtt.hint1': 'Publish vehicle telemetry to your own MQTT broker. Topic:',
+  'mqtt.hint2': 'The client stays parked until a broker host is set.',
+
+  // MQTT
+  'svc.mqtt': 'MQTT Mirror',
+
+  // MQTT
+  'mqtt.brokerHost': 'Broker Host',
+
+  // MQTT
+  'mqtt.user': 'Username',
+
+  // MQTT
+  'mqtt.suffix': 'Topic Suffix',
+
+  // MQTT
+  'mqtt.mirror': 'Mirror vehicle telemetry to the broker',
+
+  // MQTT
+  'mqtt.saved': 'MQTT settings saved',
+
+  // Dynamic DNS
+  'svc.ddns': 'Dynamic DNS',
+
+  // Dynamic DNS
+  'ddns.hint': 'Keep a public hostname pointed at this device\'s changing public IP. The daemon detects the IP via an HTTPS echo and updates the record through your provider. Stays parked until enabled with a hostname + credentials.',
+
+  // Dynamic DNS
+  'ddns.publicIp': 'Public IP',
+
+  // Dynamic DNS
+  'ddns.lastUpdate': 'Last update',
+
+  // Dynamic DNS
+  'ddns.lastError': 'Last error',
+
+  // Dynamic DNS
+  'ddns.provider': 'Provider',
+
+  // Dynamic DNS
+  'ddns.generic': 'dyndns2 (generic: No-IP / Dynu / deSEC …)',
+
+  // Dynamic DNS
+  'ddns.hostname': 'Hostname',
+
+  // Dynamic DNS
+  'ddns.interval': 'Interval (s)',
+
+  // Dynamic DNS
+  'ddns.ipSource': 'IP source',
+
+  // Dynamic DNS
+  'ddns.echo': 'echo (HTTPS IP lookup)',
+
+  // Dynamic DNS
+  'ddns.auto': 'provider auto-detect',
+
+  // Dynamic DNS
+  'ddns.server': 'Update server',
+
+  // Dynamic DNS
+  'ddns.token': 'Token',
+
+  // Dynamic DNS
+  'ddns.domains': 'Domains (label)',
+
+  // Dynamic DNS
+  'ddns.zone': 'Zone ID',
+
+  // Dynamic DNS
+  'ddns.apiToken': 'API token',
+
+  // Dynamic DNS
+  'ddns.hostedZone': 'Hosted Zone ID',
+
+  // Dynamic DNS
+  'ddns.accessKey': 'Access Key ID',
+
+  // Dynamic DNS
+  'ddns.secretKey': 'Secret Access Key',
+
+  // Dynamic DNS
+  'ddns.enable': 'Enable Dynamic DNS',
+
+  // Dynamic DNS
+  'ddns.saved': 'DDNS settings saved',
+
+  // Services
+  'svc.ds': 'Data Store',
+  'svc.net_router': 'Network Router',
+  'svc.openvpn_client': 'OpenVPN Client',
+  'svc.lwm2m_client': 'LwM2M Client',
+  'svc.lwm2m_server': 'LwM2M Server',
+  'svc.wifi_client': 'Wi-Fi Client',
+  'svc.cellular': 'Cellular Modem',
+  'svc.sensors': 'Sensors (I²C)',
+  'svc.vehicle': 'Vehicle (OBD-II)',
+  'svc.container': 'Containers',
+  'svc.smsctl': 'SMS Control',
+  'svc.httpd': 'Web Server',
+
+  // Services
+  'svc.hint1': 'Rows are discovered live — any daemon publishing',
+  'svc.hint2': 'appears here. Restart: gated daemons flip their enable key (disable → 2 s → enable); the rest get a systemd restart. ds-server cannot self-restart. “—” under Enabled means the daemon has no enable gate.',
+  'svc.restarted': 'Restarted',
+
+  // Services
+  'svc.restart': 'Restart',
+  'svc.noGate': 'This daemon has no enable gate — use Restart',
+  'svc.cpuHint': 'Percent of one CPU core; can exceed 100% across multiple cores',
+  'svc.coresHint': 'Cores available to the container',
+
+  // Shared
+  'common.requestFailed': 'Request failed',
+
+  // Services
+  'svc.title': 'Service Management',
+
+  // Services
+  'svc.service': 'Service',
+
+  // Services
+  'svc.memory': 'Memory',
+
+  // Services
+  'svc.threads': 'Threads',
+
+  // Services
+  'svc.uptime': 'Uptime',
 };
 
 export type TextKey = keyof typeof en;

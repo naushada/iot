@@ -13,20 +13,17 @@ import { NatFlow } from '../../../common/app-globals';
     <div class="page">
       <h3>NAT <app-ds-hint *dsDebug key="net.nat.flows"></app-ds-hint></h3>
       <p class="note">
-        Connections of the clients on the device's access point, shared through
-        the uplink address. TCP flows are kept for 30 minutes without traffic,
-        others for 30 seconds.
+        {{ 'nat.note' | t }}
       </p>
       <clr-datagrid>
-        <clr-dg-column>Protocol</clr-dg-column>
-        <clr-dg-column>Client</clr-dg-column>
-        <clr-dg-column>Destination</clr-dg-column>
-        <clr-dg-column>Packets</clr-dg-column>
-        <clr-dg-column>Bytes</clr-dg-column>
-        <clr-dg-column>Idle (s)</clr-dg-column>
+        <clr-dg-column>{{ 'vpn.protocol' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'nat.client' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'nat.destination' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'nat.packets' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'nat.bytes' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'nat.idle' | t }}</clr-dg-column>
 
-        <clr-dg-placeholder>No client connections. The router must be
-          enabled (Services) and a client joined to its access point.</clr-dg-placeholder>
+        <clr-dg-placeholder>{{ 'nat.empty' | t }}</clr-dg-placeholder>
 
         <clr-dg-row *clrDgItems="let f of flows">
           <clr-dg-cell>{{ f.proto | uppercase }}</clr-dg-cell>
@@ -37,7 +34,7 @@ import { NatFlow } from '../../../common/app-globals';
           <clr-dg-cell>{{ f.age }}</clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ flows.length }} flow{{ flows.length === 1 ? '' : 's' }}</clr-dg-footer>
+        <clr-dg-footer>{{ (flows.length === 1 ? 'count.flow.one' : 'count.flow.many') | t: { n: flows.length } }}</clr-dg-footer>
       </clr-datagrid>
     </div>
   `,

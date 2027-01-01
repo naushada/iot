@@ -1,3 +1,4 @@
+import { TextKey } from '../../../common/i18n/en';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { HttpsvcService } from '../../../common/httpsvc.service';
@@ -6,33 +7,35 @@ import { SessionService } from '../../../common/session.service';
 import { StatusSnapshot, ServiceInfo } from '../../../common/app-globals';
 import { environment } from '../../../environments/environment';
 
-interface SvcRow { key: string; name: string; label: string; info: ServiceInfo; restarting: boolean; msg: string; }
+interface SvcRow { key: string; name: string; label: string; info: ServiceInfo; restarting: boolean; msg: string; restarted?: boolean; }
+
+import { I18nService } from '../../../common/i18n/i18n.service';
 
 @Component({
   selector: 'app-services-list',
   template: `
     <div class="page">
-      <h3>Service Management</h3>
+      <h3>{{ 'svc.title' | t }}</h3>
       <clr-datagrid>
-        <clr-dg-column>Service</clr-dg-column>
-        <clr-dg-column>State</clr-dg-column>
+        <clr-dg-column>{{ 'svc.service' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'vpn.state' | t }}</clr-dg-column>
         <clr-dg-column [style.text-align]="'left'"
-          title="Percent of one CPU core; can exceed 100% across multiple cores">CPU %</clr-dg-column>
+          [title]="'svc.cpuHint' | t">CPU %</clr-dg-column>
         <clr-dg-column [style.text-align]="'left'"
-          title="Cores available to the container">#CPU</clr-dg-column>
-        <clr-dg-column [style.text-align]="'left'">Memory</clr-dg-column>
+          [title]="'svc.coresHint' | t">#CPU</clr-dg-column>
+        <clr-dg-column [style.text-align]="'left'">{{ 'svc.memory' | t }}</clr-dg-column>
         <clr-dg-column [style.text-align]="'left'">FDs</clr-dg-column>
-        <clr-dg-column [style.text-align]="'left'">Threads</clr-dg-column>
-        <clr-dg-column>Enabled</clr-dg-column>
-        <clr-dg-column>Uptime</clr-dg-column>
-        <clr-dg-column *ngIf="isAdmin">Actions</clr-dg-column>
+        <clr-dg-column [style.text-align]="'left'">{{ 'svc.threads' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'lan.enabled' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'svc.uptime' | t }}</clr-dg-column>
+        <clr-dg-column *ngIf="isAdmin">{{ 'common.actions' | t }}</clr-dg-column>
 
         <clr-dg-row *clrDgItems="let s of services">
           <clr-dg-cell>
             <span class="svc-name">{{ s.name }}</span>
             <code class="svc-key" [title]="s.label + '.state'">{{ s.label }}</code>
           </clr-dg-cell>
-          <clr-dg-cell><app-status-badge [label]="s.info.state||'unknown'" [state]="s.info.state||''"></app-status-badge></clr-dg-cell>
+          <clr-dg-cell><app-status-badge [label]="s.info.state || ('common.unknown' | t)" [state]="s.info.state||''"></app-status-badge></clr-dg-cell>
           <clr-dg-cell class="num">{{ hasStats(s) ? fmtCpu(s.info.cpu_permille) : '—' }}</clr-dg-cell>
           <clr-dg-cell class="num">{{ hasStats(s) ? s.info.cpu_count : '—' }}</clr-dg-cell>
           <clr-dg-cell class="num">{{ hasStats(s) ? fmtKb(s.info.mem_kb) : '—' }}</clr-dg-cell>
@@ -41,24 +44,22 @@ interface SvcRow { key: string; name: string; label: string; info: ServiceInfo; 
           <clr-dg-cell>
             <input *ngIf="isGated(s)" type="checkbox" [checked]="s.info.enable"
                    [disabled]="!isAdmin" (change)="toggleEnable(s)" />
-            <span *ngIf="!isGated(s)" class="na" title="This daemon has no enable gate — use Restart">—</span>
+            <span *ngIf="!isGated(s)" class="na" [title]="'svc.noGate' | t">—</span>
           </clr-dg-cell>
           <clr-dg-cell>{{ s.info.uptime_sec != null ? s.info.uptime_sec + 's' : '—' }}</clr-dg-cell>
           <clr-dg-cell *ngIf="isAdmin">
             <button class="btn btn-sm" [disabled]="s.restarting || s.key==='ds'" (click)="restart(s)">
-              {{ s.restarting ? '…' : 'Restart' }}
+              {{ s.restarting ? '…' : ('svc.restart' | t) }}
             </button>
             <span *ngIf="s.msg" style="margin-left:8px;font-size:11px;"
-                  [style.color]="s.msg.startsWith('Restarted')?'#66bb6a':'#c62828'">{{ s.msg }}</span>
+                  [style.color]="s.restarted?'#66bb6a':'#c62828'">{{ s.msg }}</span>
           </clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ services.length }} services</clr-dg-footer>
+        <clr-dg-footer>{{ 'top.services' | t: { n: services.length } }}</clr-dg-footer>
       </clr-datagrid>
       <p class="hint">
-        Rows are discovered live — any daemon publishing <code>services.&lt;name&gt;.state</code> appears here.
-        Restart: gated daemons flip their enable key (disable → 2 s → enable); the rest get a systemd restart.
-        ds-server cannot self-restart. “—” under Enabled means the daemon has no enable gate.
+        {{ 'svc.hint1' | t }} <code>services.&lt;name&gt;.state</code> {{ 'svc.hint2' | t }}
       </p>
     </div>
   `,
@@ -84,21 +85,21 @@ export class ServicesListComponent implements OnInit, OnDestroy {
   /// Display names for the daemons we know. Anything else still renders, with
   /// a humanised fallback ("foo_bar" → "Foo Bar") — an unknown-but-present
   /// daemon is better shown than hidden.
-  private static readonly NAMES: Record<string, string> = {
-    ds:              'Data Store',
-    net_router:      'Network Router',
-    openvpn_client:  'OpenVPN Client',
-    lwm2m_client:    'LwM2M Client',
-    lwm2m_server:    'LwM2M Server',
-    wifi_client:     'Wi-Fi Client',
-    cellular:        'Cellular Modem',
-    sensors:         'Sensors (I²C)',
-    vehicle:         'Vehicle (OBD-II)',
-    mqtt:            'MQTT Mirror',
-    container:       'Containers',
-    ddns:            'Dynamic DNS',
-    smsctl:          'SMS Control',
-    httpd:           'Web Server',
+  private static readonly NAMES: Record<string, TextKey> = {
+    ds:              'svc.ds',
+    net_router:      'svc.net_router',
+    openvpn_client:  'svc.openvpn_client',
+    lwm2m_client:    'svc.lwm2m_client',
+    lwm2m_server:    'svc.lwm2m_server',
+    wifi_client:     'svc.wifi_client',
+    cellular:        'svc.cellular',
+    sensors:         'svc.sensors',
+    vehicle:         'svc.vehicle',
+    mqtt:            'svc.mqtt',
+    container:       'svc.container',
+    ddns:            'svc.ddns',
+    smsctl:          'svc.smsctl',
+    httpd:           'svc.httpd',
   };
 
   /// Sort order for the known daemons; unknown ones sort last, alphabetically.
@@ -125,7 +126,7 @@ export class ServicesListComponent implements OnInit, OnDestroy {
     get isAdmin(): boolean { return this.session.isAdmin; }
 
   constructor(private http: HttpsvcService, private ds: DataStoreService,
-              private session: SessionService) {}
+              private session: SessionService, private i18n: I18nService) {}
 
   /// cpu_count==0 ⇒ no live StatsPublisher for this service (not separately
   /// measured) → show "—" rather than misleading zeros.
@@ -156,12 +157,13 @@ export class ServicesListComponent implements OnInit, OnDestroy {
       const prev = this.services.find(r => r.key === key);
       rows.push({
         key,
-        name:  ServicesListComponent.NAMES[key] ?? this.humanize(key),
+        name:  this.friendly(key),
         label: 'services.' + key.replace(/_/g, '.'),
         info:  { ...svcs[key] },
         // Preserve in-flight UI state across the status refresh.
         restarting: prev?.restarting ?? false,
         msg:        prev?.msg ?? '',
+        restarted:  prev?.restarted ?? false,
       });
     }
     const order = ServicesListComponent.ORDER;
@@ -173,6 +175,11 @@ export class ServicesListComponent implements OnInit, OnDestroy {
       return a.name.localeCompare(b.name);
     });
     this.services = rows;
+  }
+
+  private friendly(key: string): string {
+    const name = ServicesListComponent.NAMES[key];
+    return name ? this.i18n.text(name) : this.humanize(key);
   }
 
   /// "net_router" → "Net Router" — the fallback for a daemon we don't know yet.
@@ -197,15 +204,17 @@ export class ServicesListComponent implements OnInit, OnDestroy {
   }
 
   restart(svc: SvcRow): void {
-    svc.restarting = true; svc.msg = '';
+    svc.restarting = true; svc.msg = ''; svc.restarted = false;
     const svcName = svc.label.replace('services.', '');
     this.http.restartService(svcName).subscribe({
       next: (r) => {
         svc.restarting = false;
-        svc.msg = r.ok ? 'Restarted' : 'Error: ' + (r.err || 'unknown');
+        svc.restarted = r.ok;
+        svc.msg = r.ok ? this.i18n.text('svc.restarted')
+          : this.i18n.text('common.error', { err: r.err || this.i18n.text('common.unknown') });
         if (r.ok) setTimeout(() => { svc.msg = ''; }, 3000);
       },
-      error: () => { svc.restarting = false; svc.msg = 'Request failed'; }
+      error: () => { svc.restarting = false; svc.msg = this.i18n.text('common.requestFailed'); }
     });
   }
 

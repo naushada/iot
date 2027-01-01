@@ -6,18 +6,19 @@ import { GpsStatus } from '../../../common/app-globals';
 /// GPS / GNSS location, read from gps.* off the shared /status stream
 /// (published by the cellular-client daemon; mirrored to LwM2M Object 6).
 /// Property/Value datagrid (Project Rule 4) + an OpenStreetMap link.
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-gps-status',
   template: `
     <div class="page">
-      <h3>Location (GPS)</h3>
+      <h3>{{ 'tab.gps' | t }}</h3>
       <p class="hint" *ngIf="!hasFix">
-        No GPS fix yet — needs the WP module's GNSS enabled (cell.gps.enable) and
-        sky visibility. Fix: <strong>{{ g.fix || 'none' }}</strong>.
+        {{ 'gps.noFix' | t }} <strong>{{ g.fix || 'none' }}</strong>.
       </p>
       <clr-datagrid>
-        <clr-dg-column>Property</clr-dg-column>
-        <clr-dg-column>Value</clr-dg-column>
+        <clr-dg-column>{{ 'common.property' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
 
         <clr-dg-row *clrDgItems="let row of rows">
           <clr-dg-cell>
@@ -34,7 +35,7 @@ import { GpsStatus } from '../../../common/app-globals';
           </clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ rows.length }} properties</clr-dg-footer>
+        <clr-dg-footer>{{ 'common.properties' | t: { n: rows.length } }}</clr-dg-footer>
       </clr-datagrid>
     </div>
   `,
@@ -61,17 +62,17 @@ export class GpsStatusComponent implements OnInit, OnDestroy {
 
   get rows(): { key: string; value: string; isFix?: boolean; isMap?: boolean; dsKey: string }[] {
     return [
-      { key: 'Fix',        value: this.g.fix || 'none', isFix: true, dsKey: 'gps.fix' },
-      { key: 'Position',   value: '', isMap: true, dsKey: 'gps.lat' },
-      { key: 'Altitude',   value: this.g.alt ? `${this.g.alt} m` : '—',       dsKey: 'gps.alt' },
-      { key: 'Speed',      value: this.g.speed ? `${this.g.speed} km/h` : '—', dsKey: 'gps.speed' },
-      { key: 'Course',     value: this.g.course ? `${this.g.course}°` : '—',   dsKey: 'gps.course' },
-      { key: 'Satellites', value: this.g.sats || '—',                          dsKey: 'gps.sats' },
+      { key: this.i18n.text('gps.fix'),        value: this.g.fix || 'none', isFix: true, dsKey: 'gps.fix' },
+      { key: this.i18n.text('gps.position'),   value: '', isMap: true, dsKey: 'gps.lat' },
+      { key: this.i18n.text('gps.altitude'),   value: this.g.alt ? `${this.g.alt} m` : '—',       dsKey: 'gps.alt' },
+      { key: this.i18n.text('gps.speed'),      value: this.g.speed ? `${this.g.speed} km/h` : '—', dsKey: 'gps.speed' },
+      { key: this.i18n.text('gps.course'),     value: this.g.course ? `${this.g.course}°` : '—',   dsKey: 'gps.course' },
+      { key: this.i18n.text('gps.sats'), value: this.g.sats || '—',                          dsKey: 'gps.sats' },
       { key: 'UTC',        value: this.g.utc || '—',                           dsKey: 'gps.utc' },
     ];
   }
 
-  constructor(private ds: DataStoreService) {}
+  constructor(private ds: DataStoreService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     this.sub.add(this.ds.observeStatus().subscribe((s) => { this.g = s.gps || {}; }));

@@ -357,8 +357,6 @@ export const dictionary: Dictionary = {
   'common.clear': 'पुसा',
   'cell.sending': 'पाठवत आहे…',
   'cell.send': 'पाठवा',
-  'cell.contexts': 'कॉन्टेक्स्ट: {n}',
-  'cell.messages': 'संदेश: {n}',
   'cell.sendStatus': 'स्थिती: {status}',
   'cell.undefined': '(निश्चित नाही)',
 
@@ -478,7 +476,6 @@ export const dictionary: Dictionary = {
   'lan.maximum': 'कमाल',
   'lan.up': 'चालू',
   'lan.off': 'बंद',
-  'lan.clientCount': 'क्लायंट: {n}',
   'lan.moving': '{url} वर जात आहे; तेथे पुन्हा साइन इन करा',
   'lan.apNote': 'डिव्हाइसचे स्वतःचे नेटवर्क. क्लायंटना त्याच्या /24 मधून पत्ते मिळतात आणि ते अपलिंक वाटून घेतात. खाजगी नसलेला किंवा अपलिंकशी टक्कर होणारा पत्ता नाकारला जातो. हे बंद केल्यास त्याचे क्लायंट तुटतात.',
   'lan.offNote': '"सुरू" ची खूण काढून जतन केल्यास राउटर मोड बंद होतो: हे नेटवर्क नाहीसे होते. ज्या बिल्डमध्ये आधीपासून Wi-Fi नाही, त्यात 192.168.4.1 वरील सेटअप नेटवर्क iot-<mac> त्याची जागा घेते, तुमच्या पासवर्डसह, किंवा तुम्ही ठेवला नसल्यास तयार केलेल्या पासवर्डसह. येथील नाव, पासवर्ड आणि पत्ता पुन्हा सुरू करताना वापरण्यासाठी ठेवले जातात.',
@@ -616,4 +613,363 @@ export const dictionary: Dictionary = {
 
   // LAN
   'lan.countryNotSet': 'निश्चित नाही (सर्वत्र सुरक्षित)',
+
+  // Counts
+  'count.client.one': '{n} क्लायंट',
+  'count.client.many': '{n} क्लायंट',
+  'count.context.one': '{n} कॉन्टेक्स्ट',
+  'count.context.many': '{n} कॉन्टेक्स्ट',
+  'count.message.one': '{n} संदेश',
+  'count.message.many': '{n} संदेश',
+
+  // Counts
+  'count.rule.one': '{n} नियम',
+  'count.rule.many': '{n} नियम',
+
+  // Firewall
+  'fw.addButton': 'नियम जोडा',
+  'fw.router': 'राउटर {state}',
+  'common.optional': 'ऐच्छिक',
+
+  // Firewall
+  'fw.badJson': 'नियमांचे JSON चुकीचे आहे — डिमनने आधीचे नियम ठेवले.',
+
+  // Firewall
+  'fw.addTitle': 'फायरवॉल नियम जोडा',
+
+  // Firewall
+  'fw.action': 'क्रिया',
+
+  // Firewall
+  'fw.dport': 'गंतव्य पोर्ट',
+
+  // Firewall
+  'fw.sport': 'स्रोत पोर्ट',
+
+  // Firewall
+  'fw.toIp': 'या IP वर फॉरवर्ड करा',
+
+  // Firewall
+  'fw.toPort': 'या पोर्टवर फॉरवर्ड करा',
+
+  // Firewall
+  'fw.to': 'फॉरवर्ड कोठे',
+
+  // Firewall
+  'common.delete': 'हटवा',
+
+  // Firewall
+  'fw.required': 'क्रिया आणि प्रोटोकॉल आवश्यक आहेत',
+
+  // Firewall
+  'fw.needIp': 'फॉरवर्डसाठी लक्ष्य IP आवश्यक आहे',
+
+  // Firewall
+  'fw.added': 'नियम जोडला',
+
+  // Firewall
+  'fw.deleted': 'नियम हटवला',
+
+  // Counts
+  'count.flow.one': '{n} फ्लो',
+  'count.flow.many': '{n} फ्लो',
+
+  // NAT
+  'nat.note': 'डिव्हाइसच्या ॲक्सेस पॉइंटवरील क्लायंटच्या जोडण्या, ज्या अपलिंक पत्त्यावरून सामायिक होतात. ट्रॅफिक नसताना TCP फ्लो 30 मिनिटे आणि इतर 30 सेकंद ठेवले जातात.',
+
+  // NAT
+  'nat.client': 'क्लायंट',
+
+  // NAT
+  'nat.destination': 'गंतव्य',
+
+  // NAT
+  'nat.packets': 'पॅकेट',
+
+  // NAT
+  'nat.bytes': 'बाइट',
+
+  // NAT
+  'nat.idle': 'निष्क्रिय (s)',
+
+  // NAT
+  'nat.empty': 'क्लायंट जोडण्या नाहीत. राउटर सुरू असावा (सेवा) आणि एखादा क्लायंट त्याच्या ॲक्सेस पॉइंटशी जोडलेला असावा.',
+
+  // Port forward
+  'pf.saveDnat': 'DNAT जतन करा',
+  'pf.savePorts': 'पोर्ट जतन करा',
+  'pf.targetIp': 'लक्ष्य IP',
+  'pf.portsHelp': 'स्वल्पविरामाने वेगळे करा, {ip}:{port} वर DNAT होतात',
+  'pf.targetIpShort': 'लक्ष्य IP',
+
+  // Port forward
+  'pf.targetPort': 'लक्ष्य पोर्ट',
+
+  // Port forward
+  'pf.ports': 'फॉरवर्ड केलेले पोर्ट',
+
+  // Port forward
+  'pf.portList': 'पोर्ट सूची',
+
+  // Port forward
+  'pf.rulesApplied': 'लागू नियम',
+
+  // Port forward
+  'pf.lastApply': 'शेवटी लागू',
+
+  // Port forward
+  'pf.dnatSaved': 'DNAT जतन झाले',
+
+  // Port forward
+  'pf.dnatFailed': 'DNAT जतन करता आले नाही',
+
+  // Port forward
+  'pf.portsSaved': 'पोर्ट जतन झाले',
+
+  // Port forward
+  'pf.portsFailed': 'पोर्ट जतन करता आले नाही',
+
+  // Counts
+  'count.route.one': '{n} रूट',
+  'count.route.many': '{n} रूट',
+
+  // Counts
+  'count.iface.one': '{n} इंटरफेस',
+  'count.iface.many': '{n} इंटरफेस',
+
+  // Routes
+  'rt.defaultGw': 'डीफॉल्ट गेटवे',
+
+  // Routes
+  'rt.scope': 'व्याप्ती',
+
+  // Routes
+  'rt.source': 'स्रोत',
+
+  // Routes
+  'rt.metric': 'मेट्रिक',
+
+  // Routes
+  'rt.noRoutes': 'अजून रूट नाहीत — net-router सेवा ते दर काही सेकंदांनी ताजे करते.',
+
+  // Routes
+  'rt.name': 'नाव',
+
+  // Routes
+  'rt.noIfaces': 'अजून इंटरफेस नाहीत.',
+
+  // GPS
+  'gps.noFix': 'अजून GPS स्थान मिळालेले नाही — WP मॉड्यूलचे GNSS सुरू (cell.gps.enable) आणि मोकळे आकाश हवे. Fix:',
+
+  // GPS
+  'gps.fix': 'GPS फिक्स',
+
+  // GPS
+  'gps.position': 'स्थान',
+
+  // GPS
+  'gps.altitude': 'उंची',
+
+  // GPS
+  'gps.speed': 'वेग',
+
+  // GPS
+  'gps.course': 'दिशा',
+
+  // GPS
+  'gps.sats': 'उपग्रह',
+
+  // Sensors
+  'sensors.count': '{n} सेन्सर',
+
+  // Sensors
+  'sensors.none': 'अजून सेन्सर माहिती नाही — mangOH Yellow बोर्ड जोडून सेवा सुरू केल्यावर iot-sensord ती पाठवते.',
+
+  // Sensors
+  'sensors.sensor': 'सेन्सर',
+
+  // Sensors
+  'sensors.temp': 'तापमान',
+
+  // Sensors
+  'sensors.humidity': 'आर्द्रता',
+
+  // Sensors
+  'sensors.pressure': 'दाब',
+
+  // Sensors
+  'sensors.lux': 'प्रकाश तीव्रता',
+
+  // Sensors
+  'sensors.accel': 'ॲक्सेलेरोमीटर',
+
+  // Sensors
+  'sensors.gyro': 'जायरोस्कोप',
+
+  // Vehicle
+  'vehicle.count': '{n} सिग्नल',
+
+  // Vehicle
+  'vehicle.title': 'वाहन (OBD-II)',
+
+  // Vehicle
+  'vehicle.busLink': 'बस लिंक:',
+
+  // Vehicle
+  'vehicle.none': 'अजून वाहन माहिती नाही — CAN/OBD-II ॲडॉप्टर जोडून (can0 सुरू) सेवा सुरू केल्यावर iot-vehicled ती पाठवते.',
+
+  // Vehicle
+  'vehicle.noEcu': 'बस सुरू आहे, ECU कडून उत्तर नाही',
+
+  // Vehicle
+  'vehicle.down': 'बंद',
+
+  // Vehicle
+  'vehicle.rpm': 'इंजिन RPM',
+
+  // Vehicle
+  'vehicle.coolant': 'कूलंट तापमान',
+
+  // Vehicle
+  'vehicle.throttle': 'थ्रॉटल',
+
+  // Vehicle
+  'vehicle.load': 'इंजिन लोड',
+
+  // Vehicle
+  'vehicle.fuel': 'इंधन पातळी',
+
+  // Vehicle
+  'vehicle.iat': 'इनटेक हवेचे तापमान',
+
+  // MQTT
+  'mqtt.hint1': 'वाहन माहिती तुमच्या MQTT ब्रोकरकडे पाठवा. टॉपिक:',
+  'mqtt.hint2': 'ब्रोकर होस्ट ठरेपर्यंत क्लायंट थांबून राहतो.',
+
+  // MQTT
+  'svc.mqtt': 'MQTT मिरर',
+
+  // MQTT
+  'mqtt.brokerHost': 'ब्रोकर होस्ट',
+
+  // MQTT
+  'mqtt.user': 'युजर नाव',
+
+  // MQTT
+  'mqtt.suffix': 'टॉपिकचा शेवटचा भाग',
+
+  // MQTT
+  'mqtt.mirror': 'वाहन माहिती ब्रोकरकडे पाठवा',
+
+  // MQTT
+  'mqtt.saved': 'MQTT सेटिंग जतन झाली',
+
+  // Dynamic DNS
+  'svc.ddns': 'डायनॅमिक DNS',
+
+  // Dynamic DNS
+  'ddns.hint': 'या डिव्हाइसचा बदलणारा सार्वजनिक IP एका सार्वजनिक होस्ट नावाशी जोडून ठेवा. डिमन HTTPS द्वारे IP शोधतो आणि तुमच्या प्रदात्याकडे रेकॉर्ड बदलतो. होस्ट नाव आणि क्रेडेन्शियलसह सुरू करेपर्यंत थांबून राहतो.',
+
+  // Dynamic DNS
+  'ddns.publicIp': 'सार्वजनिक IP',
+
+  // Dynamic DNS
+  'ddns.lastUpdate': 'शेवटचे अपडेट',
+
+  // Dynamic DNS
+  'ddns.lastError': 'शेवटची त्रुटी',
+
+  // Dynamic DNS
+  'ddns.provider': 'प्रदाता',
+
+  // Dynamic DNS
+  'ddns.generic': 'dyndns2 (सर्वसाधारण: No-IP / Dynu / deSEC …)',
+
+  // Dynamic DNS
+  'ddns.hostname': 'होस्ट नाव',
+
+  // Dynamic DNS
+  'ddns.interval': 'कालावधी (s)',
+
+  // Dynamic DNS
+  'ddns.ipSource': 'IP चा स्रोत',
+
+  // Dynamic DNS
+  'ddns.echo': 'echo (HTTPS द्वारे IP शोध)',
+
+  // Dynamic DNS
+  'ddns.auto': 'प्रदाता आपोआप ओळखेल',
+
+  // Dynamic DNS
+  'ddns.server': 'अपडेट सर्व्हर',
+
+  // Dynamic DNS
+  'ddns.token': 'टोकन',
+
+  // Dynamic DNS
+  'ddns.domains': 'डोमेन (लेबल)',
+
+  // Dynamic DNS
+  'ddns.zone': 'झोन ID',
+
+  // Dynamic DNS
+  'ddns.apiToken': 'API टोकन',
+
+  // Dynamic DNS
+  'ddns.hostedZone': 'होस्टेड झोन ID',
+
+  // Dynamic DNS
+  'ddns.accessKey': 'ॲक्सेस की ID',
+
+  // Dynamic DNS
+  'ddns.secretKey': 'गुप्त ॲक्सेस की',
+
+  // Dynamic DNS
+  'ddns.enable': 'डायनॅमिक DNS सुरू करा',
+
+  // Dynamic DNS
+  'ddns.saved': 'DDNS सेटिंग जतन झाली',
+
+  // Services
+  'svc.ds': 'डेटा स्टोअर',
+  'svc.net_router': 'नेटवर्क राउटर',
+  'svc.openvpn_client': 'OpenVPN क्लायंट',
+  'svc.lwm2m_client': 'LwM2M क्लायंट',
+  'svc.lwm2m_server': 'LwM2M सर्व्हर',
+  'svc.wifi_client': 'Wi-Fi क्लायंट',
+  'svc.cellular': 'सेल्युलर मॉडेम',
+  'svc.sensors': 'सेन्सर (I²C)',
+  'svc.vehicle': 'वाहन (OBD-II)',
+  'svc.container': 'कंटेनर',
+  'svc.smsctl': 'SMS नियंत्रण',
+  'svc.httpd': 'वेब सर्व्हर',
+
+  // Services
+  'svc.hint1': 'ओळी आपोआप येतात — जो डिमन',
+  'svc.hint2': 'पाठवतो तो येथे दिसतो. रीस्टार्ट: ज्या डिमनमध्ये सुरू-बंद सोय आहे त्यांना बंद करून 2 s नंतर सुरू केले जाते; बाकींना systemd पुन्हा सुरू करते. ds-server स्वतःला पुन्हा सुरू करू शकत नाही. "सुरू" खाली “—” म्हणजे डिमनमध्ये ही सोय नाही.',
+  'svc.restarted': 'पुन्हा सुरू झाले',
+
+  // Services
+  'svc.restart': 'रीस्टार्ट',
+  'svc.noGate': 'हा डिमन सुरू-बंद करता येत नाही — रीस्टार्ट करा',
+  'svc.cpuHint': 'एका CPU कोरची टक्केवारी; अनेक कोरवर 100% पेक्षा जास्त असू शकते',
+  'svc.coresHint': 'कंटेनरसाठी उपलब्ध कोर',
+
+  // Shared
+  'common.requestFailed': 'विनंती अयशस्वी झाली',
+
+  // Services
+  'svc.title': 'सेवा व्यवस्थापन',
+
+  // Services
+  'svc.service': 'सेवा',
+
+  // Services
+  'svc.memory': 'मेमरी',
+
+  // Services
+  'svc.threads': 'थ्रेड',
+
+  // Services
+  'svc.uptime': 'चालू कालावधी',
 };
