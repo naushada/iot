@@ -19,7 +19,8 @@ namespace iot::line {
 /// read a line at a time. A message is a line with the PART lines before it.
 ///
 /// A slow reader loses no value: a newer event for a path takes the place of
-/// the one still waiting, so events are bounded by the number of keys. Only
+/// the one still waiting, unless a request or reply lies between them, so
+/// events are bounded by the number of keys. Only
 /// requests and replies past 64 KB are dropped, the oldest first and whole.
 /// Each queue has one writing thread.
 class Queue {

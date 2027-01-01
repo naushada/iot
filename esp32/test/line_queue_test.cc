@@ -71,8 +71,19 @@ TEST(LineQueue, ANewerValueReplacesTheWaitingOne) {
   PushEvent(&queue, "/v1/state/a", "2");
   queue.Push("7 200");
   EXPECT_EQ(Drain(&queue),
-            (std::vector<std::string>{"* EVENT /v1/state/b 1",
-                                      "* EVENT /v1/state/a 2", "7 200"}));
+            (std::vector<std::string>{"* EVENT /v1/state/a 2",
+                                      "* EVENT /v1/state/b 1", "7 200"}));
+}
+
+TEST(LineQueue, AReplyKeepsTheValuesThatCameBeforeIt) {
+  Queue queue;
+  PushEvent(&queue, "/v1/state/a", "1");
+  queue.Push("7 200");
+  PushEvent(&queue, "/v1/state/a", "2");
+  PushEvent(&queue, "/v1/state/a", "3");
+  EXPECT_EQ(Drain(&queue),
+            (std::vector<std::string>{"* EVENT /v1/state/a 1", "7 200",
+                                      "* EVENT /v1/state/a 3"}));
 }
 
 TEST(LineQueue, AValueBeingReadIsNotReplaced) {
