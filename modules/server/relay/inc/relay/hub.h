@@ -22,8 +22,9 @@ constexpr std::chrono::seconds kAnswerLimit{70};  ///< The default.
 /// No request waits longer than this, whatever arrives; iot-httpd gives up
 /// just after.
 constexpr std::chrono::minutes kAnswerCap{10};  ///< The default.
-/// Requests one board may have unanswered.
-constexpr std::size_t kMaxPending = 16;
+/// Requests one board may have unanswered: what an ESP32 holds (12 in
+/// progress and 16 waiting, RelayBridge). A page asks for many at once.
+constexpr std::size_t kMaxPending = 28;
 
 /// @brief Both clocks: wall time for expiry, monotonic for timeouts.
 struct Now {
