@@ -10,6 +10,7 @@ on:
       - 'apps/**'
       - 'modules/**'
       - 'yocto/**'
+      - 'iot-ui/**'
       - '.github/workflows/device-image.yml'
       - '!**/*.md'
   workflow_dispatch:  # manual trigger
