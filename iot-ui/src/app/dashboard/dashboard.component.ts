@@ -4,6 +4,9 @@ import { DataStoreService } from '../../common/datastore.service';
 import { PubSubService } from '../../common/pubsubsvc.service';
 import { StatusSnapshot, fmtDuration } from '../../common/app-globals';
 
+import { TextKey } from '../../common/i18n/en';
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-dashboard',
   templateUrl: './dashboard.component.html',
@@ -14,7 +17,7 @@ export class DashboardComponent implements OnDestroy {
   loading = true;
   private subs = new Subscription();
 
-  constructor(private ds: DataStoreService, private pubsub: PubSubService) {}
+  constructor(private ds: DataStoreService, private pubsub: PubSubService, private i18n: I18nService) {}
 
   /// Read the full status live off the single shared /status stream — no
   /// per-page long-poll. The BehaviorSubject replays the latest snapshot,
@@ -49,9 +52,9 @@ export class DashboardComponent implements OnDestroy {
   // ── VPN connection (reuses vpn.state; professional 3-state label) ──
   vpnLabel(): string {
     const s = (this.status?.vpn?.state || '').toLowerCase();
-    if (s === 'connected') return 'Connected';
-    if (!s || s === 'disconnected' || s === 'exited') return 'Disconnected';
-    return 'Connecting';   // resolving / auth / wait / connecting
+    if (s === 'connected') return this.i18n.text('state.connected');
+    if (!s || s === 'disconnected' || s === 'exited') return this.i18n.text('state.disconnected');
+    return this.i18n.text('state.connecting');   // resolving / auth / wait / connecting
   }
   vpnClass(): string {
     const s = (this.status?.vpn?.state || '').toLowerCase();
@@ -69,18 +72,19 @@ export class DashboardComponent implements OnDestroy {
   }
 
   // ── LwM2M connection lifecycle (iot.conn.state) ───────────────────
-  private readonly lwm2mLabels: Record<string, string> = {
-    'idle':          'Disconnected',
-    'bootstrapping': 'Bootstrap: Connecting',
-    'bootstrapped':  'Bootstrap: Connected',
-    'dm-connecting': 'Device Management: Connecting',
-    'dm-connected':  'Device Management: Connected',
-    'registered':    'LwM2M Connected',
-    'failed':        'Connection Failed',
+  private readonly lwm2mLabels: Record<string, TextKey> = {
+    'idle':          'state.disconnected',
+    'bootstrapping': 'lwm2m.bootstrapping',
+    'bootstrapped':  'lwm2m.bootstrapped',
+    'dm-connecting': 'lwm2m.dmConnecting',
+    'dm-connected':  'lwm2m.dmConnected',
+    'registered':    'lwm2m.registered',
+    'failed':        'lwm2m.failed',
   };
   lwm2mLabel(): string {
-    return this.lwm2mLabels[this.status?.lwm2m?.conn_state || 'idle']
-        || 'Disconnected';
+    return this.i18n.text(
+      this.lwm2mLabels[this.status?.lwm2m?.conn_state || 'idle']
+        || 'state.disconnected');
   }
   lwm2mClass(): string {
     const s = this.status?.lwm2m?.conn_state;

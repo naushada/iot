@@ -5,6 +5,8 @@ import { SessionService } from '../../../common/session.service';
 import { ToastService } from '../../../common/toast.service';
 import { DataStoreService } from '../../../common/datastore.service';
 
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-vpn-config',
   templateUrl: './vpn-config.component.html',
@@ -25,7 +27,7 @@ export class VpnConfigComponent implements OnInit, OnDestroy {
 
   constructor(fb: FormBuilder,
     private session: SessionService, private toast: ToastService,
-    private ds: DataStoreService) {
+    private ds: DataStoreService, private i18n: I18nService) {
     this.form = fb.group({
       remote_host:  [''],
       remote_port:  [1194],
@@ -83,9 +85,9 @@ export class VpnConfigComponent implements OnInit, OnDestroy {
     ]).subscribe({
       next: (r) => {
         this.saving = false;
-        if(r.ok) this.toast.success('VPN config saved'); else this.toast.error(r.err||'Save failed');
+        if(r.ok) this.toast.success(this.i18n.text('vpn.saved')); else this.toast.error(r.err||this.i18n.text('common.saveFailed'));
       },
-      error: (e) => { this.saving = false; this.toast.error('Save failed'); }
+      error: (e) => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 }

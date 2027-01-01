@@ -1,27 +1,27 @@
 <div class="page">
-  <h3>OpenVPN Client Configuration</h3>
+  <h3>{{ 'vpn.configTitle' | t }}</h3>
 
   <form [formGroup]="form" (ngSubmit)="save()" *ngIf="!loading">
     <div class="form-grid">
       <clr-input-container>
-        <label>Remote Host</label>
+        <label>{{ 'vpn.remoteHost' | t }}</label>
         <input clrInput [disabled]="!isAdmin" formControlName="remote_host" placeholder="vpn.example.com" />
         <clr-control-helper *dsDebug><app-ds-hint key="vpn.remote.host"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-input-container>
-        <label>Port</label>
+        <label>{{ 'vpn.port' | t }}</label>
         <input clrInput [disabled]="!isAdmin" type="number" formControlName="remote_port" min="1" max="65535" />
         <clr-control-helper *dsDebug><app-ds-hint key="vpn.remote.port"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-select-container>
-        <label>Protocol</label>
+        <label>{{ 'vpn.protocol' | t }}</label>
         <select clrSelect [disabled]="!isAdmin" formControlName="remote_proto">
           <option value="udp">UDP</option><option value="tcp">TCP</option>
         </select>
         <clr-control-helper *dsDebug><app-ds-hint key="vpn.remote.proto"></app-ds-hint></clr-control-helper>
       </clr-select-container>
       <clr-select-container>
-        <label>Cipher</label>
+        <label>{{ 'vpn.cipher' | t }}</label>
         <select clrSelect [disabled]="!isAdmin" formControlName="cipher">
           <option value="AES-256-GCM">AES-256-GCM</option>
           <option value="AES-128-GCM">AES-128-GCM</option>
@@ -30,29 +30,29 @@
         <clr-control-helper *dsDebug><app-ds-hint key="vpn.cipher"></app-ds-hint></clr-control-helper>
       </clr-select-container>
       <clr-select-container>
-        <label>Device Type</label>
+        <label>{{ 'vpn.deviceType' | t }}</label>
         <select clrSelect [disabled]="!isAdmin" formControlName="dev">
           <option value="tun">TUN (L3)</option><option value="tap">TAP (L2)</option>
         </select>
         <clr-control-helper *dsDebug><app-ds-hint key="vpn.dev"></app-ds-hint></clr-control-helper>
       </clr-select-container>
       <clr-input-container>
-        <label>Management Port</label>
+        <label>{{ 'vpn.mgmtPort' | t }}</label>
         <input clrInput [disabled]="!isAdmin" type="number" formControlName="mgmt_port" min="1024" max="65535" />
         <clr-control-helper *dsDebug><app-ds-hint key="vpn.mgmt.port"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-input-container>
-        <label>Client Certificate Path</label>
+        <label>{{ 'vpn.certPath' | t }}</label>
         <input clrInput [disabled]="!isAdmin" formControlName="cert_path" placeholder="/etc/iot/certs/client.crt" />
         <clr-control-helper *dsDebug><app-ds-hint key="vpn.cert.path"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-input-container>
-        <label>Private Key Path</label>
+        <label>{{ 'vpn.keyPath' | t }}</label>
         <input clrInput [disabled]="!isAdmin" formControlName="key_path" placeholder="/etc/iot/certs/client.key" />
         <clr-control-helper *dsDebug><app-ds-hint key="vpn.key.path"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-input-container>
-        <label>CA Certificate Path</label>
+        <label>{{ 'vpn.caPath' | t }}</label>
         <input clrInput [disabled]="!isAdmin" formControlName="ca_path" placeholder="/etc/iot/certs/ca.crt" />
         <clr-control-helper *dsDebug><app-ds-hint key="vpn.ca.path"></app-ds-hint></clr-control-helper>
       </clr-input-container>
@@ -60,7 +60,7 @@
 
     <div style="margin-top:24px;" *ngIf="isAdmin">
       <button type="submit" class="btn btn-primary" [disabled]="saving">
-        {{ saving ? 'Saving…' : 'Save' }}
+        {{ (saving ? 'common.saving' : 'common.save') | t }}
       </button>
       <span *ngIf="msg" style="margin-left:12px; font-size:13px;"
             [style.color]="msg==='Saved.' ? '#2e7d32' : '#c62828'">{{ msg }}</span>

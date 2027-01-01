@@ -3,14 +3,16 @@ import { Subscription } from 'rxjs';
 import { DataStoreService } from '../../../common/datastore.service';
 import { VpnStatus } from '../../../common/app-globals';
 
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-vpn-status',
   template: `
     <div class="page">
-      <h3>VPN Connection Status</h3>
+      <h3>{{ 'vpn.statusTitle' | t }}</h3>
       <clr-datagrid *ngIf="!loading">
-        <clr-dg-column>Property</clr-dg-column>
-        <clr-dg-column>Value</clr-dg-column>
+        <clr-dg-column>{{ 'common.property' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
 
         <clr-dg-row *clrDgItems="let row of rows">
           <clr-dg-cell>
@@ -27,9 +29,9 @@ import { VpnStatus } from '../../../common/app-globals';
           </clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ rows.length }} properties</clr-dg-footer>
+        <clr-dg-footer>{{ 'common.properties' | t: { n: rows.length } }}</clr-dg-footer>
       </clr-datagrid>
-      <p *ngIf="loading">Loading…</p>
+      <p *ngIf="loading">{{ 'common.loading' | t }}</p>
     </div>
   `,
   styles: [`
@@ -46,15 +48,15 @@ export class VpnStatusComponent implements OnInit, OnDestroy {
 
   get rows(): { key: string; value: string; isBadge: boolean; isDns?: boolean; dsKey: string }[] {
     return [
-      { key: 'State',           value: this.v.state || 'unknown', isBadge: true,  dsKey: 'vpn.state' },
-      { key: 'Assigned IP',     value: this.v.ip || '—',          isBadge: false, dsKey: 'vpn.assigned.ip' },
-      { key: 'Gateway',         value: this.v.gateway || '—',     isBadge: false, dsKey: 'vpn.assigned.gateway' },
-      { key: 'Netmask',         value: this.v.netmask || '—',     isBadge: false, dsKey: 'vpn.assigned.netmask' },
+      { key: this.i18n.text('vpn.state'),           value: this.v.state || this.i18n.text('common.unknown'), isBadge: true,  dsKey: 'vpn.state' },
+      { key: this.i18n.text('vpn.ip'),     value: this.v.ip || '—',          isBadge: false, dsKey: 'vpn.assigned.ip' },
+      { key: this.i18n.text('vpn.gateway'),         value: this.v.gateway || '—',     isBadge: false, dsKey: 'vpn.assigned.gateway' },
+      { key: this.i18n.text('vpn.netmask'),         value: this.v.netmask || '—',     isBadge: false, dsKey: 'vpn.assigned.netmask' },
       { key: 'DNS',             value: this.v.dns || '—',         isBadge: false, isDns: true, dsKey: 'vpn.assigned.dns' },
       { key: 'PID',             value: String(this.v.pid || '—'), isBadge: false, dsKey: 'vpn.pid' },
-      { key: 'Exit Code',       value: this.v.exit_code != null ? String(this.v.exit_code) : '—', isBadge: false, dsKey: 'vpn.exit_code' },
-      { key: 'Gate Reason',     value: this.v.gate_reason || '—', isBadge: false, dsKey: 'vpn.gate.reason' },
-      { key: 'Bound Interface', value: this.v.bound_iface || '—', isBadge: false, dsKey: 'vpn.bound.iface' },
+      { key: this.i18n.text('vpn.exitCode'),       value: this.v.exit_code != null ? String(this.v.exit_code) : '—', isBadge: false, dsKey: 'vpn.exit_code' },
+      { key: this.i18n.text('vpn.gateReason'),     value: this.v.gate_reason || '—', isBadge: false, dsKey: 'vpn.gate.reason' },
+      { key: this.i18n.text('vpn.boundIface'), value: this.v.bound_iface || '—', isBadge: false, dsKey: 'vpn.bound.iface' },
     ];
   }
 
@@ -64,7 +66,7 @@ export class VpnStatusComponent implements OnInit, OnDestroy {
     return (this.v.dns || '').split(/[\s,]+/).filter(Boolean);
   }
 
-  constructor(private ds: DataStoreService) {}
+  constructor(private ds: DataStoreService, private i18n: I18nService) {}
 
   /// Read vpn.* live off the single shared /status stream — no per-page
   /// long-poll. The BehaviorSubject replays the latest snapshot, so this

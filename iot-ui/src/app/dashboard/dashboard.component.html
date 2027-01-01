@@ -1,5 +1,5 @@
 <div class="dashboard">
-  <h3>Connection Status</h3>
+  <h3>{{ 'dash.title' | t }}</h3>
 
   <!-- Status cards row -->
   <div class="clr-row">
@@ -8,7 +8,7 @@
       <div class="card status-card" [ngClass]="vpnClass()">
         <clr-icon shape="network-globe" size="36"></clr-icon>
         <div class="card-value">{{ vpnLabel() }}</div>
-        <div class="card-label">OpenVPN Client</div>
+        <div class="card-label">{{ 'dash.vpnClient' | t }}</div>
         <div class="card-detail" *ngIf="status?.vpn?.ip">
           IP {{ status?.vpn?.ip
           }}<span *ngIf="status?.vpn?.netmask"> / {{ status?.vpn?.netmask }}</span>
@@ -20,7 +20,7 @@
           DNS {{ status?.vpn?.dns }}
         </div>
         <div class="card-detail" *ngIf="vpnUptime()">
-          Uptime {{ vpnUptime() }}
+          {{ 'dash.uptime' | t: { time: vpnUptime() } }}
         </div>
       </div>
     </div>
@@ -30,7 +30,7 @@
       <div class="card status-card" [ngClass]="wifiClass()">
         <clr-icon shape="wifi" size="36"></clr-icon>
         <div class="card-value">{{ status?.wifi?.ssid || '—' }}</div>
-        <div class="card-label">WiFi — {{ status?.wifi?.state || 'unknown' }}</div>
+        <div class="card-label">WiFi — {{ status?.wifi?.state || ('common.unknown' | t) }}</div>
         <div class="card-detail" *ngIf="(status?.wifi?.rssi ?? 0) < 0">
           {{ status?.wifi?.rssi }} dBm
           <span class="signal-bars">
@@ -53,10 +53,10 @@
           DNS {{ status?.wifi?.dhcp_dns }}
         </div>
         <div class="card-detail" *ngIf="status?.wifi?.dhcp_domain">
-          Domain {{ status?.wifi?.dhcp_domain }}
+          {{ 'dash.domain' | t: { name: status?.wifi?.dhcp_domain || '' } }}
         </div>
         <div class="card-detail" *ngIf="status?.wifi?.dhcp_lease_sec">
-          Lease {{ status?.wifi?.dhcp_lease_sec }} s
+          {{ 'dash.lease' | t: { n: status?.wifi?.dhcp_lease_sec || 0 } }}
         </div>
       </div>
     </div>
@@ -65,8 +65,8 @@
     <div class="clr-col-lg-3 clr-col-md-6 clr-col-12">
       <div class="card status-card" [ngClass]="wanClass()">
         <clr-icon shape="world" size="36"></clr-icon>
-        <div class="card-value">{{ status?.wan?.active_iface || 'none' }}</div>
-        <div class="card-label">Active WAN Interface</div>
+        <div class="card-value">{{ status?.wan?.active_iface || ('common.none' | t) }}</div>
+        <div class="card-label">{{ 'dash.activeWan' | t }}</div>
         <div class="card-detail" *ngIf="status?.wan?.tun_ip">
           tun: {{ status?.wan?.tun_ip }}
         </div>
@@ -78,7 +78,7 @@
       <div class="card status-card" [ngClass]="lwm2mClass()">
         <clr-icon shape="devices" size="36"></clr-icon>
         <div class="card-value">{{ lwm2mLabel() }}</div>
-        <div class="card-label">LwM2M Connection</div>
+        <div class="card-label">{{ 'dash.lwm2m' | t }}</div>
         <div class="card-detail" *ngIf="status?.lwm2m?.server_uri">
           {{ status?.lwm2m?.server_uri }}
         </div>

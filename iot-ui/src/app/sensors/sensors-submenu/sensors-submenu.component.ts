@@ -9,12 +9,12 @@ import { environment } from '../../../environments/environment';
       <a class="subnav-tab" *ngIf="!hidden('env')" [class.active]="active === 'env'"
          (click)="select('env')">
         <clr-icon shape="thermometer"></clr-icon>
-        <span>Sensors</span>
+        <span>{{ 'tab.sensors' | t }}</span>
       </a>
       <a class="subnav-tab" [class.active]="active === 'gps'"
          (click)="select('gps')">
         <clr-icon shape="map-marker"></clr-icon>
-        <span>Location (GPS)</span>
+        <span>{{ 'tab.gps' | t }}</span>
       </a>
     </div>
   `,
