@@ -2,6 +2,7 @@
 // (apps/docs/tdd-ui-languages.md). A key names the place and the meaning.
 export const en = {
   'lang.label': 'Language',
+  'lang.size': 'Text size',
 
   'login.subtitle': 'LwM2M Device Management',
   'login.userId': 'User ID',

@@ -325,3 +325,7 @@ html:lang(ur) * {
   /* A value is ordered by its own first letter: "-80 dBm" stays as written. */
   .datagrid-cell, .stat-value, .value { unicode-bidi: plaintext; }
 }
+
+// Text size (--ui-zoom, set by the chooser). Zoom also scales viewport units,
+// so full-height layouts divide by it.
+html { zoom: var(--ui-zoom, 1); }
