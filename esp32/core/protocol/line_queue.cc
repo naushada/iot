@@ -37,9 +37,15 @@ void Queue::Push(const std::string& line) {
 // Called with the lock held.
 void Queue::Add(Message message) {
   if (!message.path.empty()) {
-    // The newer value goes to the end, so it still precedes any later reply.
-    waiting_.remove_if(
-        [&](const Message& old) { return old.path == message.path; });
+    // The newer value takes the waiting one's place, but never moves past a
+    // request or a reply: each still follows the values it followed.
+    for (auto it = waiting_.rbegin();
+         it != waiting_.rend() && !it->path.empty(); ++it) {
+      if (it->path == message.path) {
+        *it = std::move(message);
+        return;
+      }
+    }
     waiting_.push_back(std::move(message));
     return;
   }
