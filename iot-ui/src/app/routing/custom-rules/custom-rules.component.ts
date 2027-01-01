@@ -17,49 +17,51 @@ interface CustomRule {
   to_port?: number;
 }
 
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-custom-rules',
   template: `
     <div class="page">
       <div class="header-row">
-        <h3>Firewall Rules</h3>
-        <app-status-badge [label]="'router ' + (routeState||'unknown')" [state]="routeState||''"></app-status-badge>
+        <h3>{{ 'tab.rules' | t }}</h3>
+        <app-status-badge [label]="('fw.router' | t: { state: routeState || ('common.unknown' | t) })" [state]="routeState||''"></app-status-badge>
       </div>
       <p *ngIf="routeState==='bad_custom_rules'" class="bad">
-        Malformed rules JSON — the daemon kept the previous ruleset.
+        {{ 'fw.badJson' | t }}
       </p>
 
       <!-- Add rule (admin) -->
       <div class="card" *ngIf="isAdmin" style="margin-bottom:20px;">
-        <div class="card-header">Add Firewall Rule</div>
+        <div class="card-header">{{ 'fw.addTitle' | t }}</div>
         <div class="card-block">
           <div class="form-grid" style="align-items:end;">
             <clr-select-container>
-              <label>Action</label>
+              <label>{{ 'fw.action' | t }}</label>
               <select clrSelect [(ngModel)]="nAction">
                 <option *ngFor="let a of actions" [value]="a">{{ a }}</option>
               </select>
             </clr-select-container>
             <clr-select-container>
-              <label>Protocol</label>
+              <label>{{ 'vpn.protocol' | t }}</label>
               <select clrSelect [(ngModel)]="nProto">
                 <option *ngFor="let p of protos" [value]="p">{{ p }}</option>
               </select>
             </clr-select-container>
             <clr-input-container>
-              <label>Dest Port</label>
-              <input clrInput type="number" [(ngModel)]="nDport" placeholder="optional" />
+              <label>{{ 'fw.dport' | t }}</label>
+              <input clrInput type="number" [(ngModel)]="nDport" [placeholder]="'common.optional' | t" />
             </clr-input-container>
             <clr-input-container>
-              <label>Src Port</label>
-              <input clrInput type="number" [(ngModel)]="nSport" placeholder="optional" />
+              <label>{{ 'fw.sport' | t }}</label>
+              <input clrInput type="number" [(ngModel)]="nSport" [placeholder]="'common.optional' | t" />
             </clr-input-container>
             <clr-input-container *ngIf="nAction==='forward'">
-              <label>Forward To IP</label>
+              <label>{{ 'fw.toIp' | t }}</label>
               <input clrInput [(ngModel)]="nToIp" placeholder="10.9.0.12" />
             </clr-input-container>
             <clr-input-container *ngIf="nAction==='forward'">
-              <label>Forward To Port</label>
+              <label>{{ 'fw.toPort' | t }}</label>
               <input clrInput type="number" [(ngModel)]="nToPort" placeholder="5684" />
             </clr-input-container>
             <!-- pad the forward row to a full 4 columns -->
@@ -69,20 +71,20 @@ interface CustomRule {
             <clr-control-helper *dsDebug><app-ds-hint key="net.custom.rules"></app-ds-hint></clr-control-helper>
           </div>
           <button class="btn btn-primary add-rule-btn" (click)="addRule()" [disabled]="saving">
-            {{ saving ? 'Saving…' : 'Add Rule' }}
+            {{ (saving ? 'common.saving' : 'fw.addButton') | t }}
           </button>
         </div>
       </div>
 
       <!-- Firewall (custom) rules -->
-      <h4>Firewall Rules <span class="hint">(net.custom.rules)</span></h4>
+      <h4>{{ 'tab.rules' | t }} <span class="hint">(net.custom.rules)</span></h4>
       <clr-datagrid>
-        <clr-dg-column>Action</clr-dg-column>
-        <clr-dg-column>Protocol</clr-dg-column>
-        <clr-dg-column>Dest Port</clr-dg-column>
-        <clr-dg-column>Src Port</clr-dg-column>
-        <clr-dg-column>Forward To</clr-dg-column>
-        <clr-dg-column *ngIf="isAdmin">Actions</clr-dg-column>
+        <clr-dg-column>{{ 'fw.action' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'vpn.protocol' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'fw.dport' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'fw.sport' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'fw.to' | t }}</clr-dg-column>
+        <clr-dg-column *ngIf="isAdmin">{{ 'common.actions' | t }}</clr-dg-column>
 
         <clr-dg-row *clrDgItems="let r of rules">
           <clr-dg-cell>
@@ -94,11 +96,11 @@ interface CustomRule {
           <clr-dg-cell>{{ r.sport != null ? r.sport : '—' }}</clr-dg-cell>
           <clr-dg-cell>{{ r.action==='forward' ? (r.to_ip + (r.to_port!=null ? ':'+r.to_port : '')) : '—' }}</clr-dg-cell>
           <clr-dg-cell *ngIf="isAdmin">
-            <button class="btn btn-sm btn-danger" (click)="removeRule(r)" [disabled]="saving">Delete</button>
+            <button class="btn btn-sm btn-danger" (click)="removeRule(r)" [disabled]="saving">{{ 'common.delete' | t }}</button>
           </clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ rules.length }} rule{{ rules.length===1?'':'s' }}</clr-dg-footer>
+        <clr-dg-footer>{{ (rules.length === 1 ? 'count.rule.one' : 'count.rule.many') | t: { n: rules.length } }}</clr-dg-footer>
       </clr-datagrid>
     </div>
   `,
@@ -132,7 +134,7 @@ export class CustomRulesComponent implements OnInit, OnDestroy {
   get isAdmin(): boolean { return this.session.isAdmin; }
 
   constructor(private session: SessionService,
-              private toast: ToastService, private ds: DataStoreService) {}
+              private toast: ToastService, private ds: DataStoreService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     // Paint instantly from the shared prefetched cache, then stay live off the
@@ -155,21 +157,21 @@ export class CustomRulesComponent implements OnInit, OnDestroy {
   }
 
   addRule(): void {
-    if (!this.nAction || !this.nProto) { this.toast.error('Action and protocol are required'); return; }
+    if (!this.nAction || !this.nProto) { this.toast.error(this.i18n.text('fw.required')); return; }
     const rule: CustomRule = { action: this.nAction, proto: this.nProto };
     if (this.nDport != null && String(this.nDport) !== '') rule.dport = Number(this.nDport);
     if (this.nSport != null && String(this.nSport) !== '') rule.sport = Number(this.nSport);
     if (this.nAction === 'forward') {
-      if (!this.nToIp) { this.toast.error('forward action needs a target IP'); return; }
+      if (!this.nToIp) { this.toast.error(this.i18n.text('fw.needIp')); return; }
       rule.to_ip = this.nToIp;
       if (this.nToPort != null && String(this.nToPort) !== '') rule.to_port = Number(this.nToPort);
     }
-    this.persist([...this.rules, rule], 'Rule added');
+    this.persist([...this.rules, rule], this.i18n.text('fw.added'));
   }
 
   removeRule(rule: CustomRule): void {
     const next = this.rules.filter(r => r !== rule);
-    this.persist(next, 'Rule deleted');
+    this.persist(next, this.i18n.text('fw.deleted'));
   }
 
   private persist(next: CustomRule[], okMsg: string): void {
@@ -178,9 +180,9 @@ export class CustomRulesComponent implements OnInit, OnDestroy {
       next: (r) => {
         this.saving = false;
         if (r.ok) { this.rules = next; this.toast.success(okMsg); this.resetForm(); }
-        else { this.toast.error(r.err || 'Save failed'); }
+        else { this.toast.error(r.err || this.i18n.text('common.saveFailed')); }
       },
-      error: () => { this.saving = false; this.toast.error('Save failed'); }
+      error: () => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 

@@ -26,22 +26,17 @@ function b64ToBytes(b64: string): Uint8Array {
   template: `
     <div class="page">
       <div class="head">
-        <h3>Terminal</h3>
+        <h3>{{ 'nav.shell' | t }}</h3>
         <span class="state" [class.up]="connected" [class.down]="!connected">
-          {{ connected ? 'connected' : (closed ? 'closed' : 'connecting…') }}
+          {{ (connected ? 'wifi.connected' : (closed ? 'shell.closed' : 'shell.connecting')) | t }}
         </span>
         <span class="spacer"></span>
         <button class="btn" (click)="restart()" [disabled]="!closed && connected===false">
-          <clr-icon shape="refresh"></clr-icon> New session
+          <clr-icon shape="refresh"></clr-icon> {{ 'shell.new' | t }}
         </button>
       </div>
       <div #term class="term"></div>
-      <p class="hint">
-        Shell on this device — runs as the <code>iot-httpd</code> service user,
-        <strong>not root</strong> (so <code>ping</code>, package installs, and
-        writes under <code>/etc</code> lack privilege). Admin-only; session ends
-        on idle or when you leave the page.
-      </p>
+      <p class="hint" [innerHTML]="'shell.hint' | t"></p>
     </div>
   `,
   styles: [`

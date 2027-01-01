@@ -10,7 +10,7 @@
   width: 220px;
   min-width: 220px;
   background: #f0f2f5;
-  border-right: 1px solid #e0e0e0;
+  border-inline-end: 1px solid #e0e0e0;
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -51,7 +51,7 @@
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  border-left: 3px solid transparent;
+  border-inline-start: 3px solid transparent;
   transition: all 0.15s;
 
   &:hover {
@@ -62,7 +62,7 @@
 
   &.active {
     color: #2e7d32;
-    border-left-color: #2e7d32;
+    border-inline-start-color: #2e7d32;
     background: rgba(46,125,50,0.08);
     .nav-icon { opacity: 1; filter: invert(32%) sepia(85%) saturate(540%) hue-rotate(82deg) brightness(40%) contrast(90%); }
   }
@@ -166,14 +166,14 @@
     flex-shrink: 0;
     overflow-x: auto;
     overflow-y: hidden;
-    border-right: none;
+    border-inline-end: none;
     border-bottom: 1px solid #e0e0e0;
   }
   .sidebar-brand, .nav-version { display: none; }
   .nav-item {
     flex-shrink: 0;
     padding: 8px 12px;
-    border-left: none;
+    border-inline-start: none;
     border-bottom: 2px solid transparent;
   }
   .nav-item.active { border-bottom-color: #2e7d32; }

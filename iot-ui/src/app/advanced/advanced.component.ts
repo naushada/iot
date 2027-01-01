@@ -6,63 +6,57 @@ import { SessionService } from '../../common/session.service';
 /// destructive action is Admin-gated + explicitly confirmed. The server arms a
 /// /run/iot trigger that a root systemd .path unit performs (iot-httpd itself
 /// is unprivileged) — see modules/http-server POST /api/v1/system/*.
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-advanced',
   template: `
     <div class="page">
       <!-- ── Reboot ───────────────────────────────────────────── -->
       <ng-container *ngIf="panel==='reboot'">
-        <h3>Reboot</h3>
-        <p class="hint">Restart the device now. Services are briefly unavailable
-          while it comes back up; configuration and credentials are preserved.</p>
+        <h3>{{ 'tab.reboot' | t }}</h3>
+        <p class="hint" [innerHTML]="'adv.rebootHint' | t"></p>
         <label class="ck">
           <input type="checkbox" #rc (change)="rebootOk = rc.checked">
-          I understand the device will reboot immediately.
+          {{ 'adv.understand' | t }}
         </label>
         <div class="act">
           <button class="btn btn-warning" [disabled]="!rebootOk || busy || !isAdmin"
-                  (click)="doReboot()">{{ busy ? '…' : 'Reboot Device' }}</button>
+                  (click)="doReboot()">{{ busy ? '…' : ('adv.rebootButton' | t) }}</button>
         </div>
       </ng-container>
 
       <!-- ── Factory Reset ────────────────────────────────────── -->
       <ng-container *ngIf="panel==='factory'">
-        <h3>Factory Reset</h3>
-        <p class="warn">⚠ This <b>wipes ALL persisted configuration, credentials,
-          and network settings</b>, returning the device to first-boot (Lua
-          schema) defaults, then reboots. The device will likely drop off the
-          network and need re-setup from the console. <b>This cannot be undone.</b></p>
+        <h3>{{ 'tab.factory' | t }}</h3>
+        <p class="warn" [innerHTML]="'adv.factoryWarn' | t"></p>
         <clr-input-container>
-          <label>Type <code>RESET</code> to confirm:</label>
+          <label>{{ 'adv.typePre' | t }} <code>RESET</code> {{ 'adv.typePost' | t }}</label>
           <input clrInput type="text" #rw (input)="resetWord = rw.value"
                  placeholder="RESET" autocomplete="off" />
         </clr-input-container>
         <div class="act">
           <button class="btn btn-danger" [disabled]="resetWord!=='RESET' || busy || !isAdmin"
-                  (click)="doFactoryReset()">{{ busy ? '…' : 'Factory Reset' }}</button>
+                  (click)="doFactoryReset()">{{ busy ? '…' : ('tab.factory' | t) }}</button>
         </div>
       </ng-container>
 
       <!-- ── Transfer (re-home to a new owner) ─────────────────── -->
       <ng-container *ngIf="panel==='transfer'">
-        <h3>Transfer</h3>
-        <p class="warn">⚠ This <b>re-homes the device to a new owner</b>: it wipes
-          the current customer's credentials and VPN trust and forgets the cloud
-          binding, then parks for re-commissioning. <b>Network settings (WiFi /
-          cellular) are kept</b> so the new owner can re-commission from this UI —
-          this is not a factory reset. The device leaves your fleet.</p>
+        <h3>{{ 'tab.transfer' | t }}</h3>
+        <p class="warn" [innerHTML]="'adv.transferWarn' | t"></p>
         <clr-input-container>
-          <label>Type <code>TRANSFER</code> to confirm:</label>
+          <label>{{ 'adv.typePre' | t }} <code>TRANSFER</code> {{ 'adv.typePost' | t }}</label>
           <input clrInput type="text" #tw (input)="transferWord = tw.value"
                  placeholder="TRANSFER" autocomplete="off" />
         </clr-input-container>
         <div class="act">
           <button class="btn btn-danger" [disabled]="transferWord!=='TRANSFER' || busy || !isAdmin"
-                  (click)="doTransfer()">{{ busy ? '…' : 'Transfer Device' }}</button>
+                  (click)="doTransfer()">{{ busy ? '…' : ('adv.transferButton' | t) }}</button>
         </div>
       </ng-container>
 
-      <p *ngIf="!isAdmin" class="warn">Admin access is required for these actions.</p>
+      <p *ngIf="!isAdmin" class="warn" [innerHTML]="'adv.needAdmin' | t"></p>
       <p *ngIf="msg" class="msg">{{ msg }}</p>
     </div>
   `,
@@ -88,7 +82,7 @@ export class AdvancedComponent {
   busy = false;
   msg = '';
 
-  constructor(private http: HttpsvcService, private session: SessionService) {}
+  constructor(private http: HttpsvcService, private session: SessionService, private i18n: I18nService) {}
 
   get isAdmin(): boolean { return this.session.canEdit; }
 
@@ -97,10 +91,10 @@ export class AdvancedComponent {
     this.http.systemReboot().subscribe({
       next: (r) => {
         this.busy = false;
-        this.msg = r.ok ? 'Reboot requested — the device is restarting…'
-                        : ('Error: ' + (r.err || 'failed'));
+        this.msg = r.ok ? this.i18n.text('adv.rebooting')
+                        : this.i18n.text('common.error', { err: r.err || this.i18n.text('adv.failed') });
       },
-      error: () => { this.busy = false; this.msg = 'Request sent; the device may already be rebooting.'; }
+      error: () => { this.busy = false; this.msg = this.i18n.text('adv.rebootSent'); }
     });
   }
 
@@ -109,10 +103,10 @@ export class AdvancedComponent {
     this.http.systemFactoryReset().subscribe({
       next: (r) => {
         this.busy = false;
-        this.msg = r.ok ? 'Factory reset requested — wiping to defaults and rebooting…'
-                        : ('Error: ' + (r.err || 'failed'));
+        this.msg = r.ok ? this.i18n.text('adv.resetting')
+                        : this.i18n.text('common.error', { err: r.err || this.i18n.text('adv.failed') });
       },
-      error: () => { this.busy = false; this.msg = 'Request sent; the device may already be resetting.'; }
+      error: () => { this.busy = false; this.msg = this.i18n.text('adv.resetSent'); }
     });
   }
 
@@ -125,10 +119,10 @@ export class AdvancedComponent {
       next: (r) => {
         this.busy = false;
         this.msg = r.ok
-          ? 'Transfer requested — wiping owner credentials; the device will park for re-commissioning.'
-          : ('Error: ' + (r.err || 'failed'));
+          ? this.i18n.text('adv.transferring')
+          : this.i18n.text('common.error', { err: r.err || this.i18n.text('adv.failed') });
       },
-      error: () => { this.busy = false; this.msg = 'Error: transfer request failed.'; }
+      error: () => { this.busy = false; this.msg = this.i18n.text('adv.transferFailed'); }
     });
   }
 }

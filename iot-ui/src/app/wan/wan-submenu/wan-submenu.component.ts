@@ -7,27 +7,27 @@ import { Component, Output, EventEmitter } from '@angular/core';
       <a class="subnav-tab" [class.active]="active === 'wifi'"
          (click)="select('wifi')">
         <clr-icon shape="wifi"></clr-icon>
-        <span>WiFi Config</span>
+        <span>{{ 'tab.wifiConfig' | t }}</span>
       </a>
       <a class="subnav-tab" [class.active]="active === 'scan'"
          (click)="select('scan')">
         <clr-icon shape="search"></clr-icon>
-        <span>Scan Results</span>
+        <span>{{ 'tab.scan' | t }}</span>
       </a>
       <a class="subnav-tab" [class.active]="active === 'priority'"
          (click)="select('priority')">
         <clr-icon shape="bars"></clr-icon>
-        <span>Priority</span>
+        <span>{{ 'tab.priority' | t }}</span>
       </a>
       <a class="subnav-tab" [class.active]="active === 'cellular'"
          (click)="select('cellular')">
         <clr-icon shape="mobile"></clr-icon>
-        <span>Cellular Config</span>
+        <span>{{ 'tab.cellConfig' | t }}</span>
       </a>
       <a class="subnav-tab" [class.active]="active === 'cellstatus'"
          (click)="select('cellstatus')">
         <clr-icon shape="eye"></clr-icon>
-        <span>Cellular Status</span>
+        <span>{{ 'tab.cellStatus' | t }}</span>
       </a>
     </div>
   `,

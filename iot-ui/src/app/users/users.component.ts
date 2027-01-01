@@ -7,49 +7,51 @@ import { ToastService } from '../../common/toast.service';
 import { UserAccount } from '../../common/app-globals';
 import { environment } from '../../environments/environment';
 
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-users',
   template: `
     <div class="page">
-      <h3>Users</h3>
+      <h3>{{ 'nav.users' | t }}</h3>
 
       <ng-container *ngIf="isAdmin; else noAccess">
         <!-- Create / update -->
         <div class="form-grid" style="align-items:end;">
           <clr-input-container>
-            <label>User ID</label>
+            <label>{{ 'login.userId' | t }}</label>
             <input clrInput [(ngModel)]="newId" placeholder="alice" />
           </clr-input-container>
           <clr-password-container>
-            <label>Password</label>
+            <label>{{ 'lan.password' | t }}</label>
             <input clrPassword type="password" [(ngModel)]="newPassword" placeholder="••••••••" />
           </clr-password-container>
           <clr-select-container>
-            <label>Access</label>
+            <label>{{ 'users.access' | t }}</label>
             <select clrSelect [(ngModel)]="newAccess">
               <option *ngFor="let a of accessLevels" [value]="a">{{ a }}</option>
             </select>
           </clr-select-container>
           <div class="btn-cell">
             <button class="btn btn-primary" (click)="create()" [disabled]="saving">
-              {{ saving ? 'Saving…' : 'Add / Update' }}
+              {{ (saving ? 'common.saving' : 'users.add') | t }}
             </button>
           </div>
         </div>
-        <p class="hint">Existing ID updates that user's password &amp; access.
-          <span *ngIf="esp32">Enter <code>admin</code> to change the built-in admin's password.</span>
-          <span *ngIf="!esp32">The built-in <code>admin</code> can't be created or deleted here.</span>
+        <p class="hint">{{ 'users.hint' | t }}
+          <span *ngIf="esp32" [innerHTML]="'users.adminEsp' | t"></span>
+          <span *ngIf="!esp32" [innerHTML]="'users.adminLinux' | t"></span>
         </p>
 
         <!-- User list -->
         <p class="hint" *ngIf="failed">
-          The device did not answer.
-          <button type="button" class="btn btn-sm" (click)="reload()">Retry</button>
+          {{ 'common.noDevice' | t }}
+          <button type="button" class="btn btn-sm" (click)="reload()">{{ 'common.retry' | t }}</button>
         </p>
         <clr-datagrid [clrDgLoading]="loading" style="margin-top:20px;">
-          <clr-dg-column>User ID</clr-dg-column>
-          <clr-dg-column>Access</clr-dg-column>
-          <clr-dg-column>Actions</clr-dg-column>
+          <clr-dg-column>{{ 'login.userId' | t }}</clr-dg-column>
+          <clr-dg-column>{{ 'users.access' | t }}</clr-dg-column>
+          <clr-dg-column>{{ 'common.actions' | t }}</clr-dg-column>
 
           <clr-dg-row *clrDgItems="let u of users">
             <clr-dg-cell>{{ u.id }}</clr-dg-cell>
@@ -57,17 +59,17 @@ import { environment } from '../../environments/environment';
               <app-status-badge [label]="u.access" [state]="u.access==='Admin' ? 'connected' : 'idle'"></app-status-badge>
             </clr-dg-cell>
             <clr-dg-cell>
-              <button class="btn btn-sm btn-danger" *ngIf="u.id !== 'admin'" (click)="remove(u.id)">Delete</button>
-              <span *ngIf="u.id === 'admin'" class="hint">built-in</span>
+              <button class="btn btn-sm btn-danger" *ngIf="u.id !== 'admin'" (click)="remove(u.id)">{{ 'common.delete' | t }}</button>
+              <span *ngIf="u.id === 'admin'" class="hint">{{ 'users.builtin' | t }}</span>
             </clr-dg-cell>
           </clr-dg-row>
 
-          <clr-dg-footer>{{ users.length }} user{{ users.length===1?'':'s' }}</clr-dg-footer>
+          <clr-dg-footer>{{ (users.length === 1 ? 'count.user.one' : 'count.user.many') | t: { n: users.length } }}</clr-dg-footer>
         </clr-datagrid>
       </ng-container>
 
       <ng-template #noAccess>
-        <p class="hint">You need Admin access to manage users.</p>
+        <p class="hint">{{ 'users.noAccess' | t }}</p>
       </ng-template>
     </div>
   `,
@@ -95,7 +97,7 @@ export class UsersComponent implements OnInit, OnDestroy {
   get isAdmin(): boolean { return this.session.isAdmin; }
 
   constructor(private http: HttpsvcService, private session: SessionService,
-              private toast: ToastService, private ds: DataStoreService) {}
+              private toast: ToastService, private ds: DataStoreService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     if (!this.isAdmin) return;
@@ -113,28 +115,28 @@ export class UsersComponent implements OnInit, OnDestroy {
   reload(): void { this.ds.users.refresh(); }
 
   create(): void {
-    if (!this.newId || !this.newPassword) { this.toast.error('ID and password required'); return; }
+    if (!this.newId || !this.newPassword) { this.toast.error(this.i18n.text('users.required')); return; }
     this.saving = true;
     this.http.createUser({ id: this.newId, password: this.newPassword, access: this.newAccess }).subscribe({
       next: (r) => {
         this.saving = false;
         if (r.ok) {
-          this.toast.success('User ' + r.id + ' saved');
+          this.toast.success(this.i18n.text('users.saved', { id: r.id ?? '' }));
           this.newId = ''; this.newPassword = ''; this.newAccess = 'Viewer';
           this.reload();
-        } else { this.toast.error(r.err || 'Failed to save user'); }
+        } else { this.toast.error(r.err || this.i18n.text('users.saveFailed')); }
       },
-      error: (e) => { this.saving = false; this.toast.error(e?.error?.err || 'Failed to save user'); }
+      error: (e) => { this.saving = false; this.toast.error(e?.error?.err || this.i18n.text('users.saveFailed')); }
     });
   }
 
   remove(id: string): void {
     this.http.deleteUser(id).subscribe({
       next: (r) => {
-        if (r.ok) { this.toast.success('User ' + id + ' deleted'); this.reload(); }
-        else { this.toast.error(r.err || 'Delete failed'); }
+        if (r.ok) { this.toast.success(this.i18n.text('users.deleted', { id: id })); this.reload(); }
+        else { this.toast.error(r.err || this.i18n.text('users.deleteFailed')); }
       },
-      error: (e) => this.toast.error(e?.error?.err || 'Delete failed')
+      error: (e) => this.toast.error(e?.error?.err || this.i18n.text('users.deleteFailed'))
     });
   }
 }

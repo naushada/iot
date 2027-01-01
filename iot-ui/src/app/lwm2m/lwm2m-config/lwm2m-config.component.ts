@@ -6,6 +6,8 @@ import { DataStoreService } from '../../../common/datastore.service';
 import { SessionService } from '../../../common/session.service';
 import { ToastService } from '../../../common/toast.service';
 
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-lwm2m-config',
   templateUrl: './lwm2m-config.component.html',
@@ -42,7 +44,7 @@ export class Lwm2mConfigComponent implements OnInit, OnDestroy {
   /** True while the override checkbox is ticked (drives the extra fields). */
   get overrideOn(): boolean { return this.serverForm.get('bs_override')?.value === true; }
 
-  constructor(private http: HttpsvcService, private ds: DataStoreService, fb: FormBuilder, private session: SessionService, private toast: ToastService) {
+  constructor(private http: HttpsvcService, private ds: DataStoreService, fb: FormBuilder, private session: SessionService, private toast: ToastService, private i18n: I18nService) {
     this.serverForm = fb.group({
       serial:     [''],
       bs_uri:     ['coaps://'],
@@ -146,8 +148,8 @@ export class Lwm2mConfigComponent implements OnInit, OnDestroy {
       pairs.push({ key: 'iot.serial', value: v.serial });
     }
     this.ds.write(pairs).subscribe({
-      next: (r) => { this.saving = false; if(r.ok) this.toast.success('Commissioning saved'); else this.toast.error(r.err||'Save failed'); },
-      error: () => { this.saving = false; this.toast.error('Save failed'); }
+      next: (r) => { this.saving = false; if(r.ok) this.toast.success(this.i18n.text('m2m.commSaved')); else this.toast.error(r.err||this.i18n.text('common.saveFailed')); },
+      error: () => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 
@@ -172,10 +174,10 @@ export class Lwm2mConfigComponent implements OnInit, OnDestroy {
     ]).subscribe({
       next: (r) => {
         this.generatingPsk = false;
-        if (r.ok) this.toast.success('BS PSK generated — copy serial + key into cloud-ui provisioning');
-        else this.toast.error(r.err || 'PSK store failed');
+        if (r.ok) this.toast.success(this.i18n.text('m2m.pskDone'));
+        else this.toast.error(r.err || this.i18n.text('m2m.pskFailed'));
       },
-      error: () => { this.generatingPsk = false; this.toast.error('PSK store failed'); }
+      error: () => { this.generatingPsk = false; this.toast.error(this.i18n.text('m2m.pskFailed')); }
     });
   }
 
@@ -194,12 +196,12 @@ export class Lwm2mConfigComponent implements OnInit, OnDestroy {
     const identity = (this.serverForm.get('bs_identity')?.value || '').trim();
     const key = (this.serverForm.get('bs_key')?.value || '').trim();
 
-    if (on && !identity) { this.toast.error('Enter the bootstrap PSK identity'); return; }
+    if (on && !identity) { this.toast.error(this.i18n.text('m2m.needIdentity')); return; }
     if (key && !/^[0-9a-fA-F]+$/.test(key)) {
-      this.toast.error('PSK key must be hex (0-9, a-f)'); return;
+      this.toast.error(this.i18n.text('m2m.notHex')); return;
     }
     if (key && key.length % 2 !== 0) {
-      this.toast.error('PSK key hex length must be even'); return;
+      this.toast.error(this.i18n.text('m2m.oddHex')); return;
     }
 
     const pairs: { key: string; value: unknown }[] = [
@@ -218,13 +220,13 @@ export class Lwm2mConfigComponent implements OnInit, OnDestroy {
           this.bsOverride = on;
           this.serverForm.get('bs_key')?.reset('');   // never retain the secret in the form
           this.toast.success(on
-            ? 'Custom bootstrap PSK saved — client restarting to re-establish DTLS'
-            : 'Custom bootstrap PSK disabled — client restarting (derived identity)');
+            ? this.i18n.text('m2m.customOn')
+            : this.i18n.text('m2m.customOff'));
         } else {
-          this.toast.error(r.err || 'Save failed');
+          this.toast.error(r.err || this.i18n.text('common.saveFailed'));
         }
       },
-      error: () => { this.savingOverride = false; this.toast.error('Save failed'); }
+      error: () => { this.savingOverride = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 }

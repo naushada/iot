@@ -4,51 +4,53 @@ import { SessionService } from '../../../common/session.service';
 import { ToastService } from '../../../common/toast.service';
 import { DataStoreService } from '../../../common/datastore.service';
 
+import { I18nService } from '../../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-iface-priority',
   template: `
     <div class="page">
-      <h3>Interface Priority</h3>
-      <p class="desc">Comma-separated priority list — highest-priority OPER-UP interface becomes the active WAN path.</p>
+      <h3>{{ 'prio.title' | t }}</h3>
+      <p class="desc">{{ 'prio.desc' | t }}</p>
 
       <div class="form-grid">
         <clr-input-container>
-          <label>Priority List</label>
+          <label>{{ 'prio.list' | t }}</label>
           <input clrInput [disabled]="!isAdmin" [(ngModel)]="priority" placeholder="eth,wifi,cellular" />
           <clr-control-helper *dsDebug><app-ds-hint key="net.iface.priority"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
-          <label>Ethernet Interface</label>
+          <label>{{ 'prio.eth' | t }}</label>
           <input clrInput [disabled]="!isAdmin" [(ngModel)]="ethName" placeholder="eth0" />
           <clr-control-helper *dsDebug><app-ds-hint key="net.iface.eth.name"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
-          <label>WiFi Interface</label>
+          <label>{{ 'prio.wifi' | t }}</label>
           <input clrInput [disabled]="!isAdmin" [(ngModel)]="wifiName" placeholder="wlan0" />
           <clr-control-helper *dsDebug><app-ds-hint key="net.iface.wifi.name"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
-          <label>Cellular Interface</label>
+          <label>{{ 'prio.cell' | t }}</label>
           <input clrInput [disabled]="!isAdmin" [(ngModel)]="cellName" placeholder="wwan0" />
           <clr-control-helper *dsDebug><app-ds-hint key="net.iface.cellular.name"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
-          <label>Poll Interval (s)</label>
+          <label>{{ 'common.pollInterval' | t }}</label>
           <input clrInput [disabled]="!isAdmin" type="number" [(ngModel)]="pollInterval" />
           <clr-control-helper *dsDebug><app-ds-hint key="net.poll.interval.sec"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
-          <label>Active Interface</label>
-          <input clrInput readonly [value]="activeIface || 'none'" />
+          <label>{{ 'prio.active' | t }}</label>
+          <input clrInput readonly [value]="activeIface || ('common.none' | t)" />
           <clr-control-helper *dsDebug><app-ds-hint key="net.iface.active"></app-ds-hint></clr-control-helper>
         </clr-input-container>
       </div>
 
       <div style="margin-top:20px;">
         <button class="btn btn-primary" *ngIf="isAdmin" (click)="save()" [disabled]="saving">
-          {{ saving ? 'Saving…' : 'Save' }}
+          {{ (saving ? 'common.saving' : 'common.save') | t }}
         </button>
-        <span *ngIf="msg" style="margin-left:12px;"
+        <span *ngIf="msg" style="margin-inline-start:12px;"
               [style.color]="msg==='Saved.'?'#2e7d32':'#c62828'">{{ msg }}</span>
       </div>
     </div>
@@ -72,7 +74,7 @@ export class IfacePriorityComponent implements OnInit, OnDestroy {
   get isAdmin(): boolean { return this.session.canEdit; }
 
   constructor(private session: SessionService,
-              private toast: ToastService, private ds: DataStoreService) {}
+              private toast: ToastService, private ds: DataStoreService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     // Paint instantly from the shared prefetched cache, then stay live off the
@@ -106,8 +108,8 @@ export class IfacePriorityComponent implements OnInit, OnDestroy {
       { key: 'net.iface.cellular.name', value: this.cellName },
       { key: 'net.poll.interval.sec', value: this.pollInterval },
     ]).subscribe({
-      next: (r) => { this.saving = false; if(r.ok) this.toast.success('Interface priority saved'); else this.toast.error(r.err||'Save failed'); },
-      error: () => { this.saving = false; this.toast.error('Save failed'); }
+      next: (r) => { this.saving = false; if(r.ok) this.toast.success(this.i18n.text('prio.saved')); else this.toast.error(r.err||this.i18n.text('common.saveFailed')); },
+      error: () => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 }

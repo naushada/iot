@@ -18,47 +18,45 @@ interface Progress {
   error: string;
 }
 
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-firmware',
   template: `
     <div class="page">
-      <h3>Firmware</h3>
+      <h3>{{ 'cell.fw' | t }}</h3>
 
       <p class="note warn" *ngIf="unreachable">
-        The device did not answer.
-        <button type="button" class="btn btn-sm" (click)="refresh()">Retry</button>
+        {{ 'common.noDevice' | t }}
+        <button type="button" class="btn btn-sm" (click)="refresh()">{{ 'common.retry' | t }}</button>
       </p>
       <clr-datagrid [clrDgLoading]="loading">
-        <clr-dg-column>Property</clr-dg-column>
-        <clr-dg-column>Value</clr-dg-column>
+        <clr-dg-column>{{ 'common.property' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
         <clr-dg-row *clrDgItems="let r of rows">
           <clr-dg-cell>{{ r.name }}</clr-dg-cell>
           <clr-dg-cell>{{ r.value }}</clr-dg-cell>
         </clr-dg-row>
-        <clr-dg-footer>{{ rows.length }} properties</clr-dg-footer>
+        <clr-dg-footer>{{ 'common.properties' | t: { n: rows.length } }}</clr-dg-footer>
       </clr-datagrid>
 
-      <h4>Update</h4>
-      <p class="note">
-        Choose an <code>iot-esp32s3-&lt;version&gt;.tar</code> package. The new
-        firmware starts after a restart. If it serves no page within 10 minutes,
-        the device goes back to this one, so keep this page open.
-      </p>
-      <p class="note warn" *ngIf="!secure">Uploading needs HTTPS.</p>
-      <p class="note warn" *ngIf="!isAdmin">Only an admin can update.</p>
+      <h4>{{ 'fw2.update' | t }}</h4>
+      <p class="note" [innerHTML]="'fw2.choose' | t"></p>
+      <p class="note warn" *ngIf="!secure">{{ 'fw2.needHttps' | t }}</p>
+      <p class="note warn" *ngIf="!isAdmin">{{ 'fw2.adminOnly' | t }}</p>
       <input type="file" accept=".tar" [disabled]="busy || !isAdmin || !secure" (change)="pick($event)" />
       <div>
-        <button type="button" class="btn btn-primary" [disabled]="busy || !file || !isAdmin || !secure" (click)="upload()">Install</button>
+        <button type="button" class="btn btn-primary" [disabled]="busy || !file || !isAdmin || !secure" (click)="upload()">{{ 'fw2.install' | t }}</button>
       </div>
       <div class="bars" *ngIf="progress && progress.stage !== 'idle'">
-        <div>Update by {{ progress.source }}: {{ progress.stage }}</div>
+        <div>{{ 'fw2.updateBy' | t: { source: progress.source, stage: progress.stage } }}</div>
         <div>
           <progress [max]="total" [value]="progress.received"></progress>
-          {{ kb(progress.received) }} of {{ kb(total) }} KB received by the core
+          {{ 'fw2.received' | t: { done: kb(progress.received), total: kb(total) } }}
         </div>
         <div>
           <progress [max]="total" [value]="progress.written"></progress>
-          {{ kb(progress.written) }} KB written to flash
+          {{ 'fw2.written' | t: { n: kb(progress.written) } }}
         </div>
         <div class="warn" *ngIf="progress.error">{{ progress.error }}</div>
       </div>
@@ -92,7 +90,7 @@ export class FirmwareComponent implements OnInit, OnDestroy {
   unreachable = false;
 
   constructor(private http: HttpClient, private session: SessionService,
-              private ds: DataStoreService) {}
+              private ds: DataStoreService, private i18n: I18nService) {}
 
   get isAdmin(): boolean { return this.session.isAdmin; }
 
@@ -141,19 +139,19 @@ export class FirmwareComponent implements OnInit, OnDestroy {
   private show(r: any): void {
     this.progress = r.progress;
     this.rows = [
-      { name: 'Version', value: r.version },
-      { name: 'Board', value: r.board },
-      { name: 'Running slot', value: r.running },
-      { name: 'Other slot', value: r.other_version || 'empty' },
-      { name: 'State', value: r.pending ? 'not yet confirmed' : 'confirmed' },
-      { name: 'Last update', value: this.lastUpdate(r) },
+      { name: this.i18n.text('fw2.version'), value: r.version },
+      { name: this.i18n.text('fw2.board'), value: r.board },
+      { name: this.i18n.text('fw2.runningSlot'), value: r.running },
+      { name: this.i18n.text('fw2.otherSlot'), value: r.other_version || this.i18n.text('fw2.empty') },
+      { name: this.i18n.text('vpn.state'), value: r.pending ? this.i18n.text('fw2.pending') : this.i18n.text('fw2.confirmed') },
+      { name: this.i18n.text('ddns.lastUpdate'), value: this.lastUpdate(r) },
     ];
   }
 
   /// When the last update was installed, and whether it was undone.
   private lastUpdate(r: any): string {
-    const when = r.updated_at ? new Date(r.updated_at * 1000).toLocaleString() : '';
-    if (r.rolled_back) return when ? `rolled back (installed ${when})` : 'rolled back';
+    const when = r.updated_at ? new Date(r.updated_at * 1000).toLocaleString(this.i18n.language.locale) : '';
+    if (r.rolled_back) return when ? this.i18n.text('fw2.rolledBackAt', { when }) : this.i18n.text('fw2.rolledBack');
     return when || '—';
   }
 
@@ -163,7 +161,7 @@ export class FirmwareComponent implements OnInit, OnDestroy {
     this.busy = true;
     this.failed = false;
     this.progress = { source: 'upload', stage: 'receiving', size: file.size, received: 0, written: 0, error: '' };
-    this.message = 'Uploading…';
+    this.message = this.i18n.text('fw2.uploading');
     let offset = 0;
     // Tells the device this upload's pieces from anyone else's.
     const id = Math.random().toString(36).slice(2);
@@ -186,7 +184,7 @@ export class FirmwareComponent implements OnInit, OnDestroy {
         const expected = error.status === 409 ? Number(error.error?.expected || 0) : 0;
         if (expected > 0) { offset = expected; continue; }
         if ((error.status === 0 || error.status === 503) && ++retries <= 5) { await this.wait(2000); continue; }
-        this.stop(error.error?.err || 'The device did not answer.');
+        this.stop(error.error?.err || this.i18n.text('common.noDevice'));
         return;
       }
     }
@@ -203,7 +201,7 @@ export class FirmwareComponent implements OnInit, OnDestroy {
   /// Restarts, waits for the page to be served again (which confirms the new
   /// firmware) and reloads it.
   private async restart(): Promise<void> {
-    this.message = 'Installed. Restarting the device…';
+    this.message = this.i18n.text('fw2.installed');
     try {
       await this.http.post(`${apiBase()}/api/v1/system/reboot`, {},
                            { withCredentials: true }).toPromise();
@@ -216,7 +214,7 @@ export class FirmwareComponent implements OnInit, OnDestroy {
       } catch { /* Not back yet. */ }
       await this.wait(3000);
     }
-    this.stop('The device has not come back. Open this page again within 10 minutes, or it goes back to the old firmware.');
+    this.stop(this.i18n.text('fw2.notBack'));
   }
 
   private wait(ms: number): Promise<void> {

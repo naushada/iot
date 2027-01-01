@@ -7,12 +7,12 @@ import { Component, Output, EventEmitter } from '@angular/core';
       <a class="subnav-tab" [class.active]="active === 'server'"
          (click)="select('server')">
         <clr-icon shape="host"></clr-icon>
-        <span>Server</span>
+        <span>{{ 'tab.server' | t }}</span>
       </a>
       <a class="subnav-tab" [class.active]="active === 'security'"
          (click)="select('security')">
         <clr-icon shape="lock"></clr-icon>
-        <span>Security</span>
+        <span>{{ 'tab.security' | t }}</span>
       </a>
     </div>
   `,

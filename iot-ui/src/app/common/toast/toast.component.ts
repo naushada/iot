@@ -17,7 +17,7 @@ import { ToastService, Toast } from '../../../common/toast.service';
   `,
   styles: [`
     .toast-container {
-      position: fixed; bottom: 20px; right: 20px; z-index: 9999;
+      position: fixed; bottom: 20px; inset-inline-end: 20px; z-index: 9999;
       display: flex; flex-direction: column-reverse; gap: 8px;
     }
     .toast {

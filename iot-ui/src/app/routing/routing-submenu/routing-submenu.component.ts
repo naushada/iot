@@ -9,27 +9,27 @@ import { environment } from '../../../environments/environment';
       <a class="subnav-tab" [class.active]="active === 'routes'"
          (click)="select('routes')">
         <clr-icon shape="world"></clr-icon>
-        <span>Routes</span>
+        <span>{{ 'tab.routes' | t }}</span>
       </a>
       <a class="subnav-tab" [class.active]="active === 'ports'"
          (click)="select('ports')">
         <clr-icon shape="network-globe"></clr-icon>
-        <span>Port Forward</span>
+        <span>{{ 'tab.ports' | t }}</span>
       </a>
       <a class="subnav-tab" [class.active]="active === 'dnat'"
          (click)="select('dnat')">
         <clr-icon shape="two-way-arrows"></clr-icon>
-        <span>DNAT Target</span>
+        <span>{{ 'tab.dnat' | t }}</span>
       </a>
       <a class="subnav-tab" *ngIf="!hidden('nat')" [class.active]="active === 'nat'"
          (click)="select('nat')">
         <clr-icon shape="switch"></clr-icon>
-        <span>NAT</span>
+        <span>{{ 'tab.nat' | t }}</span>
       </a>
       <a class="subnav-tab" *ngIf="!hidden('rules')" [class.active]="active === 'rules'"
          (click)="select('rules')">
         <clr-icon shape="firewall"></clr-icon>
-        <span>Firewall Rules</span>
+        <span>{{ 'tab.rules' | t }}</span>
       </a>
     </div>
   `,

@@ -23,24 +23,26 @@ interface ContainerRow {
   started: number; error: string;
 }
 
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-containers',
   template: `
     <div class="page">
-      <h3>Containers</h3>
+      <h3>{{ 'nav.containers' | t }}</h3>
 
       <ng-container *ngIf="isAdmin; else noAccess">
         <!-- ── Container grid ─────────────────────────────────────────── -->
         <clr-datagrid>
-          <clr-dg-column [style.width.px]="140">Name</clr-dg-column>
-          <clr-dg-column>Image</clr-dg-column>
-          <clr-dg-column [style.width.px]="120">State
+          <clr-dg-column [style.width.px]="140">{{ 'rt.name' | t }}</clr-dg-column>
+          <clr-dg-column>{{ 'ct.image' | t }}</clr-dg-column>
+          <clr-dg-column [style.width.px]="120">{{ 'vpn.state' | t }}
             <app-ds-hint *dsDebug key="container.instances"></app-ds-hint></clr-dg-column>
           <clr-dg-column [style.width.px]="120">IP</clr-dg-column>
-          <clr-dg-column [style.width.px]="80">Net</clr-dg-column>
-          <clr-dg-column [style.width.px]="80">Mem</clr-dg-column>
+          <clr-dg-column [style.width.px]="80">{{ 'ct.net' | t }}</clr-dg-column>
+          <clr-dg-column [style.width.px]="80">{{ 'ct.mem' | t }}</clr-dg-column>
           <clr-dg-column [style.width.px]="70">CPU</clr-dg-column>
-          <clr-dg-column [style.width.px]="250">Actions</clr-dg-column>
+          <clr-dg-column [style.width.px]="250">{{ 'common.actions' | t }}</clr-dg-column>
 
           <clr-dg-row *clrDgItems="let r of rows" [clrDgItem]="r">
             <clr-dg-cell><strong>{{ r.name }}</strong></clr-dg-cell>
@@ -54,39 +56,39 @@ interface ContainerRow {
               <span class="hint" *ngIf="!r.ip">—</span>
             </clr-dg-cell>
             <clr-dg-cell>{{ r.net || 'host' }}</clr-dg-cell>
-            <clr-dg-cell [title]="r.mem ? 'limit ' + r.mem : 'no limit'">{{ r.memUsage || '—' }}</clr-dg-cell>
-            <clr-dg-cell [title]="r.cpus ? 'limit ' + r.cpus + ' cpu' : 'no limit'">{{ r.cpuPct || '—' }}</clr-dg-cell>
+            <clr-dg-cell [title]="r.mem ? ('ct.limit' | t: { n: r.mem }) : ('ct.noLimit' | t)">{{ r.memUsage || '—' }}</clr-dg-cell>
+            <clr-dg-cell [title]="r.cpus ? ('ct.limit' | t: { n: r.cpus + ' cpu' }) : ('ct.noLimit' | t)">{{ r.cpuPct || '—' }}</clr-dg-cell>
             <clr-dg-cell>
               <button class="btn btn-sm btn-success-outline" (click)="run(r)"
-                      [disabled]="!canRun(r)">Run</button>
+                      [disabled]="!canRun(r)">{{ 'ct.run' | t }}</button>
               <button class="btn btn-sm btn-danger-outline" (click)="stop(r)"
-                      [disabled]="!canStop(r)">Stop</button>
+                      [disabled]="!canStop(r)">{{ 'ct.stop' | t }}</button>
               <button class="btn btn-sm btn-outline" (click)="logs(r)"
-                      [disabled]="!r.imageId">Logs</button>
+                      [disabled]="!r.imageId">{{ 'nav.logs' | t }}</button>
               <button class="btn btn-sm btn-outline" (click)="remove(r)"
-                      [disabled]="busy(r)">Remove</button>
+                      [disabled]="busy(r)">{{ 'common.remove' | t }}</button>
             </clr-dg-cell>
           </clr-dg-row>
 
-          <clr-dg-placeholder>No containers yet — pull an image below to create one.</clr-dg-placeholder>
+          <clr-dg-placeholder>{{ 'ct.empty' | t }}</clr-dg-placeholder>
 
           <clr-dg-footer>
-            {{ rows.length }} container{{ rows.length === 1 ? '' : 's' }}
-            <span class="hint" *ngIf="pulling"> · pulling {{ pullProgress }}%
+            {{ (rows.length === 1 ? 'count.container.one' : 'count.container.many') | t: { n: rows.length } }}
+            <span class="hint" *ngIf="pulling"> · {{ 'ct.pullingPct' | t: { pct: pullProgress } }}
               <span *ngIf="pullDetail">— {{ pullDetail }}</span></span>
           </clr-dg-footer>
         </clr-datagrid>
 
         <!-- ── Add (pull a new named container) ───────────────────────── -->
-        <h4>Add a container</h4>
+        <h4>{{ 'ct.add' | t }}</h4>
         <div class="form-grid" style="align-items:end;">
           <clr-input-container>
-            <label>Name</label>
+            <label>{{ 'rt.name' | t }}</label>
             <input clrInput [(ngModel)]="newName" placeholder="web" autocomplete="off" />
             <clr-control-helper *dsDebug><app-ds-hint key="container.cmd.name"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container style="grid-column: span 2;">
-            <label>Image reference</label>
+            <label>{{ 'ct.imageRef' | t }}</label>
             <input clrInput [(ngModel)]="imageRef" style="width:100%;"
                    placeholder="docker.io/library/nginx:latest" />
             <clr-control-helper *dsDebug><app-ds-hint key="container.cmd.image"></app-ds-hint></clr-control-helper>
@@ -94,20 +96,20 @@ interface ContainerRow {
           <div class="btn-cell">
             <button class="btn btn-primary" (click)="pull()"
                     [disabled]="pulling || !newName || !imageRef">
-              {{ pulling ? 'Pulling…' : 'Pull' }}
+              {{ (pulling ? 'ct.pulling' : 'ct.pull') | t }}
             </button>
           </div>
 
           <clr-select-container>
-            <label>Network</label>
+            <label>{{ 'ct.network' | t }}</label>
             <select clrSelect [(ngModel)]="netMode">
-              <option value="host">Host (shared device IP)</option>
-              <option value="bridge">Bridge (own IP)</option>
+              <option value="host">{{ 'ct.host' | t }}</option>
+              <option value="bridge">{{ 'ct.bridge' | t }}</option>
             </select>
             <clr-control-helper *dsDebug><app-ds-hint key="container.cmd.net"></app-ds-hint></clr-control-helper>
           </clr-select-container>
           <clr-input-container>
-            <label>Memory limit</label>
+            <label>{{ 'ct.memLimit' | t }}</label>
             <input clrInput [(ngModel)]="limitMem" placeholder="256M" />
           </clr-input-container>
           <clr-input-container>
@@ -117,43 +119,38 @@ interface ContainerRow {
           <div></div>
 
           <clr-input-container>
-            <label>Entrypoint <span class="hint">(override)</span></label>
-            <input clrInput [(ngModel)]="entrypoint" placeholder='["/entry.sh"] or blank' />
+            <label>{{ 'ct.entrypoint' | t }} <span class="hint">{{ 'ct.override' | t }}</span></label>
+            <input clrInput [(ngModel)]="entrypoint" [placeholder]="'[&quot;/entry.sh&quot;] ' + ('ct.orBlank' | t)" />
           </clr-input-container>
           <clr-input-container>
-            <label>CMD <span class="hint">(override)</span></label>
-            <input clrInput [(ngModel)]="cmd" placeholder='["-g","daemon off;"] or blank' />
+            <label>CMD <span class="hint">{{ 'ct.override' | t }}</span></label>
+            <input clrInput [(ngModel)]="cmd" [placeholder]="'[&quot;-g&quot;,&quot;daemon off;&quot;] ' + ('ct.orBlank' | t)" />
           </clr-input-container>
           <clr-input-container>
-            <label>Registry user <span class="hint">(optional)</span></label>
+            <label>{{ 'ct.regUser' | t }} <span class="hint">({{ 'common.optional' | t }})</span></label>
             <input clrInput [(ngModel)]="regUser" autocomplete="off" />
           </clr-input-container>
           <clr-password-container>
-            <label>Registry password <span class="hint">(optional)</span></label>
+            <label>{{ 'ct.regPass' | t }} <span class="hint">({{ 'common.optional' | t }})</span></label>
             <input clrPassword [(ngModel)]="regPass" autocomplete="new-password" />
           </clr-password-container>
         </div>
-        <p class="hint">Pulls from an OCI/Docker registry for this device's
-          architecture (linux/arm64) into a new container named above, then
-          <strong>Run</strong> it from its row. <strong>Host</strong> networking
-          shares the device IP; <strong>Bridge</strong> gives each container its
-          own IP (<code>10.88.0.2</code>, <code>.3</code>, …) with masqueraded
-          egress. Credentials are write-only — sent once, never read back.</p>
+        <p class="hint" [innerHTML]="'ct.hint' | t"></p>
 
         <!-- ── Logs viewer (container console; last 16 KB) ──────────────── -->
         <clr-modal [(clrModalOpen)]="logsOpen" [clrModalSize]="'lg'">
-          <h3 class="modal-title">Logs — {{ logsName }}</h3>
+          <h3 class="modal-title">{{ 'nav.logs' | t }} — {{ logsName }}</h3>
           <div class="modal-body">
-            <pre class="logs">{{ logsText || '(no console output captured)' }}</pre>
+            <pre class="logs">{{ logsText || ('ct.noOutput' | t) }}</pre>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-outline" (click)="refreshLogs()">Refresh</button>
-            <button class="btn btn-primary" (click)="logsOpen = false">Close</button>
+            <button class="btn btn-outline" (click)="refreshLogs()">{{ 'top.refresh' | t }}</button>
+            <button class="btn btn-primary" (click)="logsOpen = false">{{ 'ct.close' | t }}</button>
           </div>
         </clr-modal>
       </ng-container>
 
-      <ng-template #noAccess><p class="hint">You need Admin access to manage containers.</p></ng-template>
+      <ng-template #noAccess><p class="hint">{{ 'ct.noAccess' | t }}</p></ng-template>
     </div>
   `,
   styles: [`
@@ -223,7 +220,7 @@ export class ContainersComponent implements OnInit, OnDestroy {
   }
 
   constructor(private http: HttpsvcService, private session: SessionService,
-              private toast: ToastService) {}
+              private toast: ToastService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     if (!this.isAdmin) return;
@@ -280,21 +277,21 @@ export class ContainersComponent implements OnInit, OnDestroy {
 
   logs(r: ContainerRow): void {
     this.logsName = r.name;
-    this.logsText = 'Loading…';
+    this.logsText = this.i18n.text('common.loading');
     this.logsOpen = true;
-    this.sendCmd(r.name, 'logs', 'Fetching logs for ' + r.name + '…');
+    this.sendCmd(r.name, 'logs', this.i18n.text('ct.fetching', { name: r.name }));
   }
 
   refreshLogs(): void {
-    if (this.logsName) this.sendCmd(this.logsName, 'logs', 'Refreshing logs…');
+    if (this.logsName) this.sendCmd(this.logsName, 'logs', this.i18n.text('ct.refreshing'));
   }
 
   // ── commands (the container.cmd.* envelope) ──────────────────────────────
 
   pull(): void {
     const name = this.newName.trim();
-    if (!name) { this.toast.error('Container name required'); return; }
-    if (!this.imageRef.trim()) { this.toast.error('Image reference required'); return; }
+    if (!name) { this.toast.error(this.i18n.text('ct.nameRequired')); return; }
+    if (!this.imageRef.trim()) { this.toast.error(this.i18n.text('ct.refRequired')); return; }
     const pairs: { key: string; value: unknown }[] = [
       { key: 'container.cmd.name',       value: name },
       { key: 'container.cmd.action',     value: 'pull' },
@@ -310,18 +307,18 @@ export class ContainersComponent implements OnInit, OnDestroy {
     pairs.push({ key: 'container.cmd.request', value: String(Date.now()) });
     this.http.dbSet(pairs).subscribe({
       next: (r) => {
-        if (r.ok) { this.toast.success('Pulling ' + this.imageRef + ' as ' + name + '…'); this.regPass = ''; }
-        else this.toast.error(r.err || 'Pull failed');
+        if (r.ok) { this.toast.success(this.i18n.text('ct.pullingAs', { image: this.imageRef, name: name })); this.regPass = ''; }
+        else this.toast.error(r.err || this.i18n.text('ct.pullFailed'));
       },
-      error: () => this.toast.error('Pull failed'),
+      error: () => this.toast.error(this.i18n.text('ct.pullFailed')),
     });
   }
 
-  run(r: ContainerRow): void   { this.sendCmd(r.name, 'run',    'Starting ' + r.name + '…'); }
-  stop(r: ContainerRow): void  { this.sendCmd(r.name, 'stop',   'Stopping ' + r.name + '…'); }
+  run(r: ContainerRow): void   { this.sendCmd(r.name, 'run',    this.i18n.text('ct.starting', { name: r.name })); }
+  stop(r: ContainerRow): void  { this.sendCmd(r.name, 'stop',   this.i18n.text('ct.stopping', { name: r.name })); }
   remove(r: ContainerRow): void {
     this.sendCmd(r.name, 'remove',
-      this.canStop(r) ? 'Stopping ' + r.name + ' — Remove again once stopped' : 'Removing ' + r.name + '…');
+      this.canStop(r) ? this.i18n.text('ct.stopFirst', { name: r.name }) : this.i18n.text('ct.removing', { name: r.name }));
   }
 
   private sendCmd(name: string, action: string, okMsg: string): void {
@@ -330,8 +327,8 @@ export class ContainersComponent implements OnInit, OnDestroy {
       { key: 'container.cmd.action',  value: action },
       { key: 'container.cmd.request', value: String(Date.now()) },
     ]).subscribe({
-      next: (r) => { if (r.ok) this.toast.success(okMsg); else this.toast.error(r.err || action + ' failed'); },
-      error: () => this.toast.error(action + ' failed'),
+      next: (r) => { if (r.ok) this.toast.success(okMsg); else this.toast.error(r.err || this.i18n.text('ct.actionFailed', { action: action })); },
+      error: () => this.toast.error(this.i18n.text('ct.actionFailed', { action: action })),
     });
   }
 }

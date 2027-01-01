@@ -10,12 +10,12 @@ import { IfaceEntry, LanClient } from '../../common/app-globals';
 const COUNTRY_CODES = ('AT AU BE BG BR CA CH CN CY CZ DE DK EE ES FI FR GB GR HK HR HU ' +
   'IE IN IS IT JP KR LI LT LU LV MT MX NL NO NZ PL PT RO SE SI SK TW US').split(' ');
 
-function countryList(): { code: string; name: string }[] {
+function countryList(locale: string, notSet: string): { code: string; name: string }[] {
   const names = (Intl as any).DisplayNames
-    ? new (Intl as any).DisplayNames(['en'], { type: 'region' }) : null;
+    ? new (Intl as any).DisplayNames([locale], { type: 'region' }) : null;
   const list = COUNTRY_CODES.map(code => ({ code, name: (names?.of(code) as string) || code }));
   list.sort((a, b) => a.name.localeCompare(b.name));
-  return [{ code: '01', name: 'Not set (world safe)' }, ...list];
+  return [{ code: '01', name: notSet }, ...list];
 }
 
 /// 0 (automatic), then 1 to 11 or 13 (the device's MaxApChannel).
@@ -27,183 +27,163 @@ function channelList(country: string): number[] {
 /// LAN (ESP32 only): the device's own access point, its settings and the
 /// clients that have joined it. The uplinks are on the WAN pages.
 /// Clarity clr-datagrid (Project Rule 4), 4-column form grid (Rule 5).
+import { I18nService } from '../../common/i18n/i18n.service';
+
 @Component({
   selector: 'app-lan',
   template: `
     <div class="page">
-      <h3>LAN</h3>
+      <h3>{{ 'lan.title' | t }}</h3>
 
-      <h4>Device Name</h4>
+      <h4>{{ 'lan.deviceName' | t }}</h4>
       <p class="note">
-        Opens this page by name, without knowing the device's address:
-        <strong>http://{{ savedHostname || defaultHostname }}.local/</strong>
+        {{ 'lan.nameNote' | t }}
+        <strong dir="ltr">http://{{ savedHostname || defaultHostname }}.local/</strong>
       </p>
       <div class="form-grid">
         <clr-input-container>
-          <label>Host name</label>
+          <label>{{ 'lan.hostName' | t }}</label>
           <input clrInput [disabled]="!isAdmin" [(ngModel)]="hostname" [placeholder]="defaultHostname" />
-          <clr-control-helper>a-z, 0-9 and -, up to 63; empty: {{ defaultHostname }}</clr-control-helper>
+          <clr-control-helper>{{ 'lan.hostHelp' | t: { name: defaultHostname } }}</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="iot.hostname"></app-ds-hint></clr-control-helper>
         </clr-input-container>
       </div>
       <div *ngIf="isAdmin">
-        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="saveHostname()">Save name</button>
+        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="saveHostname()">{{ 'lan.saveName' | t }}</button>
       </div>
 
-      <h4>Access Point</h4>
-      <p class="note">
-        The network the device hosts. Clients get addresses from its /24 and
-        share the uplink. An address that is not private or that overlaps the
-        uplink is refused. Turning it off disconnects its clients.
-      </p>
+      <h4>{{ 'lan.ap' | t }}</h4>
+      <p class="note">{{ 'lan.apNote' | t }}</p>
       <div class="form-grid">
         <clr-checkbox-container>
-          <label>Access Point</label>
+          <label>{{ 'lan.ap' | t }}</label>
           <clr-checkbox-wrapper>
             <input type="checkbox" clrCheckbox [disabled]="!isAdmin" [(ngModel)]="ap.enable" />
-            <label>Enabled</label>
+            <label>{{ 'lan.enabled' | t }}</label>
           </clr-checkbox-wrapper>
           <clr-control-helper *dsDebug><app-ds-hint key="services.net.router.enable"></app-ds-hint></clr-control-helper>
         </clr-checkbox-container>
         <clr-input-container>
-          <label>Name (SSID)</label>
+          <label>{{ 'lan.ssid' | t }}</label>
           <input clrInput [disabled]="!isAdmin" [(ngModel)]="ap.ssid" placeholder="iot-&lt;mac&gt;" />
-          <clr-control-helper>Empty: iot-&lt;mac&gt;</clr-control-helper>
+          <clr-control-helper>{{ 'lan.emptyMac' | t }}</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.ssid"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
-          <label>Password</label>
-          <input clrInput type="password" [disabled]="!isAdmin" [(ngModel)]="ap.psk" placeholder="unchanged" autocomplete="new-password" />
-          <clr-control-helper>8–63 characters; empty: unchanged. Also protects the setup network iot-&lt;mac&gt;</clr-control-helper>
+          <label>{{ 'lan.password' | t }}</label>
+          <input clrInput type="password" [disabled]="!isAdmin" [(ngModel)]="ap.psk" [placeholder]="'lan.unchanged' | t" autocomplete="new-password" />
+          <clr-control-helper>{{ 'lan.pskHelp' | t }}</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.psk"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
-          <label>Address</label>
+          <label>{{ 'lan.address' | t }}</label>
           <input clrInput [disabled]="!isAdmin" [(ngModel)]="ap.ip" placeholder="10.20.0.1" />
-          <clr-control-helper>Device address; clients use the rest of its /24</clr-control-helper>
+          <clr-control-helper>{{ 'lan.addressHelp' | t }}</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.ip"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-select-container>
-          <label>Web UI access</label>
+          <label>{{ 'lan.webAccess' | t }}</label>
           <select clrSelect [disabled]="!isAdmin" [(ngModel)]="ap.access">
-            <option value="lan">Access point only</option>
-            <option value="all">Both sides</option>
+            <option value="lan">{{ 'lan.apOnly' | t }}</option>
+            <option value="all">{{ 'lan.bothSides' | t }}</option>
           </select>
-          <clr-control-helper>Who reaches this page while the access point is enabled</clr-control-helper>
+          <clr-control-helper>{{ 'lan.webAccessHelp' | t }}</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="http.access"></app-ds-hint></clr-control-helper>
         </clr-select-container>
         <div></div>
         <div></div>
         <div></div>
       </div>
-      <p class="note" *ngIf="isAdmin && loaded && !ap.enable">
-        Saving with Enabled unticked turns router mode off: this network
-        disappears. On a build with no Wi-Fi built in, the setup network
-        iot-&lt;mac&gt; at 192.168.4.1 takes its place, with your password, or the
-        generated one if you have set none. The name, password and address here
-        are kept for when you enable it again.
-      </p>
+      <p class="note" *ngIf="isAdmin && loaded && !ap.enable">{{ 'lan.offNote' | t }}</p>
       <div *ngIf="isAdmin">
-        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="requestSave()">{{ saving ? 'Saving…' : 'Save' }}</button>
-        <button type="button" class="btn btn-outline" [disabled]="saving || !loaded" (click)="confirmReset = true">Reset to defaults</button>
+        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="requestSave()">{{ (saving ? 'common.saving' : 'common.save') | t }}</button>
+        <button type="button" class="btn btn-outline" [disabled]="saving || !loaded" (click)="confirmReset = true">{{ 'lan.resetDefaults' | t }}</button>
       </div>
 
-      <h4>Radio</h4>
-      <p class="note">
-        One radio serves this network and the uplink: less power also weakens
-        the link to your router. While the device is joined to a network, the
-        access point uses that network's channel.
-      </p>
+      <h4>{{ 'lan.radio' | t }}</h4>
+      <p class="note">{{ 'lan.radioNote' | t }}</p>
       <div class="form-grid">
         <clr-select-container>
-          <label>Country</label>
+          <label>{{ 'lan.country' | t }}</label>
           <select clrSelect [disabled]="!isAdmin" [(ngModel)]="radio.country" (ngModelChange)="countryChanged()">
             <option *ngFor="let c of countries" [ngValue]="c.code">{{ c.name }}</option>
           </select>
-          <clr-control-helper>Sets the legal channels and power limit</clr-control-helper>
+          <clr-control-helper>{{ 'lan.countryHelp' | t }}</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="wifi.country"></app-ds-hint></clr-control-helper>
         </clr-select-container>
         <clr-select-container>
-          <label>Transmit power</label>
+          <label>{{ 'lan.txPower' | t }}</label>
           <select clrSelect [disabled]="!isAdmin" [(ngModel)]="radio.power">
-            <option *ngFor="let p of powers" [ngValue]="p">{{ p }} dBm{{ p === 20 ? ' (maximum)' : '' }}</option>
+            <option *ngFor="let p of powers" [ngValue]="p">{{ p }} dBm{{ p === 20 ? ' (' + ('lan.maximum' | t) + ')' : '' }}</option>
           </select>
           <clr-control-helper *dsDebug><app-ds-hint key="wifi.tx.power"></app-ds-hint></clr-control-helper>
         </clr-select-container>
         <clr-select-container>
-          <label>Channel</label>
+          <label>{{ 'lan.channel' | t }}</label>
           <select clrSelect [disabled]="!isAdmin" [(ngModel)]="radio.channel">
-            <option *ngFor="let c of channels" [ngValue]="c">{{ c || 'Automatic' }}</option>
+            <option *ngFor="let c of channels" [ngValue]="c">{{ c || ('cellcfg.auto' | t) }}</option>
           </select>
-          <clr-control-helper>Clients rejoin after a change</clr-control-helper>
+          <clr-control-helper>{{ 'lan.channelHelp' | t }}</clr-control-helper>
           <clr-control-helper *dsDebug><app-ds-hint key="wifi.ap.channel"></app-ds-hint></clr-control-helper>
         </clr-select-container>
         <div></div>
       </div>
       <div *ngIf="isAdmin">
-        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="saveRadio()">Save radio</button>
+        <button type="button" class="btn btn-primary" [disabled]="saving || !loaded" (click)="saveRadio()">{{ 'lan.saveRadio' | t }}</button>
       </div>
 
       <clr-modal [(clrModalOpen)]="confirmLockout">
-        <h3 class="modal-title">Close this page to your network?</h3>
+        <h3 class="modal-title">{{ 'lan.lockoutTitle' | t }}</h3>
         <div class="modal-body">
-          <p>With Web UI access set to Access point only, this page will answer
-          the access point's clients and nobody else. If you are connected
-          through your router, it stops responding as soon as you save.</p>
-          <p>To carry on, join the access point and open
-          <strong>{{ apUrl }}</strong>.</p>
-          <p>To keep using it from your network, cancel and choose Both
-          sides.</p>
+          <p>{{ 'lan.lockout1' | t }}</p>
+          <p>{{ 'lan.lockoutOpen' | t }} <strong>{{ apUrl }}</strong></p>
+          <p>{{ 'lan.lockoutKeep' | t }}</p>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline" (click)="confirmLockout = false">Cancel</button>
-          <button type="button" class="btn btn-danger" (click)="save()">Save anyway</button>
+          <button type="button" class="btn btn-outline" (click)="confirmLockout = false">{{ 'common.cancel' | t }}</button>
+          <button type="button" class="btn btn-danger" (click)="save()">{{ 'lan.saveAnyway' | t }}</button>
         </div>
       </clr-modal>
 
       <clr-modal [(clrModalOpen)]="confirmReset">
-        <h3 class="modal-title">Reset the access point?</h3>
+        <h3 class="modal-title">{{ 'lan.resetTitle' | t }}</h3>
         <div class="modal-body">
-          <p>The name goes back to iot-&lt;mac&gt; and your password is removed, so
-          the device's generated password applies again. It is shown only on the
-          USB serial console when the device starts. The setup network uses it
-          too.</p>
-          <p>Everyone on the access point, including you if you are on it, is
-          disconnected. Router mode and the address do not change.</p>
+          <p>{{ 'lan.reset1' | t }}</p>
+          <p>{{ 'lan.reset2' | t }}</p>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline" (click)="confirmReset = false">Cancel</button>
-          <button type="button" class="btn btn-danger" (click)="reset()">Reset</button>
+          <button type="button" class="btn btn-outline" (click)="confirmReset = false">{{ 'common.cancel' | t }}</button>
+          <button type="button" class="btn btn-danger" (click)="reset()">{{ 'common.reset' | t }}</button>
         </div>
       </clr-modal>
 
-      <h4>Networks</h4>
+      <h4>{{ 'lan.networks' | t }}</h4>
       <clr-datagrid>
-        <clr-dg-column>Name (SSID)</clr-dg-column>
-        <clr-dg-column>Address</clr-dg-column>
-        <clr-dg-column>Security</clr-dg-column>
-        <clr-dg-column>Clients</clr-dg-column>
-        <clr-dg-column>State</clr-dg-column>
+        <clr-dg-column>{{ 'lan.ssid' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'lan.address' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'lan.securityCol' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'lan.clients' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'vpn.state' | t }}</clr-dg-column>
         <clr-dg-row>
           <clr-dg-cell>{{ name }}</clr-dg-cell>
           <clr-dg-cell>{{ address }}</clr-dg-cell>
           <clr-dg-cell>WPA2-PSK</clr-dg-cell>
           <clr-dg-cell>{{ clients.length }}</clr-dg-cell>
-          <clr-dg-cell><app-status-badge [label]="up ? 'up' : 'off'" [state]="up ? 'connected' : 'disconnected'"></app-status-badge></clr-dg-cell>
+          <clr-dg-cell><app-status-badge [label]="(up ? 'lan.up' : 'lan.off') | t" [state]="up ? 'connected' : 'disconnected'"></app-status-badge></clr-dg-cell>
         </clr-dg-row>
-        <clr-dg-footer>1 network</clr-dg-footer>
+        <clr-dg-footer>{{ 'lan.oneNetwork' | t }}</clr-dg-footer>
       </clr-datagrid>
 
-      <h4>Connected Clients <app-ds-hint *dsDebug key="wifi.ap.clients"></app-ds-hint></h4>
+      <h4>{{ 'lan.connected' | t }} <app-ds-hint *dsDebug key="wifi.ap.clients"></app-ds-hint></h4>
       <clr-datagrid>
         <clr-dg-column>MAC</clr-dg-column>
-        <clr-dg-column>IP Address</clr-dg-column>
-        <clr-dg-placeholder>No client has joined the access point.</clr-dg-placeholder>
+        <clr-dg-column>{{ 'cell.ip' | t }}</clr-dg-column>
+        <clr-dg-placeholder>{{ 'lan.noClients' | t }}</clr-dg-placeholder>
         <clr-dg-row *clrDgItems="let c of clients">
           <clr-dg-cell>{{ c.mac }}</clr-dg-cell>
           <clr-dg-cell>{{ c.ip || '—' }}</clr-dg-cell>
         </clr-dg-row>
-        <clr-dg-footer>{{ clients.length }} client{{ clients.length === 1 ? '' : 's' }}</clr-dg-footer>
+        <clr-dg-footer>{{ (clients.length === 1 ? 'count.client.one' : 'count.client.many') | t: { n: clients.length } }}</clr-dg-footer>
       </clr-datagrid>
     </div>
   `,
@@ -222,7 +202,16 @@ export class LanComponent implements OnInit, OnDestroy {
   radio = { country: '01', power: 20, channel: 0 };
   powers = [20, 17, 14, 11, 8, 5, 2];
   channels = channelList('01');
-  readonly countries = countryList();
+  private countryCache: { code: string; name: string }[] = [];
+  private countryLocale = '';
+  get countries(): { code: string; name: string }[] {
+    const locale = this.i18n.language.locale;
+    if (locale !== this.countryLocale) {
+      this.countryLocale = locale;
+      this.countryCache = countryList(locale, this.i18n.text('lan.countryNotSet'));
+    }
+    return this.countryCache;
+  }
   loaded = false;   // Saving before the values are read would overwrite them.
   saving = false;
   confirmReset = false;
@@ -252,7 +241,7 @@ export class LanComponent implements OnInit, OnDestroy {
   }
 
   constructor(private http: HttpsvcService, private ds: DataStoreService,
-              private session: SessionService, private toast: ToastService) {}
+              private session: SessionService, private toast: ToastService, private i18n: I18nService) {}
 
   ngOnInit(): void {
     const keys = ['services.net.router.enable', 'wifi.ap.ip', 'wifi.ap.ssid',
@@ -310,13 +299,13 @@ export class LanComponent implements OnInit, OnDestroy {
     this.ds.write([{ key: 'iot.hostname', value: name }]).subscribe({
       next: (r) => {
         this.saving = false;
-        if (!r.ok) { this.toast.error(r.err || 'Save failed'); return; }
+        if (!r.ok) { this.toast.error(r.err || this.i18n.text('common.saveFailed')); return; }
         const before = this.savedHostname || this.defaultHostname;
         this.hostname = this.savedHostname = name;
-        this.toast.success('Device name saved');
+        this.toast.success(this.i18n.text('lan.nameSaved'));
         this.follow(before, name || this.defaultHostname);
       },
-      error: () => { this.saving = false; this.toast.error('Save failed'); }
+      error: () => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 
@@ -329,7 +318,7 @@ export class LanComponent implements OnInit, OnDestroy {
     if (at.hostname.toLowerCase() !== `${before}.local`) return;
     const port = at.port ? `:${at.port}` : '';
     const base = `${at.protocol}//${after}.local${port}`;
-    this.toast.success(`Moving to ${base}; sign in again there`);
+    this.toast.success(this.i18n.text('lan.moving', { url: base }));
     // The device takes a few seconds to announce the new name.
     const go = (triesLeft: number) => setTimeout(() => {
       fetch(base, { mode: 'no-cors', cache: 'no-store' }).then(
@@ -349,14 +338,14 @@ export class LanComponent implements OnInit, OnDestroy {
     ]).subscribe({
       next: (r) => {
         this.saving = false;
-        if (!r.ok) { this.toast.error(r.err || 'Reset failed'); return; }
+        if (!r.ok) { this.toast.error(r.err || this.i18n.text('lan.resetFailed')); return; }
         this.ap.ssid = this.savedSsid = '';
         this.ap.psk = '';
-        this.toast.success('Access point reset to defaults');
+        this.toast.success(this.i18n.text('lan.resetDone'));
       },
       error: () => {
         this.saving = false;
-        this.toast.error('No answer. If you were on this network it may have changed; join it again.');
+        this.toast.error(this.i18n.text('lan.noAnswer'));
       }
     });
   }
@@ -375,12 +364,12 @@ export class LanComponent implements OnInit, OnDestroy {
     ]).subscribe({
       next: (r) => {
         this.saving = false;
-        if (!r.ok) { this.toast.error(r.err || 'Save failed'); return; }
-        this.toast.success('Radio settings saved');
+        if (!r.ok) { this.toast.error(r.err || this.i18n.text('common.saveFailed')); return; }
+        this.toast.success(this.i18n.text('lan.radioSaved'));
       },
       error: () => {
         this.saving = false;
-        this.toast.error('No answer. If you were on this network it may have changed; join it again.');
+        this.toast.error(this.i18n.text('lan.noAnswer'));
       }
     });
   }
@@ -413,13 +402,13 @@ export class LanComponent implements OnInit, OnDestroy {
     this.ds.write(settings).subscribe({
       next: (r) => {
         this.saving = false;
-        if (!r.ok) { this.toast.error(r.err || 'Save failed'); return; }
+        if (!r.ok) { this.toast.error(r.err || this.i18n.text('common.saveFailed')); return; }
         this.savedSsid = this.ap.ssid.trim();
         this.ap.psk = '';
         this.apOnly = this.ap.enable && this.ap.access === 'lan';
-        this.toast.success('LAN config saved');
+        this.toast.success(this.i18n.text('lan.saved'));
       },
-      error: () => { this.saving = false; this.toast.error('Save failed'); }
+      error: () => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
     });
   }
 }

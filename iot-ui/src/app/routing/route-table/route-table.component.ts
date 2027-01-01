@@ -11,21 +11,21 @@ import { RouteEntry, IfaceEntry, RoutingStatus, WanStatus } from '../../../commo
   selector: 'app-route-table',
   template: `
     <div class="page">
-      <h3>Routes</h3>
+      <h3>{{ 'tab.routes' | t }}</h3>
 
       <clr-datagrid class="summary">
-        <clr-dg-column>Property</clr-dg-column>
-        <clr-dg-column>Value</clr-dg-column>
+        <clr-dg-column>{{ 'common.property' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'common.value' | t }}</clr-dg-column>
         <clr-dg-row>
-          <clr-dg-cell>Router State <app-ds-hint *dsDebug key="net.state"></app-ds-hint></clr-dg-cell>
-          <clr-dg-cell><app-status-badge [label]="r.state || 'unknown'" [state]="r.state || ''"></app-status-badge></clr-dg-cell>
+          <clr-dg-cell>{{ 'rt.routerState' | t }} <app-ds-hint *dsDebug key="net.state"></app-ds-hint></clr-dg-cell>
+          <clr-dg-cell><app-status-badge [label]="r.state || ('common.unknown' | t)" [state]="r.state || ''"></app-status-badge></clr-dg-cell>
         </clr-dg-row>
         <clr-dg-row>
-          <clr-dg-cell>Active Interface <app-ds-hint *dsDebug key="net.iface.active"></app-ds-hint></clr-dg-cell>
+          <clr-dg-cell>{{ 'prio.active' | t }} <app-ds-hint *dsDebug key="net.iface.active"></app-ds-hint></clr-dg-cell>
           <clr-dg-cell>{{ wan.active_iface || '—' }}</clr-dg-cell>
         </clr-dg-row>
         <clr-dg-row>
-          <clr-dg-cell>Default Gateway</clr-dg-cell>
+          <clr-dg-cell>{{ 'rt.defaultGw' | t }}</clr-dg-cell>
           <clr-dg-cell>{{ defaultGateway || '—' }}</clr-dg-cell>
         </clr-dg-row>
         <clr-dg-row>
@@ -34,17 +34,17 @@ import { RouteEntry, IfaceEntry, RoutingStatus, WanStatus } from '../../../commo
         </clr-dg-row>
       </clr-datagrid>
 
-      <h4>Routing Table <app-ds-hint *dsDebug key="net.routes"></app-ds-hint></h4>
+      <h4>{{ 'rt.table' | t }} <app-ds-hint *dsDebug key="net.routes"></app-ds-hint></h4>
       <clr-datagrid>
-        <clr-dg-column>Destination</clr-dg-column>
-        <clr-dg-column>Gateway</clr-dg-column>
-        <clr-dg-column>Interface</clr-dg-column>
-        <clr-dg-column>Protocol</clr-dg-column>
-        <clr-dg-column>Scope</clr-dg-column>
-        <clr-dg-column>Source</clr-dg-column>
-        <clr-dg-column>Metric</clr-dg-column>
+        <clr-dg-column>{{ 'nat.destination' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'vpn.gateway' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'wifi.iface' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'vpn.protocol' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'rt.scope' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'rt.source' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'rt.metric' | t }}</clr-dg-column>
 
-        <clr-dg-placeholder>No routes published yet — the net-router service refreshes these every few seconds.</clr-dg-placeholder>
+        <clr-dg-placeholder>{{ 'rt.noRoutes' | t }}</clr-dg-placeholder>
 
         <clr-dg-row *clrDgItems="let rt of routes">
           <clr-dg-cell>{{ rt.dst || '—' }}</clr-dg-cell>
@@ -56,17 +56,17 @@ import { RouteEntry, IfaceEntry, RoutingStatus, WanStatus } from '../../../commo
           <clr-dg-cell>{{ rt.metric || '—' }}</clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ routes.length }} route{{ routes.length === 1 ? '' : 's' }}</clr-dg-footer>
+        <clr-dg-footer>{{ (routes.length === 1 ? 'count.route.one' : 'count.route.many') | t: { n: routes.length } }}</clr-dg-footer>
       </clr-datagrid>
 
-      <h4>Interfaces <app-ds-hint *dsDebug key="net.ifaces"></app-ds-hint></h4>
+      <h4>{{ 'rt.ifaces' | t }} <app-ds-hint *dsDebug key="net.ifaces"></app-ds-hint></h4>
       <clr-datagrid>
-        <clr-dg-column>Name</clr-dg-column>
-        <clr-dg-column>State</clr-dg-column>
+        <clr-dg-column>{{ 'rt.name' | t }}</clr-dg-column>
+        <clr-dg-column>{{ 'vpn.state' | t }}</clr-dg-column>
         <clr-dg-column>IPv4</clr-dg-column>
         <clr-dg-column>MAC</clr-dg-column>
 
-        <clr-dg-placeholder>No interfaces published yet.</clr-dg-placeholder>
+        <clr-dg-placeholder>{{ 'rt.noIfaces' | t }}</clr-dg-placeholder>
 
         <clr-dg-row *clrDgItems="let i of ifaces">
           <clr-dg-cell>{{ i.name || '—' }}</clr-dg-cell>
@@ -75,7 +75,7 @@ import { RouteEntry, IfaceEntry, RoutingStatus, WanStatus } from '../../../commo
           <clr-dg-cell>{{ i.mac || '—' }}</clr-dg-cell>
         </clr-dg-row>
 
-        <clr-dg-footer>{{ ifaces.length }} interface{{ ifaces.length === 1 ? '' : 's' }}</clr-dg-footer>
+        <clr-dg-footer>{{ (ifaces.length === 1 ? 'count.iface.one' : 'count.iface.many') | t: { n: ifaces.length } }}</clr-dg-footer>
       </clr-datagrid>
     </div>
   `,

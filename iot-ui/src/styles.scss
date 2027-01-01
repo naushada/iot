@@ -16,7 +16,7 @@ input:disabled, select:disabled, textarea:disabled {
   color: #333;
   vertical-align: middle;
   white-space: nowrap;
-  text-align: left;
+  text-align: start;
   padding: 6px 12px 6px 0;
 }
 
@@ -299,15 +299,29 @@ body.dark-theme {
   .app-shell { flex-direction: column; }
   .sidebar { width: 100% !important; min-width: 100% !important; flex-direction: row; overflow-x: auto; height: 48px; }
   .sidebar-brand { display: none; }
-  .nav-item { flex-shrink: 0; padding: 8px 10px; font-size: 11px; border-left: none; border-bottom: 2px solid transparent; }
-  .nav-item.active { border-left: none; border-bottom-color: #2e7d32; }
+  .nav-item { flex-shrink: 0; padding: 8px 10px; font-size: 11px; border-inline-start: none; border-bottom: 2px solid transparent; }
+  .nav-item.active { border-inline-start: none; border-bottom-color: #2e7d32; }
   .nav-child { display: none; }
   .sidebar-spacer, .nav-logout { display: none; }
   .page { padding: 12px; }
 }
 
-// Letter spacing pulls Devanagari syllables apart.
+// Letter spacing pulls Devanagari syllables and joined Urdu letters apart.
 html:lang(hi) *,
-html:lang(mr) * {
+html:lang(mr) *,
+html:lang(ur) * {
   letter-spacing: normal !important;
+}
+
+/* Right to left (Urdu). Flex and grid layouts mirror by themselves. Machine
+   text (addresses, keys, code, logs, the terminal) still reads left to right. */
+[dir='rtl'] {
+  input, textarea, pre, code, .log-output, .terminal, .xterm {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  input, textarea { text-align: right; }
+  .login-form .btn { margin-right: 0; }
+  /* A value is ordered by its own first letter: "-80 dBm" stays as written. */
+  .datagrid-cell, .stat-value, .value { unicode-bidi: plaintext; }
 }

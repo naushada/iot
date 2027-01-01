@@ -1,5 +1,5 @@
 <div class="page">
-  <h3>{{ mode === 'security' ? 'LwM2M Security (Bootstrap)' : 'LwM2M Server (Device Management)' }}</h3>
+  <h3>{{ (mode === 'security' ? 'm2m.securityTitle' : 'm2m.serverTitle') | t }}</h3>
 
   <form [formGroup]="serverForm" (ngSubmit)="save()" *ngIf="!loading">
 
@@ -7,24 +7,20 @@
          The device receives the Server Object (DM URI, lifetime, binding)
          during the /bs exchange. These are read-only status here. -->
     <div *ngIf="mode === 'server'">
-      <div class="info-card" style="margin-bottom:16px;">
-        These values are pushed by the bootstrap server during commissioning
-        and are read-only. Configure the bootstrap server + PSK on the
-        <strong>Security</strong> tab.
-      </div>
+      <div class="info-card" style="margin-bottom:16px;" [innerHTML]="'m2m.pushed' | t"></div>
       <div class="form-grid">
         <clr-input-container>
-          <label>DM Server URI</label>
+          <label>{{ 'm2m.dmUri' | t }}</label>
           <input clrInput readonly formControlName="server_uri" />
           <clr-control-helper *dsDebug><app-ds-hint key="iot.dm.uri"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
-          <label>Binding Mode</label>
+          <label>{{ 'm2m.binding' | t }}</label>
           <input clrInput readonly formControlName="binding" />
           <clr-control-helper *dsDebug><app-ds-hint key="iot.binding"></app-ds-hint></clr-control-helper>
         </clr-input-container>
         <clr-input-container>
-          <label>Lifetime (s)</label>
+          <label>{{ 'm2m.lifetime' | t }}</label>
           <input clrInput readonly type="number" formControlName="lifetime" />
           <clr-control-helper *dsDebug><app-ds-hint key="iot.lifetime"></app-ds-hint></clr-control-helper>
         </clr-input-container>
@@ -37,29 +33,29 @@
          (iot.dev.mode) is on, so they are read-only otherwise. -->
     <div class="form-grid" *ngIf="mode === 'security'">
       <clr-input-container>
-        <label>Serial Number</label>
+        <label>{{ 'm2m.serial' | t }}</label>
         <input clrInput formControlName="serial"
                [readonly]="serialAutoDetected || !devMode"
                [disabled]="!isAdmin"
-               placeholder="enter device serial number" />
+               [placeholder]="'m2m.serialPh' | t" />
         <clr-control-helper *ngIf="serialAutoDetected">
-          Already set — read-only. Used as endpoint + BS PSK identity.
+          {{ 'm2m.serialSet' | t }}
         </clr-control-helper>
         <clr-control-helper *ngIf="!serialAutoDetected && devMode">
-          Printed on the device. Used as endpoint + BS PSK identity.
+          {{ 'm2m.serialPrinted' | t }}
         </clr-control-helper>
         <clr-control-helper *ngIf="!serialAutoDetected && !devMode">
-          Enable commissioning mode (iot.dev.mode) to set the serial
+          {{ 'm2m.serialNeedDev' | t }}
         </clr-control-helper>
         <clr-control-helper *dsDebug><app-ds-hint key="iot.serial"></app-ds-hint></clr-control-helper>
       </clr-input-container>
       <clr-input-container>
-        <label>Bootstrap Server URI</label>
+        <label>{{ 'm2m.bsUri' | t }}</label>
         <input clrInput formControlName="bs_uri"
                [readonly]="!devMode" [disabled]="!isAdmin"
                placeholder="coaps://cloud.example.com:5684" />
-        <clr-control-helper *ngIf="devMode">Where the device bootstraps from</clr-control-helper>
-        <clr-control-helper *ngIf="!devMode">Enable commissioning mode to set the bootstrap URI</clr-control-helper>
+        <clr-control-helper *ngIf="devMode">{{ 'm2m.bsFrom' | t }}</clr-control-helper>
+        <clr-control-helper *ngIf="!devMode">{{ 'm2m.bsNeedDev' | t }}</clr-control-helper>
         <clr-control-helper *dsDebug><app-ds-hint key="iot.bs.uri"></app-ds-hint></clr-control-helper>
       </clr-input-container>
     </div>
@@ -68,9 +64,9 @@
     <div style="margin-top:24px;"
          *ngIf="isAdmin && mode === 'security' && devMode">
       <button type="submit" class="btn btn-primary" [disabled]="saving">
-        {{ saving ? 'Saving…' : 'Save' }}
+        {{ (saving ? 'common.saving' : 'common.save') | t }}
       </button>
-      <span *ngIf="msg" style="margin-left:12px;" [style.color]="msg==='Saved.'?'#2e7d32':'#c62828'">{{ msg }}</span>
+      <span *ngIf="msg" style="margin-inline-start:12px;" [style.color]="msg==='Saved.'?'#2e7d32':'#c62828'">{{ msg }}</span>
     </div>
   </form>
 
@@ -79,24 +75,16 @@
        Stored write-only; never read back. Requires commissioning mode. -->
   <div class="card" style="margin-top:32px;"
        *ngIf="!loading && mode === 'security' && isAdmin">
-    <div class="card-header">Bootstrap PSK (commissioning)</div>
+    <div class="card-header">{{ 'm2m.pskTitle' | t }}</div>
     <div class="card-block">
-      <p class="card-text">
-        Generate the 32-byte pre-shared key for the bootstrap handshake, then
-        copy the <strong>Serial Number</strong> and the generated key into the
-        cloud-ui provisioning page. The key is stored write-only and shown here
-        only once.
-      </p>
+      <p class="card-text" [innerHTML]="'m2m.pskText' | t"></p>
       <button type="button" class="btn btn-outline"
               [disabled]="generatingPsk || !devMode" (click)="generateBsPsk()">
-        {{ generatingPsk ? 'Generating…' : 'Generate BS PSK' }}
+        {{ (generatingPsk ? 'm2m.generating' : 'm2m.generate') | t }}
       </button>
-      <p *ngIf="!devMode" class="hint" style="margin-top:8px;">
-        Enable commissioning mode (<code>iot.dev.mode</code>) to generate and
-        store the BS PSK.
-      </p>
+      <p *ngIf="!devMode" class="hint" style="margin-top:8px;" [innerHTML]="'m2m.pskDev' | t"></p>
       <clr-input-container *ngIf="generatedPsk" style="margin-top:12px;">
-        <label>Generated BS PSK (copy now)</label>
+        <label>{{ 'm2m.generated' | t }}</label>
         <input clrInput readonly [value]="generatedPsk" style="width:34rem;font-family:monospace;" />
       </clr-input-container>
 
@@ -114,37 +102,31 @@
              and a stray empty box side by side). -->
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
           <input type="checkbox" formControlName="bs_override" [attr.disabled]="isAdmin ? null : ''" />
-          <span>Use custom Bootstrap PSK (third-party vendor)</span>
+          <span>{{ 'm2m.useCustom' | t }}</span>
         </label>
-        <p style="margin:4px 0 0 24px;font-size:12px;color:#757575;">
-          Off → identity is derived as sha256(endpoint) (default). On → use the
-          vendor-supplied identity + key below. Does not change DM config.
-        </p>
+        <p style="margin:4px 0 0 24px;font-size:12px;color:#757575;" [innerHTML]="'m2m.overrideHelp' | t"></p>
 
         <div class="form-grid" *ngIf="overrideOn" style="margin-top:12px;">
           <clr-input-container>
-            <label>BS PSK Identity</label>
+            <label>{{ 'm2m.identity' | t }}</label>
             <input clrInput formControlName="bs_identity" [readonly]="!isAdmin"
-                   placeholder="vendor bootstrap identity" />
-            <clr-control-helper>Used verbatim as the DTLS PSK identity</clr-control-helper>
+                   [placeholder]="'m2m.identityPh' | t" />
+            <clr-control-helper>{{ 'm2m.identityHelp' | t }}</clr-control-helper>
             <clr-control-helper *dsDebug><app-ds-hint key="iot.bs.psk.identity"></app-ds-hint></clr-control-helper>
           </clr-input-container>
           <clr-input-container>
-            <label>BS PSK Key (hex)</label>
+            <label>{{ 'm2m.keyHex' | t }}</label>
             <input clrInput type="password" formControlName="bs_key" [readonly]="!isAdmin"
-                   autocomplete="new-password" placeholder="hex, e.g. 64 chars — leave blank to keep current" />
-            <clr-control-helper>Write-only. Blank on save keeps the stored key.</clr-control-helper>
+                   autocomplete="new-password" [placeholder]="'m2m.keyPh' | t" />
+            <clr-control-helper>{{ 'm2m.keyHelp' | t }}</clr-control-helper>
           </clr-input-container>
         </div>
 
         <button type="button" class="btn btn-outline" style="margin-top:12px;"
                 [disabled]="savingOverride || !isAdmin" (click)="saveBsOverride()">
-          {{ savingOverride ? 'Saving…' : 'Save custom BS PSK' }}
+          {{ (savingOverride ? 'common.saving' : 'm2m.saveCustom') | t }}
         </button>
-        <p *ngIf="overrideOn" class="hint" style="margin-top:8px;">
-          Saving tears down the current bootstrap DTLS session and the client
-          re-establishes a new one with these credentials automatically.
-        </p>
+        <p *ngIf="overrideOn" class="hint" style="margin-top:8px;" [innerHTML]="'m2m.overrideNote' | t"></p>
       </div>
     </div>
   </div>
