@@ -407,6 +407,13 @@ class CoAPAdapter {
             m_dmRspHandler = std::move(h);
         }
 
+        /// Server-side hook for every Acknowledgement and Reset, empty or
+        /// piggybacked, with its message id: the request it answers need not
+        /// be sent again. nullptr → no-op.
+        void ackHandler(std::function<void(std::uint16_t)> h) {
+            m_ackCb = std::move(h);
+        }
+
         /// Client-side hook for the 2.04 ACK to one of OUR confirmable Sends
         /// (POST /dp). Fired for every inbound Acknowledgement alongside the
         /// RegistrationClient FSM; the callback correlates by message-id
@@ -431,6 +438,7 @@ class CoAPAdapter {
         std::shared_ptr<lwm2m::RegistrationClient>    m_regClient;
         std::function<void(const CoAPMessage&)>       m_dmRspHandler;
         std::function<void(const CoAPMessage&)>       m_sendAckCb;
+        std::function<void(std::uint16_t)> m_ackCb;
 
         std::unordered_map<std::uint32_t, std::string> OptionNumber;
         std::unordered_map<std::uint32_t, std::string> ContentFormat;
