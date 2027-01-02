@@ -10,6 +10,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -83,6 +84,7 @@ class DeviceClient {
   void SendUpdate();
   void NotifyProgress(TimePoint now);
   bool Send(const std::string& datagram);
+  void SendRequest(std::string datagram);
   const char* Server() const;
   void SetState(const std::string& state);
   std::string NextToken();
@@ -107,6 +109,14 @@ class DeviceClient {
   std::string progress_;  // What was last notified.
   TimePoint next_progress_{};
   std::uint16_t message_id_{0};
+  // /bs or Register, sent again until answered (RFC 7252 section 4.2).
+  struct Request {
+    std::string datagram;
+    std::uint16_t id{0};
+    int resends{0};
+    std::optional<TimePoint> next;  // Unset until the first timer run.
+  };
+  std::optional<Request> request_;
   // The latest requests of this session, by message id, with their answers.
   std::deque<std::pair<std::uint16_t, std::string>> answered_;
 

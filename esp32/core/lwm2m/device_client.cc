@@ -22,6 +22,10 @@ namespace coap = ::lwm2m::coap;
 
 constexpr std::chrono::seconds kRetryDelay{10};
 constexpr std::chrono::seconds kBootstrapLimit{30};
+// Wait for the answer to /bs or Register, doubling with each resend: sent at
+// 0, 2, 6 and 14 s, and given up at 30 s.
+constexpr std::chrono::seconds kFirstWait{2};
+constexpr int kResends = 3;
 // Requests whose answers are kept, in case they are sent again.
 constexpr std::size_t kRemembered = 8;
 // 2024-01-01: a clock before this has not been set by SNTP yet.
@@ -155,6 +159,12 @@ bool DeviceClient::Send(const std::string& datagram) {
   return true;
 }
 
+// A request under the current message id, which Handle() and RunTimers() watch.
+void DeviceClient::SendRequest(std::string datagram) {
+  Send(datagram);
+  request_ = Request{std::move(datagram), message_id_, 0, std::nullopt};
+}
+
 std::string DeviceClient::NextToken() {
   ++message_id_;
   return std::string{static_cast<char>(message_id_ >> 8),
@@ -168,6 +178,7 @@ void DeviceClient::Fail(TimePoint now, const std::string& why) {
   // In this phase the device-management session was up.
   if (phase_ == Phase::kRegistration) Count("dm", "lost");
   channel_->Close();
+  request_.reset();
   registration_.reset();
   bootstrap_.reset();
   phase_ = Phase::kIdle;
@@ -217,11 +228,12 @@ void DeviceClient::StartBootstrap(TimePoint now) {
   phase_ = Phase::kBootstrap;
   deadline_ = now + kBootstrapLimit;
   const std::string token = NextToken();
-  Send(bootstrap_->build_bs_request(message_id_, token));
+  SendRequest(bootstrap_->build_bs_request(message_id_, token));
 }
 
 void DeviceClient::StartRegistration(TimePoint now) {
   answered_.clear();  // Another server counts its message ids its own way.
+  request_.reset();
   SetState("bootstrapped");
   bootstrap_.reset();
   const auto uri = ParseCoapsUri(dm_uri_);
@@ -250,7 +262,7 @@ void DeviceClient::StartRegistration(TimePoint now) {
   phase_ = Phase::kRegistration;
   next_ping_ = now + std::chrono::seconds(registration_->keepalive_seconds());
   const std::string token = NextToken();
-  Send(registration_->build_register_request(message_id_, token));
+  SendRequest(registration_->build_register_request(message_id_, token));
 }
 
 void DeviceClient::SendUpdate() {
@@ -275,6 +287,10 @@ void DeviceClient::Handle(const std::string& datagram) {
       Send(reset.str());
     }
     return;
+  }
+  if (type == coap::TYPE_ACK && request_ &&
+      message.coapheader.msgid == request_->id) {
+    request_.reset();
   }
 
   if (phase_ == Phase::kBootstrap && bootstrap_) {
@@ -304,6 +320,22 @@ void DeviceClient::Handle(const std::string& datagram) {
 }
 
 void DeviceClient::RunTimers(TimePoint now) {
+  if (request_ && !(phase_ == Phase::kBootstrap && bootstrapped_)) {
+    if (!request_->next) request_->next = now + kFirstWait;
+    if (now >= *request_->next) {
+      if (request_->resends < kResends) {
+        ++request_->resends;
+        request_->next = now + kFirstWait * (1 << request_->resends);
+        Send(request_->datagram);
+      } else if (phase_ == Phase::kRegistration) {
+        return Fail(now, "server stopped answering");
+      } else {
+        request_.reset();  // The bootstrap limit below ends it.
+      }
+    }
+    // Registration has nothing else to do until it is answered.
+    if (phase_ == Phase::kRegistration) return;
+  }
   if (phase_ == Phase::kBootstrap) {
     if (bootstrapped_) return StartRegistration(now);
     if (now >= deadline_) {
