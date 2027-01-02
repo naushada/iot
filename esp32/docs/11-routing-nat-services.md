@@ -102,7 +102,8 @@ address, or overlaps the uplink's /24 is refused: the access point stays down an
 the reason is logged.
 
 **UI access.** The LAN page sets `http.access` (03) as Web UI access, and asks
-for confirmation before a save limits the UI to the access point's clients.
+for confirmation before a save shuts either side out: the access point's clients
+or the uplink.
 
 **Radio.** `wifi.country` (admin, default `01`, world safe mode) is passed to
 the driver, which applies that country's limits; channels 1 to 13 are offered

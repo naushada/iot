@@ -481,7 +481,10 @@ export const en = {
   'lan.offNote': 'Saving with Enabled unticked turns router mode off: this network disappears. On a build with no Wi-Fi built in, the setup network iot-<mac> at 192.168.4.1 takes its place, with your password, or the generated one if you have set none. The name, password and address here are kept for when you enable it again.',
   'lan.radioNote': 'One radio serves this network and the uplink: less power also weakens the link to your router. While the device is joined to a network, the access point uses that network\'s channel.',
   'lan.lockout1': 'With Web UI access set to Access point only, this page will answer the access point\'s clients and nobody else. If you are connected through your router, it stops responding as soon as you save.',
-  'lan.lockoutKeep': 'To keep using it from your network, cancel and choose Both sides.',
+  'lan.lockoutKeep': 'To keep using it from your network, cancel and choose Both (access point and WAN).',
+  'lan.lockoutWan': 'With Web UI access set to WAN only, this page will stop answering the access point\'s clients while the device has an uplink. If you are connected to the access point, it stops responding as soon as you save.',
+  'lan.lockoutWanKeep': 'To keep using it from the access point, cancel and choose Both (access point and WAN).',
+  'lan.lockoutWanTitle': 'Close this page to the access point?',
   'lan.reset1': 'The name goes back to iot-<mac> and your password is removed, so the device\'s generated password applies again. It is shown only on the USB serial console when the device starts. The setup network uses it too.',
   'lan.reset2': 'Everyone on the access point, including you if you are on it, is disconnected. Router mode and the address do not change.',
 
@@ -529,12 +532,13 @@ export const en = {
 
   // LAN
   'lan.apOnly': 'Access point only',
+  'lan.wanOnly': 'WAN only',
 
   // LAN
-  'lan.bothSides': 'Both sides',
+  'lan.bothSides': 'Both (access point and WAN)',
 
   // LAN
-  'lan.webAccessHelp': 'Who reaches this page while the access point is enabled',
+  'lan.webAccessHelp': 'Who reaches this page while the access point is enabled. WAN only still answers the access point while there is no uplink.',
 
   // LAN
   'lan.resetDefaults': 'Reset to defaults',

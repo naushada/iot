@@ -84,7 +84,7 @@ constexpr std::chrono::minutes kConfirmLimit{10};
 struct Device {
   // Set by the core task from http.access, read by the web task. Closed to
   // the WAN side until the core has looked.
-  std::atomic<bool> ui_lan_only{true};
+  std::atomic<iot::UiReach> ui_reach{iot::UiReach::kAccessPoint};
   // Read once, before the tasks start.
   iot::HttpSettings http;
   std::vector<std::string> certificate_names;  // Set before the tasks.
@@ -155,10 +155,11 @@ void SeedSerial(iot::ConfigService* config) {
 }
 
 // Where mDNS answers: the interfaces from which the UI can be reached.
-std::vector<iot::posix_port::Interface> MdnsInterfaces(bool lan_only) {
+std::vector<iot::posix_port::Interface> MdnsInterfaces(iot::UiReach reach) {
   std::vector<iot::posix_port::Interface> out;
   for (const char* key : {"WIFI_AP_DEF", "WIFI_STA_DEF"}) {
-    if (lan_only && std::string(key) != "WIFI_AP_DEF") continue;
+    const bool access_point = std::string(key) == "WIFI_AP_DEF";
+    if (!iot::UiAllows(reach, access_point)) continue;
     esp_netif_t* netif = esp_netif_get_handle_from_ifkey(key);
     esp_netif_ip_info_t ip = {};
     if (netif != nullptr && esp_netif_is_netif_up(netif) &&
@@ -433,8 +434,9 @@ void RunCore(Device* device) {
     iot::esp32_port::ApplyRouter(
         device->config.Value("services.net.router.enable") == true,
         access_point, device->firewall.Forwards());
-    device->ui_lan_only =
-        iot::UiLanOnly(text("http.access"), iot::esp32_port::RouterRunning());
+    device->ui_reach = iot::UiReachFor(text("http.access"),
+                                       iot::esp32_port::RouterRunning(),
+                                       iot::esp32_port::ReadWifi().connected);
     {
       auto label = iot::mdns::HostLabel(text("iot.hostname"),
                                         text("iot.serial"), MacSuffix());
@@ -508,11 +510,14 @@ void RunWeb(Device* device) {
     return low;
   });
   server.SetPeerFilter([device](std::uint32_t peer) {
-    if (!device->ui_lan_only) return true;
+    const iot::UiReach reach = device->ui_reach;
+    if (reach == iot::UiReach::kEveryone) return true;
     esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
     esp_netif_ip_info_t lan = {};
-    return ap != nullptr && esp_netif_get_ip_info(ap, &lan) == ESP_OK &&
-           iot::SameNetwork(peer, lan.ip.addr, lan.netmask.addr);
+    const bool on_access_point =
+        ap != nullptr && esp_netif_get_ip_info(ap, &lan) == ESP_OK &&
+        iot::SameNetwork(peer, lan.ip.addr, lan.netmask.addr);
+    return iot::UiAllows(reach, on_access_point);
   });
 #if CONFIG_IDF_TARGET_ESP32S3
   static iot::posix_port::TlsServer tls;  // Outlives every session.
@@ -558,7 +563,7 @@ void RunWeb(Device* device) {
       if (device->http.secure) {
         identity.services.push_back({"_https._tcp", device->http.https_port});
       }
-      names.Update(MdnsInterfaces(device->ui_lan_only), identity, now);
+      names.Update(MdnsInterfaces(device->ui_reach), identity, now);
     }
     names.Poll(now);
     while (const auto line = device->to_web.Pop(std::chrono::milliseconds(0))) {

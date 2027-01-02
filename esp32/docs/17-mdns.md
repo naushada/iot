@@ -81,6 +81,7 @@ A plain DNS query gets lifetimes of at most 10 s. A goodbye has a lifetime of 0.
 
 `http.access` (03) applies. With `lan` and router mode on, only the access
 point's clients are answered; from the home network the name does not resolve.
+With `wan` it is the other way round, while there is an uplink.
 
 UDP 5353 cannot be dropped by a firewall rule.
 

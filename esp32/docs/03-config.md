@@ -139,6 +139,7 @@ without a restart.
 | Value | Router mode on | Router mode off |
 |---|---|---|
 | `lan` (default) | the access point's clients only | every address |
+| `wan` | every address but the access point's clients; everyone while there is no uplink | every address |
 | `all` | every address | every address |
 
 With `lan`, join the access point and open `http://10.20.0.1/` (`wifi.ap.ip`).
