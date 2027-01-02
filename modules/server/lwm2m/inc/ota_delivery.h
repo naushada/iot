@@ -11,6 +11,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -111,6 +112,25 @@ class Delivery {
         continue;
       }
       ++it;
+    }
+    return out;
+  }
+
+  /// @brief Lists the devices this is exchanging requests with, or is about
+  /// to: other requests to them wait. A device that stopped answering is not
+  /// listed.
+  /// @param jobs As for Due().
+  /// @return Their endpoints.
+  std::set<std::string> Claims(const std::vector<Job>& jobs) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    std::set<std::string> out;
+    for (const auto& job : jobs) out.insert(job.endpoint);
+    for (const auto& [endpoint, state] : states_) {
+      if (state.given_up) {
+        out.erase(endpoint);
+      } else if (state.in_flight) {
+        out.insert(endpoint);
+      }
     }
     return out;
   }

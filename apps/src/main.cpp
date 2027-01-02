@@ -1060,6 +1060,11 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                     }
                 }
             }
+            // One request at a time for each device: the update command goes
+            // between the others, not on top of them.
+            outbox->Hold(otaDelivery->Claims(jobs));
+            const auto busy = outbox->Busy();
+            for (const auto& endpoint : busy) devices.erase(endpoint);
             for (const auto& req : otaDelivery->Due(jobs, devices, now)) {
                 const bool observe = req.step == ota::Step::kObserve;
                 const std::string token{
