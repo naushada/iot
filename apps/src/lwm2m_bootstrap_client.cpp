@@ -98,6 +98,13 @@ std::string Client::handle_bs_traffic(const CoAPAdapter::CoAPMessage& msg,
         return {};
     }
 
+    // A write or Finish before the reply to POST /bs means the reply was lost,
+    // not the request: the server is bootstrapping us.
+    if (m_state == ClientState::AwaitingBSAck && cls == 0) {
+        m_state = ClientState::WaitForBSWrites;
+        m_staging.clear();
+    }
+
     auto ack_2_04 = [&]() { return build_ack(msg, RSP_204_CHANGED); };
     auto ack_2_02 = [&]() { return build_ack(msg, RSP_202_DELETED); };
     auto err_4_00 = [&]() { return build_ack(msg, RSP_400_BAD_REQ); };

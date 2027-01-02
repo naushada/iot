@@ -101,16 +101,30 @@ class FakeCloud final : public iot::SecureChannel {
     if (!parser.parseRequest(datagram, message)) return false;
     const std::string uri = coap::join_uri(message, parser);
     if (uri == "/bs" && message.coapheader.type == coap::TYPE_CON) {
+      ++bs_requests;
       for (const auto& frame : bootstrap.handle(message, parser).frames) {
-        inbox.push_back(frame);
+        Answer(frame);
       }
     } else if (uri.rfind("/rd", 0) == 0) {
       const auto out = server.handle(message, parser, "10.0.0.2", 40000);
-      if (!out.response.empty()) inbox.push_back(out.response);
+      if (lose_register > 0) {
+        --lose_register;
+      } else if (!out.response.empty()) {
+        Answer(out.response);
+      }
     } else {
       from_device.push_back(datagram);
     }
     return true;
+  }
+
+  // Queues a reply, unless it is one of those to be lost on the way.
+  void Answer(const std::string& datagram) {
+    if (lose > 0) {
+      --lose;
+      return;
+    }
+    inbox.push_back(datagram);
   }
 
   std::optional<std::string> Receive(milliseconds /*timeout*/) override {
@@ -130,6 +144,9 @@ class FakeCloud final : public iot::SecureChannel {
   std::vector<std::string> sessions;
   std::vector<std::string> from_device;
   bool open{false};
+  int lose{0};  // Replies still to drop.
+  int bs_requests{0};
+  int lose_register{0};
 };
 
 lwm2m::bootstrap::AccountProvisioning Account(const std::string& serial) {
@@ -187,6 +204,43 @@ TEST(DeviceClient, BootstrapsRegistersAndAnswersARead) {
   ASSERT_TRUE(cloud.parser.parseRequest(cloud.from_device.back(), reply));
   EXPECT_EQ(reply.coapheader.code, coap::RSP_205_CONTENT);
   EXPECT_EQ(reply.payload, "9.9.9");
+}
+
+// Runs the client for `seconds`, one turn for each 100 ms.
+void PollFor(iot::DeviceClient* client,
+             std::chrono::steady_clock::time_point* now, int seconds) {
+  for (int i = 0; i < seconds * 10; ++i) {
+    *now += milliseconds(100);
+    client->Poll(*now, kNoWait);
+  }
+}
+
+TEST(DeviceClient, SendsBootstrapRequestAgainWhenTheAnswerIsLost) {
+  FakeCloud cloud;
+  cloud.bootstrap.add_account(Account(kSerial));
+  cloud.lose = 5;  // The reply, the writes and Finish.
+  iot::DeviceClient client({kSerial, "coaps://bs:5684", "k", "", "1.0.0", ""},
+                           &cloud, {});
+  auto now = std::chrono::steady_clock::now();
+  PollFor(&client, &now, 1);
+  EXPECT_EQ(cloud.bs_requests, 1);
+  PollFor(&client, &now, 3);
+  EXPECT_EQ(cloud.bs_requests, 2);
+  EXPECT_EQ(client.state(), "registered");
+}
+
+TEST(DeviceClient, SendsRegisterAgainWhenTheAnswerIsLost) {
+  FakeCloud cloud;
+  cloud.bootstrap.add_account(Account(kSerial));
+  iot::DeviceClient client({kSerial, "coaps://bs:5684", "k", "", "1.0.0", ""},
+                           &cloud, {});
+  cloud.lose_register = 1;
+  auto now = std::chrono::steady_clock::now();
+  PollFor(&client, &now, 1);
+  EXPECT_NE(client.state(), "registered");
+  PollFor(&client, &now, 3);
+  EXPECT_EQ(client.state(), "registered");
+  EXPECT_EQ(cloud.sessions.size(), 2U);  // No new handshake was needed.
 }
 
 constexpr char kToken[] = "0123456789abcdef";
