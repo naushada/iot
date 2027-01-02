@@ -66,6 +66,25 @@ class Outbox {
     queue.requests.insert(at, Request{std::move(frame), key});
   }
 
+  /// @brief Holds back the next request of these devices, so that another
+  /// exchange with them has the link to itself. What is in flight goes on.
+  /// @param endpoints The devices; replaces those given before.
+  void Hold(std::set<std::string> endpoints) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    held_ = std::move(endpoints);
+  }
+
+  /// @brief Lists the devices with a request awaiting its acknowledgement.
+  /// @return Their endpoints.
+  std::set<std::string> Busy() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    std::set<std::string> out;
+    for (const auto& [endpoint, queue] : queues_) {
+      if (queue.in_flight) out.insert(endpoint);
+    }
+    return out;
+  }
+
   /// @brief Decides what to send now.
   /// @param now Current time, against which resends are spaced.
   /// @return At most one datagram for each device.
@@ -83,7 +102,7 @@ class Outbox {
           Send(&queue, now, &out);
         }
       }
-      if (!queue.in_flight) Start(&queue, now, &out);
+      if (!queue.in_flight && !held_.count(it->first)) Start(&queue, now, &out);
       // Nothing left: a bootstrap peer's address is not used again.
       it = queue.requests.empty() ? queues_.erase(it) : std::next(it);
     }
@@ -104,7 +123,7 @@ class Outbox {
       }
       queue.requests.pop_front();
       queue.in_flight = false;
-      Start(&queue, now, &out);
+      if (!held_.count(endpoint)) Start(&queue, now, &out);
       break;
     }
     return out;
@@ -154,6 +173,7 @@ class Outbox {
 
   std::mutex mutex_;
   std::map<std::string, Queue> queues_;  // By endpoint.
+  std::set<std::string> held_;
 };
 
 }  // namespace server::lwm2m::outbox

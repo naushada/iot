@@ -92,6 +92,14 @@ TEST_F(OtaDeliveryTest, WaitsToHearFromTheDeviceAfterTheLastResend) {
   EXPECT_EQ(again[0].msgid, first[0].msgid);
 }
 
+TEST_F(OtaDeliveryTest, ClaimsADeviceUntilItStopsAnswering) {
+  EXPECT_EQ(delivery.Claims(kJobs).count("aa"), 1U);  // About to be sent.
+  Due(0);
+  EXPECT_EQ(delivery.Claims(kJobs).count("aa"), 1U);
+  Exhaust(0);
+  EXPECT_TRUE(delivery.Claims(kJobs).empty());
+}
+
 TEST_F(OtaDeliveryTest, SendsNothingWhileTheDeviceIsNotRegistered) {
   EXPECT_TRUE(Due(0, kJobs, "").empty());
   EXPECT_EQ(Due(100).size(), 1U);

@@ -38,6 +38,23 @@ TEST(OutboxTest, SendsOneAtATimeAndTheNextOnAcknowledgement) {
   EXPECT_TRUE(box.Due(At(100)).empty());
 }
 
+TEST(OutboxTest, HoldsBackTheNextRequestButNotTheOneInFlight) {
+  Outbox box;
+  box.Push("aa", {}, Frame(1, "one"), "a");
+  box.Push("aa", {}, Frame(2, "two"), "b");
+  ASSERT_EQ(box.Due(At(0)).size(), 1U);
+  box.Hold({"aa"});
+  EXPECT_EQ(box.Busy().count("aa"), 1U);
+  EXPECT_EQ(box.Due(At(2)).size(), 1U);  // Resent.
+  EXPECT_TRUE(box.Acknowledged(1, At(3)).empty());
+  EXPECT_TRUE(box.Busy().empty());
+  EXPECT_TRUE(box.Due(At(4)).empty());
+  box.Hold({});
+  const auto sent = box.Due(At(5));
+  ASSERT_EQ(sent.size(), 1U);
+  EXPECT_EQ(sent[0].frame, Frame(2, "two"));
+}
+
 TEST(OutboxTest, ResendsWithBackoffThenDropsAndMovesOn) {
   Outbox box;
   box.Push("aa", {}, Frame(1, "one"), "a");

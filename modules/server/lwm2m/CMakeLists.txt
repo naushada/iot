@@ -96,6 +96,14 @@ if(BUILD_SERVER_LWM2M_TESTS)
         GTest::gtest_main GTest::gtest pthread)
     add_test(NAME ota-delivery-tests COMMAND ota-delivery-tests)
 
+    # Expiry of undelivered update commands — header-only.
+    add_executable(ota-expiry-tests test/ota_expiry_test.cc)
+    target_include_directories(ota-expiry-tests
+        PRIVATE ${LWM2M_SERVER_DIR}/inc ${JSON_INCLUDE_DIR})
+    target_link_libraries(ota-expiry-tests
+        GTest::gtest_main GTest::gtest pthread)
+    add_test(NAME ota-expiry-tests COMMAND ota-expiry-tests)
+
     # Resending the DM server's requests — header-only.
     add_executable(outbox-tests test/outbox_test.cc)
     target_include_directories(outbox-tests

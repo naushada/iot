@@ -21,6 +21,7 @@
 #include "cloud_credentials.hpp"
 #include "device_dnat.hpp"
 #include "tenant_subnet.hpp"
+#include "ota_expiry.h"
 
 #include "data_store/client.hpp"
 #include "data_store/value.hpp"
@@ -292,6 +293,28 @@ void reconcile_routing(data_store::Client& ds, const std::string& tun_dev) {
     rebuild_device_dnat(ds, tun_dev);
     rebuild_tenant_ccd(ds, ds_str(ds, "cloud.vpn.ccd.dir", ""),
                        ds_str(ds, "cloud.vpn.subnet", "10.9.0.0/16"));
+}
+
+// Drops update jobs that have waited too long to be delivered (ota_expiry.h).
+void expire_updates(data_store::Client& ds) {
+    namespace expiry = ::server::lwm2m::ota_expiry;
+    const auto pending = nlohmann::json::parse(
+        ds_str(ds, "cloud.update.pending", "[]"), nullptr, false);
+    const auto swept =
+        expiry::Expire(pending, std::chrono::system_clock::now());
+    if (!swept.changed) return;
+    ds.set("cloud.update.pending", data_store::Value{swept.pending.dump()});
+    if (swept.expired.empty()) return;
+    auto status = nlohmann::json::parse(
+        ds_str(ds, "cloud.update.status", "[]"), nullptr, false);
+    expiry::MarkExpired(status, swept.expired);
+    if (status.is_array())
+        ds.set("cloud.update.status", data_store::Value{status.dump()});
+    for (const auto& endpoint : swept.expired) {
+        ACE_DEBUG((LM_INFO,
+            ACE_TEXT("%D cloudd:thread:%t %M %N:%l OTA job expired: %C\n"),
+            endpoint.c_str()));
+    }
 }
 
 // Merge lwm2m-dm's registration status into the EndpointRegistry. lwm2m-dm
@@ -1470,7 +1493,11 @@ int main(int argc, char** argv) {
                                 std::string serial = s.get<std::string>();
                                 if (!ep_known(serial)) continue;
                                 pending.push_back({{"endpoint", serial}, {"cid", cid},
-                                    {"url", fullUrl}, {"sha256", sha}, {"version", ver}});
+                                    {"url", fullUrl}, {"sha256", sha}, {"version", ver},
+                                    {"queued_at", std::chrono::duration_cast<
+                                        std::chrono::seconds>(std::chrono::
+                                        system_clock::now().time_since_epoch())
+                                        .count()}});
                                 // Snapshot the endpoint's current installed
                                 // version: reconcile_registrations marks this job
                                 // done (→100%) once /3/0/3 moves off this baseline,
@@ -1603,6 +1630,7 @@ int main(int argc, char** argv) {
                 // Safety-net DNAT rebuild — also picks up a live
                 // cloud.proxy.device.ui.port change.
                 reconcile_routing(ds, tun_dev);
+                expire_updates(ds);
                 ds.set("cloud.vpn.port.next",
                        data_store::Value{static_cast<std::uint32_t>(proxy_port_start)});
                 g_log.apply_level(ds);

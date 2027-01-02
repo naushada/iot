@@ -339,6 +339,7 @@ export class SoftwareUpdateComponent implements OnInit, OnDestroy {
     if (r === 9) return 'install error';
     if (r === 10) return 'skipped';
     if (r === 11) return 'cancelled';
+    if (r === 12) return 'expired';
     return 'error ' + r;
   }
   kb(bytes?: number): number { return Math.round((bytes || 0) / 1024); }
