@@ -1067,6 +1067,36 @@ bool CoAPAdapter::handleEmptyMessage(const CoAPMessage& m, std::vector<std::stri
     return true;
 }
 
+bool CoAPAdapter::dispatchDm(const CoAPMessage& message, std::string& response) {
+    constexpr std::chrono::seconds kExchangeLifetime{247};  // RFC 7252 4.8.2.
+    constexpr std::size_t kRemembered = 32;
+
+    // Message ids start again with the server, so the whole request has to
+    // match, not the id alone.
+    std::string request = std::to_string(message.coapheader.msgid) + ':' +
+                          std::to_string(message.coapheader.code) + ':';
+    request.append(message.tokens.begin(), message.tokens.end());
+    for (const auto& option : message.uripath) {
+        request += '|' + std::to_string(option.optiondelta) + '=' +
+                   option.optionvalue;
+    }
+    request += '|' + message.payload;
+
+    const auto now = std::chrono::steady_clock::now();
+    for (const auto& seen : m_answered) {
+        if (seen.request == request && now - seen.at < kExchangeLifetime) {
+            response = seen.response;
+            return true;
+        }
+    }
+    auto outcome = m_dmClient->handle(message, *this);
+    if (outcome.kind == ::lwm2m::DmOutcome::None) return false;
+    response = std::move(outcome.response);
+    m_answered.push_back({std::move(request), response, now});
+    if (m_answered.size() > kRemembered) m_answered.pop_front();
+    return true;
+}
+
 std::int32_t CoAPAdapter::processRequest(bool isAmIClient, const std::string& in, std::vector<std::string>& out) {
     cumulativeOptionNumber = 0;
     CoAPMessage coapmessage;
@@ -1167,9 +1197,9 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, const std::string& in
 
     // L5 hot path: client-side DM dispatcher (no DTLS variant).
     if (isAmIClient && m_dmClient && !bootstrapping) {
-        auto dmOut = m_dmClient->handle(coapmessage, *this);
-        if (dmOut.kind != ::lwm2m::DmOutcome::None) {
-            if (!dmOut.response.empty()) out.push_back(std::move(dmOut.response));
+        std::string response;
+        if (dispatchDm(coapmessage, response)) {
+            if (!response.empty()) out.push_back(std::move(response));
             return static_cast<std::int32_t>(out.size());
         }
     }
@@ -1430,9 +1460,9 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, session_t* session, s
     // from the registered LwM2M Server. Returns kind==None when the URI
     // isn't a numeric DM path.
     if (isAmIClient && m_dmClient && !bootstrapping) {
-        auto dmOut = m_dmClient->handle(coapmessage, *this);
-        if (dmOut.kind != ::lwm2m::DmOutcome::None) {
-            if (!dmOut.response.empty()) out.push_back(std::move(dmOut.response));
+        std::string response;
+        if (dispatchDm(coapmessage, response)) {
+            if (!response.empty()) out.push_back(std::move(response));
             return static_cast<std::int32_t>(out.size());
         }
     }
