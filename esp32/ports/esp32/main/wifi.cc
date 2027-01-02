@@ -76,6 +76,13 @@ std::atomic<bool> g_joining{false};
 std::atomic<std::chrono::steady_clock::time_point> g_join_began{};
 constexpr std::chrono::seconds kJoinLimit{20};
 
+// With a station and nothing to join, the driver warns about every 100 ms that
+// it has no AP to connect to, whether or not it is asked to connect. Its
+// warnings are off for that long; errors still show.
+void HushDriver(bool nothing_to_join) {
+  esp_log_level_set("wifi", nothing_to_join ? ESP_LOG_ERROR : ESP_LOG_INFO);
+}
+
 void Connect() {
   if (esp_wifi_connect() != ESP_OK) return;
   g_join_began = std::chrono::steady_clock::now();
@@ -97,7 +104,8 @@ void UseNetwork(const StationNetwork& network) {
 
 void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* data) {
   if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-    if (!g_joining) Connect();
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_joining && !g_networks.empty()) Connect();
   } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
     g_joining = false;
     {
@@ -114,6 +122,8 @@ void OnEvent(void* /*arg*/, esp_event_base_t base, int32_t id, void* data) {
     StatAdd("wifi.disconnects");
     StatSet("wifi.last_reason_code", reason);
     StatNote("wifi.last_reason", ReasonText(reason));
+    const std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_networks.empty()) return;  // The last saved network was removed.
     ESP_LOGW(kTag, "disconnected (%s, code %d); retrying", ReasonText(reason),
              reason);
     Connect();
@@ -271,6 +281,7 @@ void StartWifi(const std::string& ssid, const std::string& password) {
              "no Wi-Fi built in: access point \"%s\", password \"%s\","
              " UI at http://%s/",
              name.c_str(), key.c_str(), kSetupIp);
+    HushDriver(true);  // Until a saved network is given.
   }
   // The clock matters for logs and registration times; DTLS-PSK needs none.
   esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
@@ -307,11 +318,13 @@ void SetStationNetworks(const std::vector<StationNetwork>& networks) {
   if (list.empty()) {
     if (g_networks.empty()) return;
     g_networks.clear();  // The last saved network was removed.
+    HushDriver(true);
     esp_wifi_disconnect();
     UseNetwork({});
     return;
   }
   g_networks = list;
+  HushDriver(false);
   g_index = 0;
   g_failures = 0;
   // Staying put while connected to a network that is still listed.
