@@ -555,6 +555,11 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
     auto verSeq     = std::make_shared<std::uint32_t>(0);
     auto lastVerSeq = std::make_shared<std::uint32_t>(0);
     auto outbox     = std::make_shared<::server::lwm2m::outbox::Outbox>();
+    // Bootstrap writes, by socket: the DTLS session belongs to the one the
+    // device asked on.
+    auto bsBoxes = std::make_shared<std::vector<std::pair<
+        ServiceContext_t*,
+        std::shared_ptr<::server::lwm2m::outbox::Outbox>>>>();
 
     if (lwm2mInstance == "dm") {
         auto* dsClient = ds.client();
@@ -745,11 +750,29 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
 
         for (auto& [type, ctx] : services) {
             (void)type;
+            auto bsBox = std::make_shared<::server::lwm2m::outbox::Outbox>();
+            bsBoxes->emplace_back(ctx.get(), bsBox);
+            ctx->coapAdapter()->bsSender(
+                [bsBox, sender = ctx.get()](const std::string& host,
+                                            std::uint16_t port,
+                                            std::vector<std::string> frames) {
+                    const std::string peer = host + ":" + std::to_string(port);
+                    int part = 0;
+                    for (auto& f : frames)
+                        bsBox->Push(peer, {host, port}, std::move(f),
+                                    "bs/" + std::to_string(part++));
+                    for (const auto& d :
+                         bsBox->Due(std::chrono::steady_clock::now()))
+                        sender->send_async(d.frame, d.peer.host, d.peer.port);
+                });
             // Acknowledged: send the device its next request at once.
             ctx->coapAdapter()->ackHandler(
-                [outbox, sender = ctx.get()](std::uint16_t mid) {
-                    for (const auto& d : outbox->Acknowledged(mid, std::chrono::steady_clock::now()))
-                        sender->send_async(d.frame, d.peer.host, d.peer.port);
+                [outbox, bsBox, sender = ctx.get()](std::uint16_t mid) {
+                    const auto now = std::chrono::steady_clock::now();
+                    for (auto* box : {outbox.get(), bsBox.get()})
+                        for (const auto& d : box->Acknowledged(mid, now))
+                            sender->send_async(d.frame, d.peer.host,
+                                               d.peer.port);
                 });
             ctx->coapAdapter()->dmResponseHandler(
                 [epVersions, epLanIps, epGpsLat, epGpsLon, epVeh, epUpdState,
@@ -894,7 +917,7 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                                        epUpdState, epUpdResult, epUpdReason,
                                        relayCmd, otaDelivery, epUpdProgress,
                                        obsSeqToEp, epObsSeq, outbox,
-                                       lastVerSeq]() {
+                                       lastVerSeq, bsBoxes]() {
         // Local constexpr inside the lambda body — gcc 11 wouldn't let
         // us reference an outer-scope constexpr without an explicit
         // capture even though it's a constant expression.
@@ -1091,6 +1114,10 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
             present.insert(reg_kv.second.endpoint);
         outbox->Keep(present);
         flush();
+        // A bootstrapping device is not registered yet, so not in `present`.
+        for (const auto& [sender, box] : *bsBoxes)
+            for (const auto& d : box->Due(now))
+                sender->send_async(d.frame, d.peer.host, d.peer.port);
 
         if (now - *last_poll < kPollInterval) return;
         *last_poll = now;

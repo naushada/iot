@@ -72,19 +72,20 @@ class Outbox {
   std::vector<Datagram> Due(Time now) {
     const std::lock_guard<std::mutex> lock(mutex_);
     std::vector<Datagram> out;
-    for (auto& [endpoint, queue] : queues_) {
-      if (queue.in_flight) {
-        if (now < queue.next) continue;
+    for (auto it = queues_.begin(); it != queues_.end();) {
+      Queue& queue = it->second;
+      if (queue.in_flight && now >= queue.next) {
         if (queue.resends >= kMaxResends) {
           queue.requests.pop_front();
           queue.in_flight = false;
         } else {
           ++queue.resends;
           Send(&queue, now, &out);
-          continue;
         }
       }
-      Start(&queue, now, &out);
+      if (!queue.in_flight) Start(&queue, now, &out);
+      // Nothing left: a bootstrap peer's address is not used again.
+      it = queue.requests.empty() ? queues_.erase(it) : std::next(it);
     }
     return out;
   }

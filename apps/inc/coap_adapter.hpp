@@ -407,6 +407,14 @@ class CoAPAdapter {
             m_dmRspHandler = std::move(h);
         }
 
+        /// Takes the Bootstrap writes and Finish that follow the reply to
+        /// /bs, to send them to `host`:`port` one at a time, resending each
+        /// until acknowledged. nullptr → they all go out with the reply.
+        using BsSender = std::function<void(const std::string& host,
+                                            std::uint16_t port,
+                                            std::vector<std::string> frames)>;
+        void bsSender(BsSender s) { m_bsSender = std::move(s); }
+
         /// Server-side hook for every Acknowledgement and Reset, empty or
         /// piggybacked, with its message id: the request it answers need not
         /// be sent again. nullptr → no-op.
@@ -439,6 +447,7 @@ class CoAPAdapter {
         std::function<void(const CoAPMessage&)>       m_dmRspHandler;
         std::function<void(const CoAPMessage&)>       m_sendAckCb;
         std::function<void(std::uint16_t)> m_ackCb;
+        BsSender m_bsSender;
 
         std::unordered_map<std::uint32_t, std::string> OptionNumber;
         std::unordered_map<std::uint32_t, std::string> ContentFormat;

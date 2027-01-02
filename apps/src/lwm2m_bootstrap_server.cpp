@@ -69,7 +69,7 @@ std::string build_put(std::uint16_t oid, std::uint16_t iid,
                       const std::string& tlvBody) {
     std::ostringstream ss;
     emit_header(ss, next_message_id(), std::string{},
-                METHOD_PUT, TYPE_NON);
+                METHOD_PUT, TYPE_CON);
     std::uint16_t prev = 0;
     emit_option(ss, OPT_URI_PATH, std::to_string(oid), prev);
     emit_option(ss, OPT_URI_PATH, std::to_string(iid), prev);
@@ -85,7 +85,7 @@ std::string build_put(std::uint16_t oid, std::uint16_t iid,
 std::string build_bs_finish() {
     std::ostringstream ss;
     emit_header(ss, next_message_id(), std::string{},
-                METHOD_POST, TYPE_NON);
+                METHOD_POST, TYPE_CON);
     std::uint16_t prev = 0;
     emit_option(ss, OPT_URI_PATH, "bs", prev);
     return ss.str();
