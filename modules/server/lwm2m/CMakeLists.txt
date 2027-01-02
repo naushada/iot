@@ -96,6 +96,13 @@ if(BUILD_SERVER_LWM2M_TESTS)
         GTest::gtest_main GTest::gtest pthread)
     add_test(NAME ota-delivery-tests COMMAND ota-delivery-tests)
 
+    # Resending the DM server's requests — header-only.
+    add_executable(outbox-tests test/outbox_test.cc)
+    target_include_directories(outbox-tests
+        PRIVATE ${LWM2M_SERVER_DIR}/inc)
+    target_link_libraries(outbox-tests GTest::gtest_main GTest::gtest pthread)
+    add_test(NAME outbox-tests COMMAND outbox-tests)
+
     # Per-device VPN switch (esp32/docs/08) — header-only helper.
     add_executable(vpn-gate-tests test/vpn_gate_test.cpp)
     target_include_directories(vpn-gate-tests

@@ -1073,6 +1073,11 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, const std::string& in
     std::string rsp;
     auto ret = parseRequest(in, coapmessage);
 
+    // Acknowledgement (2) or Reset (3) of one of our requests.
+    if (!isAmIClient && m_ackCb && coapmessage.coapheader.type >= 2) {
+        m_ackCb(coapmessage.coapheader.msgid);
+    }
+
     // Server-side response sink. A DM server originates GET/Reads (the cert-
     // status poll /2048/0/4); the device's reply carries a response-class
     // code (class >= 2: 2.xx/4.xx/5.xx) while requests are class 0
@@ -1323,6 +1328,11 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, session_t* session, s
     ACE_DEBUG((LM_DEBUG,
                ACE_TEXT("%D lwm2m:thread:%t %M %N:%l processRequest with session cf.length: %d\n"),
                static_cast<int>(cf.length())));
+
+    // Acknowledgement (2) or Reset (3) of one of our requests.
+    if (!isAmIClient && m_ackCb && coapmessage.coapheader.type >= 2) {
+        m_ackCb(coapmessage.coapheader.msgid);
+    }
 
     // Server-side response sink (DTLS path). Same as the no-session overload:
     // a response-class code (>= class 2) is the device's reply to one of our
