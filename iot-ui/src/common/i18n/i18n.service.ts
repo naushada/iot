@@ -9,7 +9,7 @@ const STORAGE_KEY = 'iot.lang';
 const SIZE_KEY = 'iot.textSize';
 
 /** Text sizes in percent, offered in every language. */
-export const TEXT_SIZES = [100, 115, 130, 150];
+export const TEXT_SIZES = [80, 90, 100, 115, 130, 150];
 
 const byCode = (code: string | null | undefined) =>
   LANGUAGES.find(l => l.code === code);

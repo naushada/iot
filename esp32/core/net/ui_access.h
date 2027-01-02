@@ -8,21 +8,41 @@
 
 namespace iot {
 
-/// @brief Says whether the UI is limited to the access point's clients. Only
-/// router mode has a WAN side; without it the station may be the only way in.
-/// @param access The http.access value; anything but "all" means "lan".
+/// @brief Whose connections the web UI takes.
+enum class UiReach { kEveryone, kAccessPoint, kWan };
+
+/// @brief Works out who may reach the UI. Only router mode has two sides;
+/// without it the station may be the only way in.
+/// @param access The http.access value: "lan", "wan" or "all"; anything else
+/// means "lan".
 /// @param router_on True while the router runs.
-/// @return True to serve the access point's clients only.
-inline bool UiLanOnly(const std::string& access, bool router_on) {
-  return router_on && access != "all";
+/// @param uplink_up True while the station has an address.
+/// @return The side to serve. With no uplink "wan" serves everyone, so that a
+/// wrong uplink setting cannot shut the owner out.
+inline UiReach UiReachFor(const std::string& access, bool router_on,
+                          bool uplink_up) {
+  if (!router_on || access == "all") return UiReach::kEveryone;
+  if (access == "wan") {
+    return uplink_up ? UiReach::kWan : UiReach::kEveryone;
+  }
+  return UiReach::kAccessPoint;
+}
+
+/// @brief Says whether a client may reach the UI.
+/// @param reach The side served.
+/// @param on_access_point True for a client of the access point.
+/// @return True to serve it.
+inline bool UiAllows(UiReach reach, bool on_access_point) {
+  if (reach == UiReach::kEveryone) return true;
+  return on_access_point == (reach == UiReach::kAccessPoint);
 }
 
 /// @brief Checks a value before it is saved as http.access.
 /// @param access The new value.
-/// @return An error text, or empty for "lan" or "all".
+/// @return An error text, or empty for "lan", "wan" or "all".
 inline std::string UiAccessError(const std::string& access) {
-  if (access == "lan" || access == "all") return {};
-  return "http.access must be \"lan\" or \"all\"";
+  if (access == "lan" || access == "wan" || access == "all") return {};
+  return "http.access must be \"lan\", \"wan\" or \"all\"";
 }
 
 /// @brief Tests whether two IPv4 addresses share a network. The three

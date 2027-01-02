@@ -85,6 +85,7 @@ import { I18nService } from '../../common/i18n/i18n.service';
           <label>{{ 'lan.webAccess' | t }}</label>
           <select clrSelect [disabled]="!isAdmin" [(ngModel)]="ap.access">
             <option value="lan">{{ 'lan.apOnly' | t }}</option>
+            <option value="wan">{{ 'lan.wanOnly' | t }}</option>
             <option value="all">{{ 'lan.bothSides' | t }}</option>
           </select>
           <clr-control-helper>{{ 'lan.webAccessHelp' | t }}</clr-control-helper>
@@ -133,11 +134,17 @@ import { I18nService } from '../../common/i18n/i18n.service';
       </div>
 
       <clr-modal [(clrModalOpen)]="confirmLockout">
-        <h3 class="modal-title">{{ 'lan.lockoutTitle' | t }}</h3>
+        <h3 class="modal-title">{{ (ap.access === 'wan' ? 'lan.lockoutWanTitle' : 'lan.lockoutTitle') | t }}</h3>
         <div class="modal-body">
-          <p>{{ 'lan.lockout1' | t }}</p>
-          <p>{{ 'lan.lockoutOpen' | t }} <strong>{{ apUrl }}</strong></p>
-          <p>{{ 'lan.lockoutKeep' | t }}</p>
+          <ng-container *ngIf="ap.access !== 'wan'">
+            <p>{{ 'lan.lockout1' | t }}</p>
+            <p>{{ 'lan.lockoutOpen' | t }} <strong>{{ apUrl }}</strong></p>
+            <p>{{ 'lan.lockoutKeep' | t }}</p>
+          </ng-container>
+          <ng-container *ngIf="ap.access === 'wan'">
+            <p>{{ 'lan.lockoutWan' | t }}</p>
+            <p>{{ 'lan.lockoutWanKeep' | t }}</p>
+          </ng-container>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" (click)="confirmLockout = false">{{ 'common.cancel' | t }}</button>
@@ -198,7 +205,7 @@ export class LanComponent implements OnInit, OnDestroy {
   // The key is write-only, so a blank password means unchanged.
   ap = { enable: false, ip: '10.20.0.1', ssid: '', psk: '', access: 'lan' };
   confirmLockout = false;
-  private apOnly = false;  // What is saved already limits the page to the AP.
+  private savedSide = 'all';  // Who the saved settings let in.
   radio = { country: '01', power: 20, channel: 0 };
   powers = [20, 17, 14, 11, 8, 5, 2];
   channels = channelList('01');
@@ -270,7 +277,7 @@ export class LanComponent implements OnInit, OnDestroy {
     this.ap.enable = d['services.net.router.enable'] === true;
     this.ap.ip = (d['wifi.ap.ip'] as string) || this.ap.ip;
     this.ap.access = (d['http.access'] as string) || 'lan';
-    this.apOnly = this.ap.enable && this.ap.access === 'lan';
+    this.savedSide = this.side;
     this.ap.ssid = this.savedSsid = (d['wifi.ap.ssid'] as string) || '';
     this.hostname = this.savedHostname = (d['iot.hostname'] as string) || '';
     this.serial = (d['iot.serial'] as string) || '';
@@ -379,10 +386,13 @@ export class LanComponent implements OnInit, OnDestroy {
     return `${window.location.protocol}//${this.ap.ip.trim()}/`;
   }
 
-  /// Asks first when the save would newly limit the page to the access point:
-  /// whoever came through the router loses it.
+  /// Whose connections the form's settings would take.
+  private get side(): string { return this.ap.enable ? this.ap.access : 'all'; }
+
+  /// Asks first when the save would newly shut one side out: whoever is on it
+  /// loses the page.
   requestSave(): void {
-    if (!this.apOnly && this.ap.enable && this.ap.access === 'lan') {
+    if (this.side !== 'all' && this.side !== this.savedSide) {
       this.confirmLockout = true;
       return;
     }
@@ -405,7 +415,7 @@ export class LanComponent implements OnInit, OnDestroy {
         if (!r.ok) { this.toast.error(r.err || this.i18n.text('common.saveFailed')); return; }
         this.savedSsid = this.ap.ssid.trim();
         this.ap.psk = '';
-        this.apOnly = this.ap.enable && this.ap.access === 'lan';
+        this.savedSide = this.side;
         this.toast.success(this.i18n.text('lan.saved'));
       },
       error: () => { this.saving = false; this.toast.error(this.i18n.text('common.saveFailed')); }
