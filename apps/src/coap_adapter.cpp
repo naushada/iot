@@ -1376,6 +1376,14 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, session_t* session, s
     if (!isAmIClient && m_bsServer) {
         auto bsr = m_bsServer->handle(coapmessage, *this, m_peerIdentity);
         if (bsr.handled) {
+            if (m_bsSender && session != nullptr && bsr.frames.size() > 1) {
+                // The reply goes now; the writes wait their turn.
+                m_bsSender(inet_ntoa(session->addr.sin.sin_addr),
+                           ntohs(session->addr.sin.sin_port),
+                           {std::make_move_iterator(bsr.frames.begin() + 1),
+                            std::make_move_iterator(bsr.frames.end())});
+                bsr.frames.resize(1);
+            }
             for (auto& f : bsr.frames) out.push_back(std::move(f));
             return static_cast<std::int32_t>(out.size());
         }
