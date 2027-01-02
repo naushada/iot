@@ -70,6 +70,12 @@ typedef struct dtls_peer_t {
 
   dtls_security_parameters_t *security_params[2];
   dtls_handshake_parameters_t *handshake_params;
+
+  /* iot: what a server needs to send its last flight again, when the client
+     repeats its own because that flight was lost (RFC 6347 section 4.2.4). */
+  bool repeat_flight;      /**< until the client's first application data */
+  uint64_t repeat_ccs_seq; /**< next epoch 0 record sequence number */
+  uint8_t repeat_finished[24]; /**< Finished: handshake header and MAC */
 } dtls_peer_t;
 
 static inline dtls_security_parameters_t *dtls_security_params_epoch(dtls_peer_t *peer, uint16_t epoch)
