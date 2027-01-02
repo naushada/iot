@@ -156,13 +156,10 @@ void ServiceContext_t::handle_input_coaps(const std::vector<std::uint8_t>& /*byt
     if (!m_dtlsAdapter) {
         return;
     }
-    // Feed tinydtls. tinydtls' read callback will populate
-    // m_dtlsAdapter->responses(); we forward those to the wire here so
-    // there is no shared queue across threads.
+    // Feed tinydtls. tinydtls' read callback populates
+    // m_dtlsAdapter->responses(), and rx() sends them to the peer the datagram
+    // came from: they are only cleared here, not sent again.
     m_dtlsAdapter->rx(m_sock.get_handle());
-    for (auto& rsp : m_dtlsAdapter->responses()) {
-        m_dtlsAdapter->tx(rsp);
-    }
     m_dtlsAdapter->responses(std::vector<std::string>{});
 }
 

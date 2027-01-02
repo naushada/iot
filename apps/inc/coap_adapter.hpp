@@ -6,6 +6,8 @@
 #include <vector>
 #include <unordered_map>
 #include <algorithm>
+#include <chrono>
+#include <deque>
 #include <fstream>
 #include <functional>
 
@@ -436,6 +438,18 @@ class CoAPAdapter {
                                                     std::uint32_t oiid, std::uint32_t rid, std::uint32_t riid);
 
     private:
+        /// A server resends a request whose answer was lost: it gets the same
+        /// answer and is not carried out again (RFC 7252 section 4.5). True
+        /// if `message` was a DM request, with the answer in `response`.
+        bool dispatchDm(const CoAPMessage& message, std::string& response);
+
+        struct Answered {
+            std::string request;  ///< Everything that identifies it.
+            std::string response;
+            std::chrono::steady_clock::time_point at;
+        };
+        std::deque<Answered> m_answered;
+
         std::shared_ptr<lwm2m::RegistrationServer>    m_regServer;
         std::string m_peerIdentity;
         std::shared_ptr<lwm2m::SendServer>            m_sendServer;

@@ -226,6 +226,32 @@ TEST(DmClient, REQ_DM_006_POST_to_executable_fires_callback) {
     EXPECT_TRUE(reb);
 }
 
+TEST(DmClient, a_repeated_request_is_answered_but_not_carried_out_again) {
+    std::string m, d; bool ran = false;
+    auto store = make_device_store(m, d, ran);
+    CoAPAdapter device;
+    device.dmClient(std::make_shared<DmClient>(store));
+
+    const auto send = [&device](std::uint16_t msgid) {
+        std::vector<std::string> out;
+        const auto req =
+            dmsrv::build_execute(msgid, std::string{0x01}, 3, 0, 4, {});
+        device.processRequest(/*isAmIClient*/ true, req, out);
+        return out.empty() ? std::string{} : out.front();
+    };
+
+    const auto first = send(1);
+    EXPECT_EQ(0x44, code_of(first));
+    EXPECT_TRUE(ran);
+
+    ran = false;
+    EXPECT_EQ(first, send(1));  // The server did not get the answer.
+    EXPECT_FALSE(ran);
+
+    send(2);  // A new request.
+    EXPECT_TRUE(ran);
+}
+
 TEST(DmClient, REQ_DM_006_POST_to_non_executable_405) {
     std::string m="Acme", d="x"; bool reb = false;
     auto store = make_device_store(m, d, reb);
