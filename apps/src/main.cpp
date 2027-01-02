@@ -68,6 +68,7 @@
 #include "lua_config.hpp"
 #include "../../modules/server/lwm2m/inc/vpn_gate.hpp"  // per-device VPN switch
 #include "../../modules/server/lwm2m/inc/ota_delivery.h"  // update commands
+#include "../../modules/server/lwm2m/inc/outbox.h"        // resends
 #include "../../modules/server/lwm2m/inc/relay_command.h"  // remote UI relay
 
 
@@ -552,6 +553,13 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
     auto seqToEp    = std::make_shared<std::unordered_map<std::uint32_t, std::string>>();
     auto verMtx     = std::make_shared<std::mutex>();
     auto verSeq     = std::make_shared<std::uint32_t>(0);
+    auto lastVerSeq = std::make_shared<std::uint32_t>(0);
+    auto outbox     = std::make_shared<::server::lwm2m::outbox::Outbox>();
+    // Bootstrap writes, by socket: the DTLS session belongs to the one the
+    // device asked on.
+    auto bsBoxes = std::make_shared<std::vector<std::pair<
+        ServiceContext_t*,
+        std::shared_ptr<::server::lwm2m::outbox::Outbox>>>>();
 
     if (lwm2mInstance == "dm") {
         auto* dsClient = ds.client();
@@ -742,6 +750,30 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
 
         for (auto& [type, ctx] : services) {
             (void)type;
+            auto bsBox = std::make_shared<::server::lwm2m::outbox::Outbox>();
+            bsBoxes->emplace_back(ctx.get(), bsBox);
+            ctx->coapAdapter()->bsSender(
+                [bsBox, sender = ctx.get()](const std::string& host,
+                                            std::uint16_t port,
+                                            std::vector<std::string> frames) {
+                    const std::string peer = host + ":" + std::to_string(port);
+                    int part = 0;
+                    for (auto& f : frames)
+                        bsBox->Push(peer, {host, port}, std::move(f),
+                                    "bs/" + std::to_string(part++));
+                    for (const auto& d :
+                         bsBox->Due(std::chrono::steady_clock::now()))
+                        sender->send_async(d.frame, d.peer.host, d.peer.port);
+                });
+            // Acknowledged: send the device its next request at once.
+            ctx->coapAdapter()->ackHandler(
+                [outbox, bsBox, sender = ctx.get()](std::uint16_t mid) {
+                    const auto now = std::chrono::steady_clock::now();
+                    for (auto* box : {outbox.get(), bsBox.get()})
+                        for (const auto& d : box->Acknowledged(mid, now))
+                            sender->send_async(d.frame, d.peer.host,
+                                               d.peer.port);
+                });
             ctx->coapAdapter()->dmResponseHandler(
                 [epVersions, epLanIps, epGpsLat, epGpsLon, epVeh, epUpdState,
                  epUpdResult, epUpdReason, seqToEp, verMtx, publish_regs, relayCmd,
@@ -884,7 +916,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                                        seqToEp, verMtx, verSeq, epVersions,
                                        epUpdState, epUpdResult, epUpdReason,
                                        relayCmd, otaDelivery, epUpdProgress,
-                                       obsSeqToEp, epObsSeq]() {
+                                       obsSeqToEp, epObsSeq, outbox,
+                                       lastVerSeq, bsBoxes]() {
         // Local constexpr inside the lambda body — gcc 11 wouldn't let
         // us reference an outer-scope constexpr without an explicit
         // capture even though it's a constant expression.
@@ -944,19 +977,16 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                     static_cast<char>((cmd.seq >> 8) & 0xFF),
                     static_cast<char>(cmd.seq & 0xFF)};
                 const auto& peer = peers[cmd.endpoint];
-                for (auto& kv : a->udpAdapter()->services()) {
-                    if (kv.first == ::UDPAdapter::ServiceType_t::LwM2MClient)
-                        continue;
-                    auto ex = ::lwm2m::dmsrv::build_execute(
-                        next_msgid(), token, relay::kObject, 0, 0, cmd.token);
-                    kv.second->send_async(ex, peer.first, peer.second);
-                    // Never log the token.
-                    ACE_DEBUG((LM_INFO,
-                        ACE_TEXT("%D lwm2m:thread:%t %M %N:%l told %C to open its "
-                                 "relay connection\n"),
-                        cmd.endpoint.c_str()));
-                    break;
-                }
+                auto ex = ::lwm2m::dmsrv::build_execute(
+                    next_msgid(), token, relay::kObject, 0, 0, cmd.token);
+                // An operator is waiting, so ahead of the status reads.
+                outbox->Push(cmd.endpoint, {peer.first, peer.second},
+                             std::move(ex), "relay", true);
+                // Never log the token.
+                ACE_DEBUG((LM_INFO,
+                    ACE_TEXT("%D lwm2m:thread:%t %M %N:%l told %C to open its "
+                             "relay connection\n"),
+                    cmd.endpoint.c_str()));
             }
         }
 
@@ -1069,6 +1099,26 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
             }
         }
 
+        // Send what has been queued and resend what is not acknowledged.
+        auto flush = [&a, &outbox, now]() {
+            for (auto& kv : a->udpAdapter()->services()) {
+                if (kv.first == ::UDPAdapter::ServiceType_t::LwM2MClient)
+                    continue;
+                for (const auto& d : outbox->Due(now))
+                    kv.second->send_async(d.frame, d.peer.host, d.peer.port);
+                break;
+            }
+        };
+        std::set<std::string> present;
+        for (const auto& reg_kv : registry->all())
+            present.insert(reg_kv.second.endpoint);
+        outbox->Keep(present);
+        flush();
+        // A bootstrapping device is not registered yet, so not in `present`.
+        for (const auto& [sender, box] : *bsBoxes)
+            for (const auto& d : box->Due(now))
+                sender->send_async(d.frame, d.peer.host, d.peer.port);
+
         if (now - *last_poll < kPollInterval) return;
         *last_poll = now;
 
@@ -1170,18 +1220,21 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
         // (this also bounds seqToEp for never-replying offline endpoints).
         if (publish_regs && seqToEp && verMtx) {
             std::lock_guard<std::mutex> lk(*verMtx);
-            seqToEp->clear();
+            // Keep the last poll's: its reads may still be waiting their turn.
+            for (auto it = seqToEp->begin(); it != seqToEp->end();) {
+                it = it->first <= *lastVerSeq ? seqToEp->erase(it) : ++it;
+            }
+            *lastVerSeq = *verSeq;
         }
 
-        // Walk services to find the DeviceMgmtServer ServiceContext;
-        // its send_async takes an explicit peer so one outbound socket
-        // serves every registered client.
+        // Queue the poll for every registered client.
         for (auto& kv : a->udpAdapter()->services()) {
             if (kv.first == ::UDPAdapter::ServiceType_t::LwM2MClient) continue;
-            auto& ctx = kv.second;
             for (const auto& reg_kv : registry->all()) {
                 const auto& reg = reg_kv.second;
                 if (reg.peerHost.empty()) continue;
+                const ::server::lwm2m::outbox::Peer peer{reg.peerHost,
+                                                         reg.peerPort};
 
                 // L9 liveness poll: Read /3/0/0.
                 std::string token{static_cast<char>(0x03)};
@@ -1189,7 +1242,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                     next_msgid(), token,
                     /*oid*/ 3, /*iid*/ 0, /*rid*/ 0,
                     /*accept*/ -1);
-                ctx->send_async(req, reg.peerHost, reg.peerPort);
+                outbox->Push(reg.endpoint, peer, req,
+                                 "3/0/0");
 
                 // Read /3/0/3 (Firmware Version) → installed version for the
                 // cloud Software-Update "Installed" column. dm only. The reply
@@ -1211,7 +1265,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                         next_msgid(), vtok,
                         /*oid*/ 3, /*iid*/ 0, /*rid*/ 3,
                         /*accept*/ -1);
-                    ctx->send_async(vreq, reg.peerHost, reg.peerPort);
+                    outbox->Push(reg.endpoint, peer, vreq,
+                                 "3/0/3");
 
                     // Read /4/0/4 (Connectivity Monitoring IP Addresses) → the
                     // device's LAN IP for the Endpoints table. Same correlation
@@ -1231,7 +1286,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                         next_msgid(), ltok,
                         /*oid*/ 4, /*iid*/ 0, /*rid*/ 4,
                         /*accept*/ -1);
-                    ctx->send_async(lreq, reg.peerHost, reg.peerPort);
+                    outbox->Push(reg.endpoint, peer, lreq,
+                                 "4/0/4");
 
                     // Read /6/0/0 (GPS lat, tag 0x08) + /6/0/1 (GPS lon, tag 0x09)
                     // → cloud.vehicle.telemetry for the Fleet Map. Same token-tag
@@ -1253,7 +1309,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                             next_msgid(), gtok,
                             /*oid*/ 6, /*iid*/ 0, /*rid*/ gp.second,
                             /*accept*/ -1);
-                        ctx->send_async(greq, reg.peerHost, reg.peerPort);
+                        outbox->Push(reg.endpoint, peer, greq,
+                                 "6/0/" + std::to_string(gp.second));
                     }
 
                     // Read the Object-33000 vehicle signals (speed/rpm/coolant/
@@ -1276,7 +1333,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                             next_msgid(), vtok2,
                             /*oid*/ 33000, /*iid*/ 0, /*rid*/ vr.rid,
                             /*accept*/ -1);
-                        ctx->send_async(vreq2, reg.peerHost, reg.peerPort);
+                        outbox->Push(reg.endpoint, peer, vreq2,
+                                 "33000/0/" + std::to_string(vr.rid));
                     }
 
                     // Object-5 OTA readback: /5/0/3 State (0x14), /5/0/5 Update
@@ -1306,7 +1364,8 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                             next_msgid(), utok2,
                             /*oid*/ 5, /*iid*/ 0, /*rid*/ ur.rid,
                             /*accept*/ -1);
-                        ctx->send_async(ureq, reg.peerHost, reg.peerPort);
+                        outbox->Push(reg.endpoint, peer, ureq,
+                                 "5/0/" + std::to_string(ur.rid));
                     }
                 }
 
@@ -1321,10 +1380,12 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                 std::string ca, cert, key;
                 if (vpn_family(reg.endpoint, ca, cert, key)) {
                     std::string ctok{static_cast<char>(0x04)};
+                    int part = 0;
                     for (auto& fr : ::lwm2m::dmsrv::build_cert_push(
                              next_msgid, ctok, ca, cert, key,
                              vpnHost, vpnPort, vpnProto))
-                        ctx->send_async(fr, reg.peerHost, reg.peerPort);
+                        outbox->Push(reg.endpoint, peer, std::move(fr),
+                                     "cert/" + std::to_string(part++));
                     ACE_DEBUG((LM_INFO,
                         ACE_TEXT("%D lwm2m:thread:%t %M %N:%l pushed VPN cert to "
                                  "%C (tunnel not up yet) peer=%C:%u\n"),
@@ -1333,6 +1394,7 @@ ServerPlumbing wire_server(std::shared_ptr<App>& app,
                 }
             }
         }
+        flush();
     });
 
     return ServerPlumbing{registry, regServer};

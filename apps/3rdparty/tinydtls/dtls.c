@@ -2542,6 +2542,18 @@ dtls_send_finished(dtls_context_t *ctx, dtls_peer_t *peer,
 
   dtls_debug_dump("server finished MAC", p, DTLS_FIN_LENGTH);
 
+  /* iot: keep the server's, as it is about to be sent, to send it again. */
+  if (peer->role == DTLS_SERVER) {
+    uint8 *kept = peer->repeat_finished;
+    assert(sizeof(peer->repeat_finished) == DTLS_HS_LENGTH + DTLS_FIN_LENGTH);
+    dtls_int_to_uint8(kept, DTLS_HT_FINISHED);
+    dtls_int_to_uint24(kept + 1, DTLS_FIN_LENGTH);
+    dtls_int_to_uint16(kept + 4, peer->handshake_params->hs_state.mseq_s);
+    dtls_int_to_uint24(kept + 6, 0);
+    dtls_int_to_uint24(kept + 9, DTLS_FIN_LENGTH);
+    memcpy(kept + DTLS_HS_LENGTH, p, DTLS_FIN_LENGTH);
+  }
+
   p += DTLS_FIN_LENGTH;
 
   assert((buf <= p) && ((unsigned int)(p - buf) <= sizeof(buf)));
@@ -3498,6 +3510,8 @@ handle_handshake_msg(dtls_context_t *ctx, dtls_peer_t *peer, session_t *session,
         dtls_warn("cannot send CCS message\n");
         return err;
       }
+      /* iot: still epoch 0, whose state is freed once the handshake is done. */
+      peer->repeat_ccs_seq = dtls_security_params(peer)->rseq;
 
       dtls_security_params_switch(peer);
 
@@ -3506,6 +3520,7 @@ handle_handshake_msg(dtls_context_t *ctx, dtls_peer_t *peer, session_t *session,
         dtls_warn("sending server Finished failed\n");
         return err;
       }
+      peer->repeat_flight = true;
     }
     else if (peer->resumption) {
       peer->resumption = false;
@@ -4002,6 +4017,29 @@ static int dtls_alert_send_from_err(dtls_context_t *ctx, dtls_peer_t *peer,
   return -1;
 }
 
+/* iot: sends ChangeCipherSpec and Finished again, each under a new record
+ * sequence number (RFC 6347 section 4.2.4). Not through dtls_send(), which
+ * would queue them for retransmission on a timer. */
+static int
+dtls_repeat_final_flight(dtls_context_t *ctx, dtls_peer_t *peer) {
+  uint8 ccs[DTLS_RH_LENGTH + 1] = { DTLS_CT_CHANGE_CIPHER_SPEC,
+    HIGH(DTLS_VERSION), LOW(DTLS_VERSION), 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1 };
+  uint8 sendbuf[DTLS_MAX_BUF];
+  size_t len = sizeof(sendbuf);
+  uint8 *data[1] = { peer->repeat_finished };
+  size_t data_len[1] = { sizeof(peer->repeat_finished) };
+  int res;
+
+  dtls_int_to_uint48(ccs + 5, peer->repeat_ccs_seq++);
+  res = dtls_prepare_record(peer, dtls_security_params(peer), DTLS_CT_HANDSHAKE,
+                            data, data_len, 1, sendbuf, &len);
+  if (res < 0) {
+    return res;
+  }
+  (void)CALL(ctx, write, &peer->session, ccs, sizeof(ccs));
+  return CALL(ctx, write, &peer->session, sendbuf, len);
+}
+
 /**
  * Handles incoming data as DTLS message from given peer.
  */
@@ -4040,6 +4078,16 @@ dtls_handle_message(dtls_context_t *ctx,
     dtls_debug("got packet %d (%d bytes)\n", msg[0], rlen);
     if (peer) {
       dtls_record_header_t *header = DTLS_RECORD_HEADER(msg);
+
+      /* iot: the client sends its flight again, from ClientKeyExchange on:
+         it did not get ours. The rest of the datagram is that same flight. */
+      if (peer->repeat_flight && peer->state == DTLS_STATE_CONNECTED &&
+          msg[0] == DTLS_CT_HANDSHAKE && dtls_get_epoch(header) == 0 &&
+          rlen > DTLS_RH_LENGTH &&
+          msg[DTLS_RH_LENGTH] == DTLS_HT_CLIENT_KEY_EXCHANGE) {
+        dtls_repeat_final_flight(ctx, peer);
+        return 0;
+      }
 
       dtls_security_parameters_t *security = dtls_security_params_epoch(peer, dtls_get_epoch(header));
       if (!security) {
@@ -4217,6 +4265,7 @@ dtls_handle_message(dtls_context_t *ctx,
         return -1;
       }
       dtls_stop_retransmission(ctx, peer);
+      peer->repeat_flight = false; /* iot: it has our flight */
       CALL(ctx, read, &peer->session, data, data_length);
       break;
     default:

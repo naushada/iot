@@ -1073,6 +1073,11 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, const std::string& in
     std::string rsp;
     auto ret = parseRequest(in, coapmessage);
 
+    // Acknowledgement (2) or Reset (3) of one of our requests.
+    if (!isAmIClient && m_ackCb && coapmessage.coapheader.type >= 2) {
+        m_ackCb(coapmessage.coapheader.msgid);
+    }
+
     // Server-side response sink. A DM server originates GET/Reads (the cert-
     // status poll /2048/0/4); the device's reply carries a response-class
     // code (class >= 2: 2.xx/4.xx/5.xx) while requests are class 0
@@ -1324,6 +1329,11 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, session_t* session, s
                ACE_TEXT("%D lwm2m:thread:%t %M %N:%l processRequest with session cf.length: %d\n"),
                static_cast<int>(cf.length())));
 
+    // Acknowledgement (2) or Reset (3) of one of our requests.
+    if (!isAmIClient && m_ackCb && coapmessage.coapheader.type >= 2) {
+        m_ackCb(coapmessage.coapheader.msgid);
+    }
+
     // Server-side response sink (DTLS path). Same as the no-session overload:
     // a response-class code (>= class 2) is the device's reply to one of our
     // server-initiated Reads (cert-status poll), not a request to dispatch.
@@ -1366,6 +1376,14 @@ std::int32_t CoAPAdapter::processRequest(bool isAmIClient, session_t* session, s
     if (!isAmIClient && m_bsServer) {
         auto bsr = m_bsServer->handle(coapmessage, *this, m_peerIdentity);
         if (bsr.handled) {
+            if (m_bsSender && session != nullptr && bsr.frames.size() > 1) {
+                // The reply goes now; the writes wait their turn.
+                m_bsSender(inet_ntoa(session->addr.sin.sin_addr),
+                           ntohs(session->addr.sin.sin_port),
+                           {std::make_move_iterator(bsr.frames.begin() + 1),
+                            std::make_move_iterator(bsr.frames.end())});
+                bsr.frames.resize(1);
+            }
             for (auto& f : bsr.frames) out.push_back(std::move(f));
             return static_cast<std::int32_t>(out.size());
         }
